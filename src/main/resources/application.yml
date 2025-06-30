@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: renthub-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5432/renthub
+    username: admin
+    password: admin
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/renthub
+
+keycloak:
+  realm: renthub
+  auth-server-url: http://localhost:8081
+  resource: renthub-backend
+  public-client: true
+  ssl-required: external
+  use-resource-role-mappings: true
