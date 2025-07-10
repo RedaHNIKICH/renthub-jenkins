@@ -260,6 +260,7 @@
         "containerId" : "3c80a1d2-42d8-4d66-a101-84e93ab72cd6",
         "attributes" : { }
       } ],
+      "renthub-backend" : [ ],
       "security-admin-console" : [ ],
       "admin-cli" : [ ],
       "account-console" : [ ],
@@ -347,7 +348,22 @@
         "containerId" : "7b627ef0-3bee-4cd3-91bb-a89445698f93",
         "attributes" : { }
       } ],
-      "renthub-webapp" : [ ]
+      "renthub-webapp" : [ {
+        "id" : "89de3583-7330-42ab-9a01-d1aa29822db6",
+        "name" : "uma_protection",
+        "composite" : false,
+        "clientRole" : true,
+        "containerId" : "a5f8db35-314f-4c15-bbf0-b811c0ed47e0",
+        "attributes" : { }
+      }, {
+        "id" : "5fb7534a-2f5a-4328-8010-64fa4368a29c",
+        "name" : "Administrator",
+        "description" : "",
+        "composite" : false,
+        "clientRole" : true,
+        "containerId" : "a5f8db35-314f-4c15-bbf0-b811c0ed47e0",
+        "attributes" : { }
+      } ]
     }
   },
   "groups" : [ ],
@@ -367,7 +383,7 @@
   "otpPolicyLookAheadWindow" : 1,
   "otpPolicyPeriod" : 30,
   "otpPolicyCodeReusable" : false,
-  "otpSupportedApplications" : [ "totpAppGoogleName", "totpAppFreeOTPName", "totpAppMicrosoftAuthenticatorName" ],
+  "otpSupportedApplications" : [ "totpAppFreeOTPName", "totpAppGoogleName", "totpAppMicrosoftAuthenticatorName" ],
   "webAuthnPolicyRpEntityName" : "keycloak",
   "webAuthnPolicySignatureAlgorithms" : [ "ES256" ],
   "webAuthnPolicyRpId" : "",
@@ -395,20 +411,68 @@
     "enabled" : true,
     "totp" : false,
     "emailVerified" : false,
+    "firstName" : "admin",
+    "lastName" : "admin",
+    "email" : "admin@admin.com",
+    "attributes" : {
+      "locale" : [ "en" ]
+    },
     "credentials" : [ {
-      "id" : "bea591c6-d0af-4067-b575-ef0abced7976",
+      "id" : "2e827234-0097-4f4a-b9d0-91ecd6dab93d",
       "type" : "password",
       "userLabel" : "My password",
-      "createdDate" : 1750655279535,
-      "secretData" : "{\"value\":\"DR8PbTFKzRmHXN9QXgxv2sqRfwSTVnoAs1YFEDpU14Y=\",\"salt\":\"Waxfrwf64zx1qY791CgIig==\",\"additionalParameters\":{}}",
+      "createdDate" : 1751251540498,
+      "secretData" : "{\"value\":\"xdHrsJeaGnWMLnbobzbccfCOR5aVj30ZuJ5N4Dp0Ho0=\",\"salt\":\"t512TCQpGXINM6rgtI5o2A==\",\"additionalParameters\":{}}",
       "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
     } ],
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
-    "realmRoles" : [ "default-roles-renthub" ],
+    "realmRoles" : [ "default-roles-renthub", "Administrator" ],
     "clientRoles" : {
       "realm-management" : [ "realm-admin" ]
     },
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "8d546523-457e-43dd-8655-af27106dce7b",
+    "createdTimestamp" : 1752071363821,
+    "username" : "dzdzdz",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "email" : "dzdz@example.com",
+    "credentials" : [ ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-renthub", "Administrator" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "8cac0971-198c-4b98-ab0b-c823fbe40d45",
+    "createdTimestamp" : 1752068632950,
+    "username" : "nouvelutilisateur",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "email" : "test@example.com",
+    "credentials" : [ ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-renthub" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "6501b00f-06aa-4525-928a-ed9716802ccc",
+    "createdTimestamp" : 1752071289819,
+    "username" : "nusss",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "email" : "fde@example.com",
+    "credentials" : [ ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-renthub" ],
     "notBefore" : 0,
     "groups" : [ ]
   }, {
@@ -421,9 +485,15 @@
     "firstName" : "marouane",
     "lastName" : "sebti",
     "email" : "test@test.fr",
-    "credentials" : [ ],
+    "credentials" : [ {
+      "id" : "471fdc43-202b-40cf-b4b0-286761aa5edb",
+      "type" : "password",
+      "createdDate" : 1751275905706,
+      "secretData" : "{\"value\":\"S5U8xKQ5ZybtWS4F36NVPr2bRk3c0Q5lmKFjYb46ytA=\",\"salt\":\"S+wC9JYxeBzuGad4B0ZRZQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
     "disableableCredentialTypes" : [ ],
-    "requiredActions" : [ "UPDATE_PASSWORD" ],
+    "requiredActions" : [ ],
     "realmRoles" : [ "default-roles-renthub" ],
     "notBefore" : 0,
     "groups" : [ ]
@@ -443,8 +513,31 @@
     "realmRoles" : [ "default-roles-renthub" ],
     "notBefore" : 0,
     "groups" : [ ]
+  }, {
+    "id" : "0202b7d6-26f6-43f9-883e-a15cb134b4a1",
+    "createdTimestamp" : 1752072263314,
+    "username" : "usertest",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : true,
+    "email" : "utest@example.com",
+    "credentials" : [ {
+      "id" : "06674e96-5ad4-4732-ba56-38e37a459dac",
+      "type" : "password",
+      "createdDate" : 1752072348259,
+      "secretData" : "{\"value\":\"TE671jH+2pgDzGKxjIvS0ShlTwQk/iS2WUk+Mk5yQyI=\",\"salt\":\"rOICZ57YHqa7NrJ1FW+0VA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-renthub", "Administrator" ],
+    "notBefore" : 0,
+    "groups" : [ ]
   } ],
   "scopeMappings" : [ {
+    "client" : "renthub-webapp",
+    "roles" : [ "Administrator", "Rental-agent" ]
+  }, {
     "clientScope" : "offline_access",
     "roles" : [ "offline_access" ]
   } ],
@@ -602,6 +695,43 @@
     "defaultClientScopes" : [ "web-origins", "acr", "roles", "profile", "email" ],
     "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
   }, {
+    "id" : "b01442cf-db93-4c8c-af05-18ef91c959e7",
+    "clientId" : "renthub-backend",
+    "name" : "",
+    "description" : "",
+    "rootUrl" : "http://localhost:8081",
+    "adminUrl" : "http://localhost:8081",
+    "baseUrl" : "http://localhost:8081",
+    "surrogateAuthRequired" : false,
+    "enabled" : true,
+    "alwaysDisplayInConsole" : false,
+    "clientAuthenticatorType" : "client-secret",
+    "redirectUris" : [ "http://localhost:8081/*" ],
+    "webOrigins" : [ "http://localhost:8081" ],
+    "notBefore" : 0,
+    "bearerOnly" : false,
+    "consentRequired" : false,
+    "standardFlowEnabled" : true,
+    "implicitFlowEnabled" : false,
+    "directAccessGrantsEnabled" : true,
+    "serviceAccountsEnabled" : false,
+    "publicClient" : true,
+    "frontchannelLogout" : true,
+    "protocol" : "openid-connect",
+    "attributes" : {
+      "oidc.ciba.grant.enabled" : "false",
+      "backchannel.logout.session.required" : "true",
+      "post.logout.redirect.uris" : "http://localhost:8080/logout",
+      "display.on.consent.screen" : "false",
+      "oauth2.device.authorization.grant.enabled" : "false",
+      "backchannel.logout.revoke.offline.tokens" : "false"
+    },
+    "authenticationFlowBindingOverrides" : { },
+    "fullScopeAllowed" : true,
+    "nodeReRegistrationTimeout" : -1,
+    "defaultClientScopes" : [ "web-origins", "acr", "roles", "profile", "email" ],
+    "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
+  }, {
     "id" : "a5f8db35-314f-4c15-bbf0-b811c0ed47e0",
     "clientId" : "renthub-webapp",
     "name" : "",
@@ -626,15 +756,63 @@
     "frontchannelLogout" : true,
     "protocol" : "openid-connect",
     "attributes" : {
-      "oidc.ciba.grant.enabled" : "false",
+      "client.secret.creation.time" : "1750941649",
       "post.logout.redirect.uris" : "http://localhost:4200/*",
       "oauth2.device.authorization.grant.enabled" : "false",
+      "backchannel.logout.revoke.offline.tokens" : "false",
+      "use.refresh.tokens" : "true",
+      "oidc.ciba.grant.enabled" : "false",
       "backchannel.logout.session.required" : "true",
-      "backchannel.logout.revoke.offline.tokens" : "false"
+      "client_credentials.use_refresh_token" : "false",
+      "acr.loa.map" : "{}",
+      "require.pushed.authorization.requests" : "false",
+      "tls.client.certificate.bound.access.tokens" : "false",
+      "display.on.consent.screen" : "false",
+      "token.response.type.bearer.lower-case" : "false"
     },
     "authenticationFlowBindingOverrides" : { },
-    "fullScopeAllowed" : true,
+    "fullScopeAllowed" : false,
     "nodeReRegistrationTimeout" : -1,
+    "protocolMappers" : [ {
+      "id" : "327458ad-609f-45da-b6b0-a2975b82841e",
+      "name" : "Client ID",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-usersessionmodel-note-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "user.session.note" : "client_id",
+        "id.token.claim" : "true",
+        "access.token.claim" : "true",
+        "claim.name" : "client_id",
+        "jsonType.label" : "String"
+      }
+    }, {
+      "id" : "48239b2d-e1fb-496c-a40c-c5749787f7b2",
+      "name" : "Client IP Address",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-usersessionmodel-note-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "user.session.note" : "clientAddress",
+        "id.token.claim" : "true",
+        "access.token.claim" : "true",
+        "claim.name" : "clientAddress",
+        "jsonType.label" : "String"
+      }
+    }, {
+      "id" : "2b0330a9-7e7f-4f99-869a-915ea2a6c774",
+      "name" : "Client Host",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-usersessionmodel-note-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "user.session.note" : "clientHost",
+        "id.token.claim" : "true",
+        "access.token.claim" : "true",
+        "claim.name" : "clientHost",
+        "jsonType.label" : "String"
+      }
+    } ],
     "defaultClientScopes" : [ "web-origins", "acr", "roles", "profile", "email" ],
     "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
   }, {
@@ -1157,7 +1335,20 @@
     "xXSSProtection" : "1; mode=block",
     "strictTransportSecurity" : "max-age=31536000; includeSubDomains"
   },
-  "smtpServer" : { },
+  "smtpServer" : {
+    "replyToDisplayName" : "",
+    "starttls" : "true",
+    "auth" : "true",
+    "envelopeFrom" : "",
+    "ssl" : "false",
+    "password" : "grpv bgvb odmr anpk",
+    "port" : "587",
+    "host" : "smtp.gmail.com",
+    "replyTo" : "",
+    "from" : "renthubnorsys@gmail.com",
+    "fromDisplayName" : "RentHub",
+    "user" : "renthubnorsys@gmail.com"
+  },
   "eventsEnabled" : false,
   "eventsListeners" : [ "jboss-logging" ],
   "enabledEventTypes" : [ ],
@@ -1824,7 +2015,11 @@
     "cibaAuthRequestedUserHint" : "login_hint",
     "oauth2DeviceCodeLifespan" : "600",
     "oauth2DevicePollingInterval" : "5",
+    "clientOfflineSessionMaxLifespan" : "0",
+    "clientSessionIdleTimeout" : "0",
     "parRequestUriLifespan" : "60",
+    "clientSessionMaxLifespan" : "0",
+    "clientOfflineSessionIdleTimeout" : "0",
     "cibaInterval" : "5",
     "realmReusableOtpCode" : "false"
   },

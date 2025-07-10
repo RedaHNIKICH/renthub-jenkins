@@ -22,3 +22,6 @@ keycloak:
   public-client: true
   ssl-required: external
   use-resource-role-mappings: true
+  admin:
+    username: admin
+    password: admin
