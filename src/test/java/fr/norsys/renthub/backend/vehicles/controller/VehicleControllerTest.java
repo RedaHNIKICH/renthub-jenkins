@@ -12,12 +12,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Date;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -48,5 +52,52 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
+    void should_uploadVehicleImages_Success() throws Exception {
+        // Préparer un fichier mock
+        MockMultipartFile file = new MockMultipartFile(
+                "images",
+                "car_front.png",
+                "image/png",
+                "test image content".getBytes()
+        );
+
+        // Simuler le comportement du service (pas d'exception)
+        doNothing().when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
+
+        // Exécuter la requête
+        mockMvc.perform(multipart("/v1/api/vehicle/1/images")
+                        .file(file)
+                        .param("type", "avant"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().string("Images ajoutées avec succès"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
+    void should_uploadVehicleImages_Failure() throws Exception {
+        // Préparer un fichier mock
+        MockMultipartFile file = new MockMultipartFile(
+                "images",
+                "car_front.png",
+                "image/png",
+                "test image content".getBytes()
+        );
+
+        // Simuler une exception dans le service
+        doThrow(new RuntimeException("Vehicle not found"))
+                .when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
+
+        // Exécuter la requête
+        mockMvc.perform(multipart("/v1/api/vehicle/1/images")
+                        .file(file)
+                        .param("type", "avant"))
+                .andDo(print())
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().string("Erreur lors de l'ajout des images : Vehicle not found"));
     }
 }
