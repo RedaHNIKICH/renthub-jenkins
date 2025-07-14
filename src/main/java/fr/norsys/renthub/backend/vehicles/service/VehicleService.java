@@ -6,6 +6,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import fr.norsys.renthub.backend.vehicles.exeptions;
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
@@ -16,4 +17,10 @@ public class VehicleService {
     Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
     return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
 }
+    public VehicleDto getVehicleById(Long id) {
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
+        return modelMapper.map(vehicle, VehicleDto.class);
+    }
+
 }
