@@ -8,6 +8,7 @@ import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import lombok.AllArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,26 +50,12 @@ class VehicleServiceTest {
     @BeforeEach
     void setUp() {
         vehicle = new Vehicle(
-                1L,
-                "ABC-1234",
-                "Toyota",
-                2023L,
-                "SUV",
-                2000L,
-                "Black",
-                5L,
-                4L,
-                VehiculeEngineType.HYBRID,
-                VehicleBodyType.SUV,
-                8L,
-                VehicleTransmissionType.AUTOMATIC,
-                7L,
-                300L,
-                1800L,
-                7000L,
-                new Date(),
-                new Date()
+                1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, new Date(), new Date(),
+                new ArrayList<>() // ici tu ajoutes la liste des images
         );
+
 
         vehicleDto = new VehicleDto(
                 1L,
@@ -126,7 +113,7 @@ void should_addImagesToVehicle_Success() throws Exception {
 
     Image image = new Image();
     image.setFilePath("uploads/vehicles/some-uuid_test-image.png");
-    image.setType("avant");
+
     image.setVehicle(vehicle);
     when(imageRepository.save(any(Image.class))).thenReturn(image);
 

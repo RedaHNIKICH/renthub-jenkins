@@ -5,15 +5,16 @@ import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.nio.file.*;
-import java.util.List;
-import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
@@ -43,29 +44,22 @@ public class VehicleService {
             for (MultipartFile file : files) {
                 if (file.isEmpty()) continue;
 
-
                 String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
                 Path filePath = uploadDir.resolve(filename);
-
-
                 Files.write(filePath, file.getBytes());
 
-
                 Image image = new Image();
-                image.setFilePath("uploads/vehicles/" + filename); // chemin relatif conseillé
-                image.setType(type != null ? type : "default");
+                image.setFilePath("uploads/vehicles/" + filename);
                 image.setVehicle(vehicle);
 
                 imageRepository.save(image);
-
-
                 vehicle.getImages().add(image);
             }
 
             vehicleRepository.save(vehicle);
 
         } catch (IOException e) {
-            throw new RuntimeException("Erreur lors de l'enregistrement des images", e);
+            throw new RuntimeException("Error while saving images", e);
         }
     }
 }

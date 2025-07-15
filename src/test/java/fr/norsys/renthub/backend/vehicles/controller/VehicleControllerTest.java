@@ -6,6 +6,7 @@ import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
+import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,12 +16,15 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Date;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -57,7 +61,7 @@ class VehicleControllerTest {
     @Test
     @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
     void should_uploadVehicleImages_Success() throws Exception {
-        // Préparer un fichier mock
+
         MockMultipartFile file = new MockMultipartFile(
                 "images",
                 "car_front.png",
@@ -65,10 +69,10 @@ class VehicleControllerTest {
                 "test image content".getBytes()
         );
 
-        // Simuler le comportement du service (pas d'exception)
+
         doNothing().when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
 
-        // Exécuter la requête
+
         mockMvc.perform(multipart("/v1/api/vehicle/1/images")
                         .file(file)
                         .param("type", "avant"))
@@ -80,7 +84,7 @@ class VehicleControllerTest {
     @Test
     @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
     void should_uploadVehicleImages_Failure() throws Exception {
-        // Préparer un fichier mock
+
         MockMultipartFile file = new MockMultipartFile(
                 "images",
                 "car_front.png",
@@ -88,11 +92,11 @@ class VehicleControllerTest {
                 "test image content".getBytes()
         );
 
-        // Simuler une exception dans le service
+
         doThrow(new RuntimeException("Vehicle not found"))
                 .when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
 
-        // Exécuter la requête
+
         mockMvc.perform(multipart("/v1/api/vehicle/1/images")
                         .file(file)
                         .param("type", "avant"))
