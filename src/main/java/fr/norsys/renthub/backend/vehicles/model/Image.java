@@ -19,10 +19,10 @@ public class Image {
     private Long id;
 
     @Column(nullable = false)
-    private String filePath; // Chemin où l'image est stockée (ex. /images/abc123_front.jpg)
+    private String filePath;
 
     @Column(nullable = false)
-    private String type; // Type d'image (avant, arrière, intérieur)
+    private String type;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vehicle_id", nullable = false)

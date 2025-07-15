@@ -109,11 +109,11 @@ class VehicleServiceTest {
 @Test
 @DisplayName("Should add images to vehicle successfully")
 void should_addImagesToVehicle_Success() throws Exception {
-    // Préparer un véhicule existant
+
     vehicle.setImages(new ArrayList<>());
     when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
 
-    // Préparer un fichier mock
+
     MockMultipartFile file = new MockMultipartFile(
             "test-image.png",
             "test-image.png",
@@ -123,17 +123,17 @@ void should_addImagesToVehicle_Success() throws Exception {
     List<MultipartFile> files = new ArrayList<>();
     files.add(file);
 
-    // Simuler la sauvegarde de l'image
+
     Image image = new Image();
     image.setFilePath("uploads/vehicles/some-uuid_test-image.png");
     image.setType("avant");
     image.setVehicle(vehicle);
     when(imageRepository.save(any(Image.class))).thenReturn(image);
 
-    // Appeler la méthode
+
     vehicleService.addImagesToVehicle(1L, files, "avant");
 
-    // Vérifications
+
     verify(vehicleRepository).findById(1L);
     verify(imageRepository).save(any(Image.class));
     verify(vehicleRepository).save(vehicle);
@@ -143,10 +143,10 @@ void should_addImagesToVehicle_Success() throws Exception {
 @Test
 @DisplayName("Should throw exception when vehicle not found")
 void should_throwException_WhenVehicleNotFound() {
-    // Simuler l'absence du véhicule
+
     when(vehicleRepository.findById(1L)).thenReturn(Optional.empty());
 
-    // Appeler la méthode et vérifier l'exception
+
     RuntimeException exception = assertThrows(RuntimeException.class, () -> {
         vehicleService.addImagesToVehicle(1L, new ArrayList<>(), "avant");
     });

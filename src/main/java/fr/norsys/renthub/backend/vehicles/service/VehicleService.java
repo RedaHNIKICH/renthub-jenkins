@@ -28,13 +28,7 @@ public class VehicleService {
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
 
-    /**
-     * Ajoute une ou plusieurs images à un véhicule donné
-     *
-     * @param vehicleId id du véhicule
-     * @param files     liste des fichiers images uploadés
-     * @param type      type d'image (ex: avant, arrière), optionnel
-     */
+
     public void addImagesToVehicle(Long vehicleId, List<MultipartFile> files, String type) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new RuntimeException("Vehicle not found"));
@@ -49,14 +43,14 @@ public class VehicleService {
             for (MultipartFile file : files) {
                 if (file.isEmpty()) continue;
 
-                // Générer un nom unique pour éviter collisions
+
                 String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
                 Path filePath = uploadDir.resolve(filename);
 
-                // Écriture du fichier sur disque
+
                 Files.write(filePath, file.getBytes());
 
-                // Création de l'entité Image
+
                 Image image = new Image();
                 image.setFilePath("uploads/vehicles/" + filename); // chemin relatif conseillé
                 image.setType(type != null ? type : "default");
@@ -64,7 +58,7 @@ public class VehicleService {
 
                 imageRepository.save(image);
 
-                // Ajout de l'image à la liste du véhicule (optionnel si besoin dans la logique métier)
+
                 vehicle.getImages().add(image);
             }
 
