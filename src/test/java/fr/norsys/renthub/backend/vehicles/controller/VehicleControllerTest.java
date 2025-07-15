@@ -53,10 +53,8 @@ class VehicleControllerTest {
     }
     @Test
     void should_return_vehicle_by_id() throws Exception {
-        // Arrange
         when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
 
-        // Act & Assert
         mockMvc.perform(get("/v1/api/vehicle/1"))
                 .andDo(print())
                 .andExpect(status().isOk())
