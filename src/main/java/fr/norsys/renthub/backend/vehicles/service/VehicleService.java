@@ -6,6 +6,8 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import java.util.Optional;
+
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
@@ -13,7 +15,22 @@ public class VehicleService {
     private final ModelMapper modelMapper;
 
     public VehicleDto saveVehicle(VehicleDto vehicleDto){
-    Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
-    return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
-}
+        Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        return modelMapper.map(savedVehicle, VehicleDto.class);
+    }
+
+    public VehicleDto restoreVehicle(Long vehicleId) {
+        Optional<Vehicle> vehicleOpt = vehicleRepository.findByIdAndIsArchivedTrue(vehicleId);
+
+        if (vehicleOpt.isEmpty()) {
+            throw new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId);
+        }
+
+        Vehicle vehicle = vehicleOpt.get();
+        vehicle.setIsArchived(false);
+        Vehicle restoredVehicle = vehicleRepository.save(vehicle);
+
+        return modelMapper.map(restoredVehicle, VehicleDto.class);
+    }
 }

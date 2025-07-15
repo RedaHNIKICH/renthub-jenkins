@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -22,5 +24,15 @@ public class VehicleController {
     public ResponseEntity<VehicleDto> saveVehicle(@RequestBody VehicleDto vehicleDto) {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedVehicle);
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<VehicleDto> restoreVehicle(@PathVariable Long id) {
+        try {
+            VehicleDto restoredVehicle = vehicleService.restoreVehicle(id);
+            return ResponseEntity.ok(restoredVehicle);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
     }
 }
