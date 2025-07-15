@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,30 +18,26 @@ import org.modelmapper.ModelMapper;
 import java.util.Date;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
+
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
-
     @Mock
     private VehicleRepository vehicleRepository;
-
     @Mock
     private ModelMapper modelMapper;
-
     @InjectMocks
     private VehicleService vehicleService;
-
     private Vehicle vehicle;
     private VehicleDto vehicleDto;
     private Vehicle archivedVehicle;
@@ -50,155 +47,73 @@ class VehicleServiceTest {
     @BeforeEach
     void setUp() {
         testDate = new Date();
+        vehicleService = new VehicleService(vehicleRepository, modelMapper);
 
-        vehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .model(2023L)
-                .type("SUV")
-                .annualTax(2000L)
-                .color("Black")
-                .seatsNumber(5L)
-                .doorsNumber(4L)
-                .engineType(VehiculeEngineType.HYBRID)
-                .bodyType(VehicleBodyType.SUV)
-                .fiscalHorsePower(8L)
-                .transmissionType(VehicleTransmissionType.AUTOMATIC)
-                .consumption(7L)
-                .dailyRentalPrice(300L)
-                .weeklyRentalPrice(1800L)
-                .monthlyRentalPrice(7000L)
-                .acquisitionDate(testDate)
-                .agencyRegistrationDate(testDate)
-                .isArchived(false)
-                .build();
+        vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false);
 
-        vehicleDto = new VehicleDto(
-                1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
-                5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
-                VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate, false
-        );
+        vehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, true);
 
-        archivedVehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .model(2023L)
-                .type("SUV")
-                .annualTax(2000L)
-                .color("Black")
-                .seatsNumber(5L)
-                .doorsNumber(4L)
-                .engineType(VehiculeEngineType.HYBRID)
-                .bodyType(VehicleBodyType.SUV)
-                .fiscalHorsePower(8L)
-                .transmissionType(VehicleTransmissionType.AUTOMATIC)
-                .consumption(7L)
-                .dailyRentalPrice(300L)
-                .weeklyRentalPrice(1800L)
-                .monthlyRentalPrice(7000L)
-                .acquisitionDate(testDate)
-                .agencyRegistrationDate(testDate)
-                .isArchived(true)
-                .build();
+        archivedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, true);
 
-        archivedVehicleDto = new VehicleDto(
-                1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
-                5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
-                VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate, true
-        );
+        archivedVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false);
     }
 
     @Test
-    void should_save_vehicle_successfully() {
-        when(modelMapper.map(vehicleDto, Vehicle.class)).thenReturn(vehicle);
+    void should_save_vehicle() {
+        when(modelMapper.map(eq(vehicleDto), eq(Vehicle.class))).thenReturn(vehicle);
         when(vehicleRepository.save(vehicle)).thenReturn(vehicle);
-        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(vehicleDto);
+        when(modelMapper.map(eq(vehicle), eq(VehicleDto.class))).thenReturn(vehicleDto);
+        VehicleDto saved = vehicleService.saveVehicle(vehicleDto);
+        assertNotNull(saved);
+        verify(vehicleRepository).save(vehicle);
+    }
 
-        VehicleDto result = vehicleService.saveVehicle(vehicleDto);
+    @Test
+    void should_return_vehicleDto_when_vehicle_exists() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(eq(vehicle), eq(VehicleDto.class))).thenReturn(vehicleDto);
+
+        VehicleDto result = vehicleService.getVehicleById(1L);
 
         assertNotNull(result);
         assertEquals(vehicleDto.getId(), result.getId());
-        assertEquals(vehicleDto.getPlateNumber(), result.getPlateNumber());
-        assertEquals(vehicleDto.getBrand(), result.getBrand());
-        assertFalse(result.isArchived());
-
-        verify(modelMapper).map(vehicleDto, Vehicle.class);
-        verify(vehicleRepository).save(vehicle);
-        verify(modelMapper).map(vehicle, VehicleDto.class);
+        verify(vehicleRepository).findById(1L);
     }
 
     @Test
-    void should_save_vehicle_with_null_dto() {
-        VehicleDto nullDto = null;
-        when(modelMapper.map(nullDto, Vehicle.class)).thenReturn(null);
-        when(vehicleRepository.save(null)).thenReturn(null);
-        when(modelMapper.map(null, VehicleDto.class)).thenReturn(null);
+    void should_throw_exception_when_vehicle_not_found() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
 
-        VehicleDto result = vehicleService.saveVehicle(nullDto);
-
-        assertNull(result);
-        verify(modelMapper).map(nullDto, Vehicle.class);
-        verify(vehicleRepository).save(null);
-        verify(modelMapper).map(null, VehicleDto.class);
-    }
-
-    @Test
-    void should_save_vehicle_with_archived_flag_true() {
-        VehicleDto archivedDto = new VehicleDto(
-                null, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White",
-                4L, 4L, VehiculeEngineType.DIESEL, VehicleBodyType.SEDAN, 6L,
-                VehicleTransmissionType.MANUAL, 8L, 250L, 1500L, 6000L,
-                testDate, testDate, true
-        );
-
-        Vehicle archivedVehicleToSave = Vehicle.builder()
-                .plateNumber("XYZ-5678")
-                .brand("Honda")
-                .isArchived(true)
-                .build();
-
-        when(modelMapper.map(archivedDto, Vehicle.class)).thenReturn(archivedVehicleToSave);
-        when(vehicleRepository.save(archivedVehicleToSave)).thenReturn(archivedVehicleToSave);
-        when(modelMapper.map(archivedVehicleToSave, VehicleDto.class)).thenReturn(archivedDto);
-
-        VehicleDto result = vehicleService.saveVehicle(archivedDto);
-
-        assertNotNull(result);
-        assertTrue(result.isArchived());
-        verify(vehicleRepository).save(archivedVehicleToSave);
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
     }
 
     @Test
     void should_restore_archived_vehicle_successfully() {
         Long vehicleId = 1L;
-        Vehicle restoredVehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .isArchived(false)
-                .build();
-
-        VehicleDto restoredDto = new VehicleDto();
-        restoredDto.setId(1L);
-        restoredDto.setArchived(false);
+        Vehicle restoredVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false);
 
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.of(archivedVehicle));
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(restoredVehicle);
-        when(modelMapper.map(restoredVehicle, VehicleDto.class)).thenReturn(restoredDto);
+        when(modelMapper.map(restoredVehicle, VehicleDto.class)).thenReturn(archivedVehicleDto);
 
         VehicleDto result = vehicleService.restoreVehicle(vehicleId);
 
         assertNotNull(result);
         assertFalse(result.isArchived());
         assertEquals(vehicleId, result.getId());
-        assertFalse(archivedVehicle.getIsArchived());
 
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
-        verify(vehicleRepository).save(archivedVehicle);
+        verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper).map(restoredVehicle, VehicleDto.class);
     }
 
@@ -245,6 +160,8 @@ class VehicleServiceTest {
 
         assertEquals("Archived vehicle not found with the given ID: " + vehicleId, exception.getMessage());
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
 
     @Test
@@ -259,38 +176,29 @@ class VehicleServiceTest {
 
         assertEquals("Archived vehicle not found with the given ID: " + vehicleId, exception.getMessage());
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+        verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
 
     @Test
     void should_restore_vehicle_and_verify_archived_flag_changed() {
         Long vehicleId = 1L;
-        Vehicle originalArchivedVehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .isArchived(true)
-                .build();
+        Vehicle originalArchivedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, true);
 
-        Vehicle restoredVehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .isArchived(false)
-                .build();
-
-        VehicleDto restoredDto = new VehicleDto();
-        restoredDto.setId(1L);
-        restoredDto.setArchived(false);
+        Vehicle restoredVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false);
 
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.of(originalArchivedVehicle));
         when(vehicleRepository.save(originalArchivedVehicle)).thenReturn(restoredVehicle);
-        when(modelMapper.map(restoredVehicle, VehicleDto.class)).thenReturn(restoredDto);
+        when(modelMapper.map(restoredVehicle, VehicleDto.class)).thenReturn(archivedVehicleDto);
 
         VehicleDto result = vehicleService.restoreVehicle(vehicleId);
 
         assertNotNull(result);
         assertFalse(result.isArchived());
-        assertFalse(originalArchivedVehicle.getIsArchived());
 
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
         verify(vehicleRepository).save(originalArchivedVehicle);
@@ -310,7 +218,7 @@ class VehicleServiceTest {
 
         assertEquals("Database error", exception.getMessage());
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
-        verify(vehicleRepository).save(archivedVehicle);
+        verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
 }

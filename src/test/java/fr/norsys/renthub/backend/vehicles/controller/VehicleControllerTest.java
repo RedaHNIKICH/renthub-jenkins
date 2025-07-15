@@ -21,8 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -72,6 +71,26 @@ class VehicleControllerTest {
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
                 testDate, testDate, false
         );
+    }
+
+    @Test
+    void should_save_vehicle() throws Exception {
+        when(vehicleService.saveVehicle(vehicleDto)).thenReturn(vehicleDto);
+        mockMvc.perform(post("/v1/api/vehicle/save")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(vehicleDto)))
+                .andDo(print())
+                .andExpect(status().isCreated())
+                .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+    }
+    @Test
+    void should_return_vehicle_by_id() throws Exception {
+        when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
+
+        mockMvc.perform(get("/v1/api/vehicle/1"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
 
     @Test
