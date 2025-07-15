@@ -23,6 +23,7 @@ import java.util.Date;
 
 @Builder
 @AllArgsConstructor
+@NoArgsConstructor
 @Getter
 @Setter
 public class Vehicle {

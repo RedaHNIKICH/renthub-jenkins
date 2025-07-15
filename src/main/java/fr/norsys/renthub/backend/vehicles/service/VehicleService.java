@@ -8,20 +8,18 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-
+@RequiredArgsConstructor
 @Service
 public class VehicleService {
-    private final VehicleRepository vehicleRepository; // Plus d'erreur
-    private final ModelMapper modelMapper; // Plus d'erreur
-
-    public VehicleService(VehicleRepository vehicleRepository, ModelMapper modelMapper) {
-        this.vehicleRepository = vehicleRepository;
-        this.modelMapper = modelMapper;
-    }
-
+    private final VehicleRepository vehicleRepository;
+    private final ModelMapper modelMapper;
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
+    }
+    public VehicleService(VehicleRepository vehicleRepository, ModelMapper modelMapper) {
+        this.vehicleRepository = vehicleRepository;
+        this.modelMapper = modelMapper;
     }
 
     public List<Vehicle> getAllVehicle() {

@@ -21,10 +21,18 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -44,36 +52,9 @@ class VehicleServiceTest {
 
     @BeforeEach
     void setUp() {
-        now = new Date();
         vehicleService = new VehicleService(vehicleRepository, modelMapper);
-
-        vehicle = Vehicle.builder()
-                .id(1L)
-                .plateNumber("ABC-1234")
-                .brand("Toyota")
-                .model(2023L)
-                .type("SUV")
-                .annualTax(2000L)
-                .color("Black")
-                .seatsNumber(5L)
-                .doorsNumber(4L)
-                .engineType(VehiculeEngineType.HYBRID)
-                .bodyType(VehicleBodyType.SUV)
-                .fiscalHorsePower(8L)
-                .transmissionType(VehicleTransmissionType.AUTOMATIC)
-                .consumption(7L)
-                .dailyRentalPrice(300L)
-                .weeklyRentalPrice(1800L)
-                .monthlyRentalPrice(7000L)
-                .acquisitionDate(now)
-                .agencyRegistrationDate(now)
-                .build();
-
-        vehicleDto = new VehicleDto(
-                1L, "ABC-1234", "Toyota", 2023L, "SUV",
-                2000L, "Black", 5L, 4L, VehiculeEngineType.HYBRID,
-                VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, now, now);
+        vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L, new Date(), new Date());
+        vehicleDto = new VehicleDto(1L,"ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L, new Date(), new Date());
     }
 
     @Test
@@ -86,7 +67,8 @@ class VehicleServiceTest {
 
 
         VehicleDto saved = vehicleService.saveVehicle(vehicleDto);
-
+        assertNotNull(saved);
+        verify(vehicleRepository).save(vehicle);
 
         assertNotNull(saved, "Le véhicule sauvegardé ne devrait pas être null");
         assertEquals(vehicleDto.getId(), saved.getId(), "L'ID ne correspond pas");
