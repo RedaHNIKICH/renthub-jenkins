@@ -25,4 +25,9 @@ public class VehicleService {
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
         return modelMapper.map(vehicle, VehicleDto.class);
     }
+    public void deleteVehicleById(Long id) {
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
+        vehicleRepository.delete(vehicle);
+    }
 }
