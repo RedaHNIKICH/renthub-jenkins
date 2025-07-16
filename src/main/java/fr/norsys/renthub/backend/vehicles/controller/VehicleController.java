@@ -23,9 +23,6 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
 
-    public VehicleController(VehicleService vehicleService) {
-        this.vehicleService = vehicleService;
-    }
 @GetMapping
 @PreAuthorize("isAuthenticated()")
 public ResponseEntity<List<Vehicle>> getAllVehicles() {

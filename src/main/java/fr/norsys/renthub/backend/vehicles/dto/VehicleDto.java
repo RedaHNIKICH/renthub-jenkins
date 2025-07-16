@@ -41,19 +41,7 @@ public class VehicleDto {
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
 
-    public VehicleDto(long l, String s, String toyota, long l1, String suv, long l2, String black, long l3, long l4, VehiculeEngineType vehiculeEngineType, VehicleBodyType vehicleBodyType, long l5, VehicleTransmissionType vehicleTransmissionType, long l6, long l7, long l8, long l9, Date date, Date date1) {
-    }
 
 
-    public long getId() {
-        return id;
-    }
 
-    public String getBrand() {
-        return brand;
-    }
-
-    public String getPlateNumber() {
-        return plateNumber;
-    }
 }

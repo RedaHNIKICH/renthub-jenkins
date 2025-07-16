@@ -1,6 +1,5 @@
 package fr.norsys.renthub.backend.vehicles.model;
 
-import com.fasterxml.jackson.core.JsonToken;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
@@ -53,12 +52,6 @@ public class Vehicle {
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
 
-    public Vehicle(long l, String s, String toyota, long l1, String suv, long l2, String black, long l3, long l4, VehiculeEngineType vehiculeEngineType, VehicleBodyType vehicleBodyType, long l5, VehicleTransmissionType vehicleTransmissionType, long l6, long l7, long l8, long l9, Date date, Date date1) {
-    }
-
-    public Vehicle() {
-
-    }
 
     public static VehicleBuilder builder() {
         return new VehicleBuilder();
@@ -184,7 +177,6 @@ public class Vehicle {
             return this;
         }
 
-        // ... méthodes pour tous les champs ...
 
         public Vehicle build() {
             Vehicle vehicle = new Vehicle();
@@ -216,80 +208,6 @@ public class Vehicle {
     public void setId(Long id) {
         this.id = id;
     }
-
-    public void setPlateNumber(String plateNumber) {
-        this.plateNumber = plateNumber;
-    }
-
-    public void setBrand(String brand) {
-        this.brand = brand;
-    }
-
-    public void setModel(Long model) {
-        this.model = model;
-    }
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    public void setAnnualTax(Long annualTax) {
-        this.annualTax = annualTax;
-    }
-
-    public void setColor(String color) {
-        this.color = color;
-    }
-
-    public void setSeatsNumber(Long seatsNumber) {
-        this.seatsNumber = seatsNumber;
-    }
-
-    public void setDoorsNumber(Long doorsNumber) {
-        this.doorsNumber = doorsNumber;
-    }
-
-    public void setEngineType(VehiculeEngineType engineType) {
-        this.engineType = engineType;
-    }
-
-    public void setBodyType(VehicleBodyType bodyType) {
-        this.bodyType = bodyType;
-    }
-
-    public void setFiscalHorsePower(Long fiscalHorsePower) {
-        this.fiscalHorsePower = fiscalHorsePower;
-    }
-
-    public void setTransmissionType(VehicleTransmissionType transmissionType) {
-        this.transmissionType = transmissionType;
-    }
-
-    public void setConsumption(Long consumption) {
-        this.consumption = consumption;
-    }
-
-    public void setDailyRentalPrice(Long dailyRentalPrice) {
-        this.dailyRentalPrice = dailyRentalPrice;
-    }
-
-    public void setWeeklyRentalPrice(Long weeklyRentalPrice) {
-        this.weeklyRentalPrice = weeklyRentalPrice;
-    }
-
-    public void setMonthlyRentalPrice(Long monthlyRentalPrice) {
-        this.monthlyRentalPrice = monthlyRentalPrice;
-    }
-
-    public void setAcquisitionDate(Date acquisitionDate) {
-        this.acquisitionDate = acquisitionDate;
-    }
-
-    public void setAgencyRegistrationDate(Date agencyRegistrationDate) {
-        this.agencyRegistrationDate = agencyRegistrationDate;
-    }
-
-
 
 
 }

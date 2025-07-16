@@ -17,10 +17,7 @@ public class VehicleService {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
-    public VehicleService(VehicleRepository vehicleRepository, ModelMapper modelMapper) {
-        this.vehicleRepository = vehicleRepository;
-        this.modelMapper = modelMapper;
-    }
+
 
     public List<Vehicle> getAllVehicle() {
         return vehicleRepository.findAll();
