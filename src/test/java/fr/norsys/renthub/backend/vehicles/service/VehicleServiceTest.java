@@ -7,16 +7,19 @@ import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
+import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,4 +49,40 @@ class VehicleServiceTest {
         assertNotNull(saved);
         verify(vehicleRepository).save(vehicle);
     }
+    @Test
+    void shouldReturnVehicleDto_whenPlateNumberExists() {
+        String plateNumber = "ABC-123";
+        Vehicle vehicle = new Vehicle();
+        vehicle.setPlateNumber(plateNumber);
+        vehicle.setBrand("Toyota");
+
+        VehicleDto dto = new VehicleDto();
+        dto.setPlateNumber(plateNumber);
+        dto.setBrand("Toyota");
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(dto);
+
+        VehicleDto result = vehicleService.getVehicleByPlateNumber(plateNumber);
+
+        assertNotNull(result);
+        assertEquals("ABC-123", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+    }
+
+    @Test
+    void shouldThrowException_whenPlateNumberNotFound() {
+        String plateNumber = "UNKNOWN-999";
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> {
+            vehicleService.getVehicleByPlateNumber(plateNumber);
+        });
+    }
 }
+
+
+
+
+
