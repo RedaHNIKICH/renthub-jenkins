@@ -28,6 +28,12 @@ public class VehicleService {
         return modelMapper.map(vehicle, VehicleDto.class);
     }
 
+    public void deleteVehicleById(Long id) {
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
+        vehicleRepository.delete(vehicle);
+    }
+
     public VehicleDto restoreVehicle(Long vehicleId) {
         Optional<Vehicle> vehicleOpt = vehicleRepository.findByIdAndIsArchivedTrue(vehicleId);
 
