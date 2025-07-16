@@ -55,7 +55,7 @@ class VehicleServiceTest {
 
         vehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, true);
+                7L, 300L, 1800L, 7000L, testDate, testDate);
 
         archivedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
@@ -63,7 +63,7 @@ class VehicleServiceTest {
 
         archivedVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, false);
+                7L, 300L, 1800L, 7000L, testDate, testDate);
     }
 
     @Test
@@ -109,7 +109,6 @@ class VehicleServiceTest {
         VehicleDto result = vehicleService.restoreVehicle(vehicleId);
 
         assertNotNull(result);
-        assertFalse(result.isArchived());
         assertEquals(vehicleId, result.getId());
 
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
@@ -122,8 +121,8 @@ class VehicleServiceTest {
         Long vehicleId = 99L;
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        VehicleNotFoundException exception = assertThrows(
+                VehicleNotFoundException.class,
                 () -> vehicleService.restoreVehicle(vehicleId)
         );
 
@@ -137,8 +136,8 @@ class VehicleServiceTest {
     void should_throw_exception_when_vehicle_id_is_null() {
         Long vehicleId = null;
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        VehicleNotFoundException exception = assertThrows(
+                VehicleNotFoundException.class,
                 () -> vehicleService.restoreVehicle(vehicleId)
         );
 
@@ -153,8 +152,8 @@ class VehicleServiceTest {
         Long vehicleId = 0L;
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        VehicleNotFoundException exception = assertThrows(
+                VehicleNotFoundException.class,
                 () -> vehicleService.restoreVehicle(vehicleId)
         );
 
@@ -169,8 +168,8 @@ class VehicleServiceTest {
         Long vehicleId = -1L;
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        VehicleNotFoundException exception = assertThrows(
+                VehicleNotFoundException.class,
                 () -> vehicleService.restoreVehicle(vehicleId)
         );
 
@@ -198,7 +197,6 @@ class VehicleServiceTest {
         VehicleDto result = vehicleService.restoreVehicle(vehicleId);
 
         assertNotNull(result);
-        assertFalse(result.isArchived());
 
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
         verify(vehicleRepository).save(originalArchivedVehicle);

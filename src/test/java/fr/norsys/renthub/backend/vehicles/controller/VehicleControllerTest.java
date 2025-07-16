@@ -5,6 +5,7 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,7 +40,6 @@ class VehicleControllerTest {
     private ObjectMapper objectMapper;
 
     private VehicleDto vehicleDto;
-    private VehicleDto archivedVehicleDto;
     private VehicleDto restoredVehicleDto;
     private Date testDate;
 
@@ -55,21 +57,14 @@ class VehicleControllerTest {
                 1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
                 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate, false
-        );
-
-        archivedVehicleDto = new VehicleDto(
-                1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
-                5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
-                VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate, true
+                testDate, testDate
         );
 
         restoredVehicleDto = new VehicleDto(
                 1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
                 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate, false
+                testDate, testDate
         );
     }
 
@@ -83,6 +78,7 @@ class VehicleControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
+
     @Test
     void should_return_vehicle_by_id() throws Exception {
         when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
@@ -106,8 +102,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.id").value(1L))
                 .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
                 .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value(2023L))
-                .andExpect(jsonPath("$.isArchived").value(false));
+                .andExpect(jsonPath("$.model").value(2023L));
 
         verify(vehicleService).saveVehicle(any(VehicleDto.class));
     }
@@ -118,7 +113,6 @@ class VehicleControllerTest {
         minimalDto.setId(2L);
         minimalDto.setPlateNumber("XYZ-5678");
         minimalDto.setBrand("Honda");
-        minimalDto.setArchived(false);
 
         when(vehicleService.saveVehicle(any(VehicleDto.class))).thenReturn(minimalDto);
 
@@ -130,25 +124,7 @@ class VehicleControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(2L))
                 .andExpect(jsonPath("$.plateNumber").value("XYZ-5678"))
-                .andExpect(jsonPath("$.brand").value("Honda"))
-                .andExpect(jsonPath("$.isArchived").value(false));
-
-        verify(vehicleService).saveVehicle(any(VehicleDto.class));
-    }
-
-    @Test
-    void should_save_archived_vehicle() throws Exception {
-        when(vehicleService.saveVehicle(any(VehicleDto.class))).thenReturn(archivedVehicleDto);
-
-        mockMvc.perform(post("/v1/api/vehicle/save")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(archivedVehicleDto)))
-                .andDo(print())
-                .andExpect(status().isCreated())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$.isArchived").value(true));
+                .andExpect(jsonPath("$.brand").value("Honda"));
 
         verify(vehicleService).saveVehicle(any(VehicleDto.class));
     }
@@ -187,8 +163,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.id").value(1L))
                 .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
                 .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value(2023L))
-                .andExpect(jsonPath("$.isArchived").value(false));
+                .andExpect(jsonPath("$.model").value(2023L));
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }
@@ -197,7 +172,7 @@ class VehicleControllerTest {
     void should_handle_restore_vehicle_not_found() throws Exception {
         Long vehicleId = 99L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -221,7 +196,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_zero_id() throws Exception {
         Long vehicleId = 0L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -235,7 +210,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_negative_id() throws Exception {
         Long vehicleId = -1L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -254,8 +229,7 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.isArchived").value(false));
+                .andExpect(jsonPath("$.id").value(1L));
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }
@@ -273,9 +247,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.plateNumber").exists())
                 .andExpect(jsonPath("$.brand").exists())
-                .andExpect(jsonPath("$.model").exists())
-                .andExpect(jsonPath("$.isArchived").exists())
-                .andExpect(jsonPath("$.isArchived").value(false));
+                .andExpect(jsonPath("$.model").exists());
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }

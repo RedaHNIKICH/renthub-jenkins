@@ -1,8 +1,6 @@
 package fr.norsys.renthub.backend.vehicles.dto;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
@@ -36,7 +34,4 @@ public class VehicleDto {
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
-    @JsonProperty("isArchived")
-    @JsonAlias("archived")
-    private boolean isArchived;
 }

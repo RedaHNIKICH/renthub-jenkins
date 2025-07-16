@@ -32,7 +32,7 @@ public class VehicleService {
         Optional<Vehicle> vehicleOpt = vehicleRepository.findByIdAndIsArchivedTrue(vehicleId);
 
         if (vehicleOpt.isEmpty()) {
-            throw new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId);
+            throw new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId);
         }
 
         Vehicle vehicle = vehicleOpt.get();
