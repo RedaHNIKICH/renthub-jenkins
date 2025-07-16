@@ -14,14 +14,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Date;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +51,37 @@ class VehicleServiceTest {
     }
 
     @Test
+    void shouldReturnVehicleDto_whenPlateNumberExists() {
+        String plateNumber = "ABC-123";
+        Vehicle vehicle = new Vehicle();
+        vehicle.setPlateNumber(plateNumber);
+        vehicle.setBrand("Toyota");
+
+        VehicleDto dto = new VehicleDto();
+        dto.setPlateNumber(plateNumber);
+        dto.setBrand("Toyota");
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(dto);
+
+        VehicleDto result = vehicleService.getVehicleByPlateNumber(plateNumber);
+
+        assertNotNull(result);
+        assertEquals("ABC-123", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+    }
+
+    @Test
+    void shouldThrowException_whenPlateNumberNotFound() {
+        String plateNumber = "UNKNOWN-999";
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> {
+            vehicleService.getVehicleByPlateNumber(plateNumber);
+        });
+    }
+    @Test
     void should_return_vehicleDto_when_vehicle_exists() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(modelMapper.map(eq(vehicle), eq(VehicleDto.class))).thenReturn(vehicleDto);
@@ -71,3 +100,8 @@ class VehicleServiceTest {
     }
 
 }
+
+
+
+
+
