@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 import java.util.Date;
 
@@ -92,6 +93,16 @@ class VehicleControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
+
+    @Test
+    void should_delete_vehicle_by_id() throws Exception {
+        mockMvc.perform(delete("/v1/api/vehicle/1"))
+                .andDo(print())
+                .andExpect(status().isNoContent());
+
+        verify(vehicleService).deleteVehicleById(1L);
+    }
+
 
     @Test
     void should_save_vehicle_successfully() throws Exception {
@@ -276,3 +287,4 @@ class VehicleControllerTest {
         verify(vehicleService).addImagesToVehicle(eq(vehicleId), anyList(), eq(null));
     }
 }
+
