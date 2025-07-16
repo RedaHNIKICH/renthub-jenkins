@@ -22,9 +22,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
 
 @ExtendWith(MockitoExtension.class)
-class VehicleControllerTest {
+class
+VehicleControllerTest {
 
     @Mock
     private VehicleService vehicleService;
@@ -47,6 +50,15 @@ class VehicleControllerTest {
                         .content(objectMapper.writeValueAsString(vehicleDto)))
                 .andDo(print())
                 .andExpect(status().isCreated())
+                .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+    }
+    @Test
+    void should_return_vehicle_by_id() throws Exception {
+        when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
+
+        mockMvc.perform(get("/v1/api/vehicle/1"))
+                .andDo(print())
+                .andExpect(status().isOk())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
 }

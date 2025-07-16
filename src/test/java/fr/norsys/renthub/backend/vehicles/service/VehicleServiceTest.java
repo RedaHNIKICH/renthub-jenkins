@@ -4,10 +4,10 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,11 +15,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.util.Date;
 import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,6 +49,7 @@ class VehicleServiceTest {
         assertNotNull(saved);
         verify(vehicleRepository).save(vehicle);
     }
+
     @Test
     void shouldReturnVehicleDto_whenPlateNumberExists() {
         String plateNumber = "ABC-123";
@@ -80,6 +81,24 @@ class VehicleServiceTest {
             vehicleService.getVehicleByPlateNumber(plateNumber);
         });
     }
+    @Test
+    void should_return_vehicleDto_when_vehicle_exists() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(eq(vehicle), eq(VehicleDto.class))).thenReturn(vehicleDto);
+
+        VehicleDto result = vehicleService.getVehicleById(1L);
+
+        assertNotNull(result);
+        assertEquals(vehicleDto.getId(), result.getId());
+        verify(vehicleRepository).findById(1L);
+    }
+    @Test
+    void should_throw_exception_when_vehicle_not_found() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
+    }
+
 }
 
 
