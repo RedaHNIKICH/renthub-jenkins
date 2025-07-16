@@ -55,7 +55,7 @@ public class Vehicle {
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
-    @Column(name = "is_archived", nullable = false)
+    @Column(name = "is_archived", nullable = true)
     @Builder.Default
     private Boolean isArchived = false;
     @OneToMany(mappedBy = "vehicle", cascade = CascadeType.ALL, orphanRemoval = true)
