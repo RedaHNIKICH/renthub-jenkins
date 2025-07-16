@@ -15,10 +15,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import java.util.Date;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -89,6 +93,14 @@ class VehicleControllerTest {
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
 
+    @Test
+    void should_delete_vehicle_by_id() throws Exception {
+        mockMvc.perform(delete("/v1/api/vehicle/1"))
+                .andDo(print())
+                .andExpect(status().isNoContent());
+
+        verify(vehicleService).deleteVehicleById(1L);
+    }
     @Test
     void should_save_vehicle_successfully() throws Exception {
         when(vehicleService.saveVehicle(any(VehicleDto.class))).thenReturn(vehicleDto);
@@ -250,6 +262,27 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.model").exists());
 
         verify(vehicleService).restoreVehicle(vehicleId);
+    }
+
+    @Test
+    void should_upload_images_to_vehicle_successfully() throws Exception {
+        Long vehicleId = 1L;
+
+        MockMultipartFile image = new MockMultipartFile(
+                "images",
+                "image1.png",
+                "image/png",
+                "dummy content".getBytes()
+        );
+
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/v1/api/vehicle/{id}/images", vehicleId)
+                        .file(image)
+                        .contentType(MediaType.MULTIPART_FORM_DATA))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().string("Images uploaded successfully"));
+
+        verify(vehicleService).addImagesToVehicle(eq(vehicleId), anyList(), eq(null));
     }
 
     @Test

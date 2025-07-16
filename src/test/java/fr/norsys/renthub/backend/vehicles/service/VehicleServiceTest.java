@@ -5,6 +5,7 @@ import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,8 +15,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,6 +31,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
+import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Collections;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -36,6 +44,8 @@ class VehicleServiceTest {
     private VehicleRepository vehicleRepository;
     @Mock
     private ModelMapper modelMapper;
+    @Mock
+    private ImageRepository imageRepository;
     @InjectMocks
     private VehicleService vehicleService;
     private Vehicle vehicle;
@@ -47,7 +57,7 @@ class VehicleServiceTest {
     @BeforeEach
     void setUp() {
         testDate = new Date();
-        vehicleService = new VehicleService(vehicleRepository, modelMapper);
+        vehicleService = new VehicleService(vehicleRepository, modelMapper, imageRepository);
 
         vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
@@ -95,6 +105,51 @@ class VehicleServiceTest {
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
     }
 
+    @Test
+    void should_delete_vehicle_when_exists() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        vehicleService.deleteVehicleById(1L);
+        verify(vehicleRepository).delete(vehicle);
+    }
+    @Test
+    void should_throw_exception_when_deleting_non_existing_vehicle() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.deleteVehicleById(999L));
+    }
+
+    @Test
+    void shouldReturnVehicleDto_whenPlateNumberExists() {
+        String plateNumber = "ABC-123";
+        Vehicle vehicle = new Vehicle();
+        vehicle.setPlateNumber(plateNumber);
+        vehicle.setBrand("Toyota");
+
+        VehicleDto dto = new VehicleDto();
+        dto.setPlateNumber(plateNumber);
+        dto.setBrand("Toyota");
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(dto);
+
+        VehicleDto result = vehicleService.getVehicleByPlateNumber(plateNumber);
+
+        assertNotNull(result);
+        assertEquals("ABC-123", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+    }
+
+    @Test
+    void shouldThrowException_whenPlateNumberNotFound() {
+        String plateNumber = "UNKNOWN-999";
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> {
+            vehicleService.getVehicleByPlateNumber(plateNumber);
+        });
+
+    }
     @Test
     void should_restore_archived_vehicle_successfully() {
         Long vehicleId = 1L;
@@ -218,6 +273,59 @@ class VehicleServiceTest {
         verify(vehicleRepository).findByIdAndIsArchivedTrue(vehicleId);
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
+    }
+
+    @Test
+    void should_addImagesToVehicle_successfully() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "test-image.png", "image/png", "test content".getBytes());
+        List<MultipartFile> files = Collections.singletonList(file);
+
+        Image savedImage = new Image();
+        savedImage.setId(1L);
+        savedImage.setFilePath("some-uuid_test-image.png");
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(imageRepository.save(any(Image.class))).thenReturn(savedImage);
+
+        vehicleService.addImagesToVehicle(1L, files, null);
+
+        verify(vehicleRepository).findById(1L);
+        verify(imageRepository).save(any(Image.class));
+        verify(vehicleRepository).save(vehicle);
+        assertFalse(vehicle.getImages().isEmpty());
+        assertEquals(1, vehicle.getImages().size());
+    }
+
+    @Test
+    void should_throw_exception_when_vehicle_not_found_for_images() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "test-image.png", "image/png", "test content".getBytes());
+        List<MultipartFile> files = Collections.singletonList(file);
+
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(VehicleNotFoundException.class,
+                () -> vehicleService.addImagesToVehicle(999L, files, null));
+
+        verify(vehicleRepository).findById(999L);
+        verify(imageRepository, never()).save(any(Image.class));
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    @Test
+    void should_handle_empty_files_gracefully() throws IOException {
+        MultipartFile emptyFile = new MockMultipartFile("file", "empty.png", "image/png", new byte[0]);
+        List<MultipartFile> files = Collections.singletonList(emptyFile);
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+
+        vehicleService.addImagesToVehicle(1L, files, null);
+
+        verify(vehicleRepository).findById(1L);
+        verify(imageRepository, never()).save(any(Image.class));
+        verify(vehicleRepository).save(any(Vehicle.class));
+        assertTrue(vehicle.getImages().isEmpty());
     }
 
     @Test
