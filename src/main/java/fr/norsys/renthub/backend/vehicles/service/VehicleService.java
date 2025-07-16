@@ -8,6 +8,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
@@ -18,12 +19,17 @@ import java.util.List;
 import java.util.UUID;
 
 
+import org.springframework.web.server.ResponseStatusException;
+
+
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
+
     private final VehicleRepository vehicleRepository;
     private final ImageRepository imageRepository;
     private final ModelMapper modelMapper;
+
 
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
@@ -65,5 +71,17 @@ public class VehicleService {
             throw new RuntimeException("Error saving images", e);
         }
     }
-
+    public VehicleDto getVehicleByPlateNumber(String plateNumber) {
+        Vehicle vehicle = vehicleRepository.findByPlateNumber(plateNumber)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
+        return modelMapper.map(vehicle, VehicleDto.class);
+    }
 }
+
+
+
+
+
+
+
+

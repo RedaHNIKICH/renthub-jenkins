@@ -16,14 +16,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -112,6 +112,7 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(vehicle);
     }
 
+
     @Test
     @DisplayName("Should add images to vehicle successfully")
     void should_addImagesToVehicle_Success() throws Exception {
@@ -157,4 +158,41 @@ class VehicleServiceTest {
         verifyNoInteractions(imageRepository);
         verify(vehicleRepository, never()).save(any());
     }
+        @Test
+    void shouldReturnVehicleDto_whenPlateNumberExists() {
+        String plateNumber = "ABC-123";
+        Vehicle vehicle = new Vehicle();
+        vehicle.setPlateNumber(plateNumber);
+        vehicle.setBrand("Toyota");
+
+        VehicleDto dto = new VehicleDto();
+        dto.setPlateNumber(plateNumber);
+        dto.setBrand("Toyota");
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.of(vehicle));
+        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(dto);
+
+        VehicleDto result = vehicleService.getVehicleByPlateNumber(plateNumber);
+
+        assertNotNull(result);
+        assertEquals("ABC-123", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+    }
+
+    @Test
+    void shouldThrowException_whenPlateNumberNotFound() {
+        String plateNumber = "UNKNOWN-999";
+
+        when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> {
+            vehicleService.getVehicleByPlateNumber(plateNumber);
+        });
+
+    }
 }
+
+
+
+
+

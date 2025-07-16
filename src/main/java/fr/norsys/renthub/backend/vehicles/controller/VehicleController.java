@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.*;
+
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -29,11 +31,24 @@ public class VehicleController {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedVehicle);
     }
+
     @PostMapping("/{id}/images")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images, @RequestParam(value = "type", required = false) String type) {
         vehicleService.addImagesToVehicle(id, images, type);
         return ResponseEntity.ok("Images added successfully");
     }
+
+
+
+    @GetMapping("/plate/{plateNumber}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<VehicleDto> getVehicleByPlateNumber(@PathVariable String plateNumber) {
+        VehicleDto vehicleDto = vehicleService.getVehicleByPlateNumber(plateNumber);
+        return ResponseEntity.ok(vehicleDto);
+    }
+
+
+
 
 }
