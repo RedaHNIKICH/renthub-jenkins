@@ -149,7 +149,7 @@ class VehicleServiceTest {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.empty());
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            vehicleService.addImagesToVehicle(1L, new ArrayList<>(), null); // Removed 'type' parameter
+            vehicleService.addImagesToVehicle(1L, new ArrayList<>(), null);
         });
 
         assertEquals("Vehicle not found", exception.getMessage());
