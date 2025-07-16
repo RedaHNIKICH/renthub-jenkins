@@ -26,8 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 
 @ExtendWith(MockitoExtension.class)
-class
-VehicleControllerTest {
+class VehicleControllerTest {
 
     @Mock
     private VehicleService vehicleService;
