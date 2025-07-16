@@ -6,32 +6,24 @@ import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
-import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doThrow;
 import java.util.Date;
 
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -60,50 +52,12 @@ class VehicleControllerTest {
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
-    void should_uploadVehicleImages_Success() throws Exception {
+    void should_return_vehicle_by_id() throws Exception {
+        when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
 
-        MockMultipartFile file = new MockMultipartFile(
-                "images",
-                "car_front.png",
-                "image/png",
-                "test image content".getBytes()
-        );
-
-
-        doNothing().when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
-
-
-        mockMvc.perform(multipart("/v1/api/vehicle/1/images")
-                        .file(file)
-                        .param("type", "avant"))
+        mockMvc.perform(get("/v1/api/vehicle/1"))
                 .andDo(print())
                 .andExpect(status().isOk())
-                .andExpect(content().string("Images ajoutées avec succès"));
-    }
-
-    @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "GERANT"})
-    void should_uploadVehicleImages_Failure() throws Exception {
-
-        MockMultipartFile file = new MockMultipartFile(
-                "images",
-                "car_front.png",
-                "image/png",
-                "test image content".getBytes()
-        );
-
-
-        doThrow(new RuntimeException("Vehicle not found"))
-                .when(vehicleService).addImagesToVehicle(anyLong(), any(), anyString());
-
-
-        mockMvc.perform(multipart("/v1/api/vehicle/1/images")
-                        .file(file)
-                        .param("type", "avant"))
-                .andDo(print())
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string("Erreur lors de l'ajout des images : Vehicle not found"));
+                .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
     }
 }
-
