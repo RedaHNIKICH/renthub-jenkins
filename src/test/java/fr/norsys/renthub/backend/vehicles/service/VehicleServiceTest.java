@@ -77,9 +77,7 @@ class VehicleServiceTest {
     void should_return_vehicleDto_when_vehicle_exists() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(modelMapper.map(eq(vehicle), eq(VehicleDto.class))).thenReturn(vehicleDto);
-
         VehicleDto result = vehicleService.getVehicleById(1L);
-
         assertNotNull(result);
         assertEquals(vehicleDto.getId(), result.getId());
         verify(vehicleRepository).findById(1L);
@@ -88,8 +86,19 @@ class VehicleServiceTest {
     @Test
     void should_throw_exception_when_vehicle_not_found() {
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
-
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
+    }
+    @Test
+    void should_delete_vehicle_when_exists() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        vehicleService.deleteVehicleById(1L);
+        verify(vehicleRepository).delete(vehicle);
+    }
+    @Test
+    void should_throw_exception_when_deleting_non_existing_vehicle() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.deleteVehicleById(999L));
     }
 
         @Test
@@ -250,4 +259,3 @@ class VehicleServiceTest {
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
 }
-

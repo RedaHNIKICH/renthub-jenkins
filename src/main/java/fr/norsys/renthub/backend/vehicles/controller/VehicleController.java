@@ -5,7 +5,9 @@ import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,10 +15,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.GetMapping;
-
-
-
 @RestController
 @RequestMapping("/v1/api/vehicle")
 @RequiredArgsConstructor
@@ -40,6 +38,12 @@ public class VehicleController {
     public ResponseEntity<VehicleDto> getVehicleById(@PathVariable Long id) {
         VehicleDto vehicle = vehicleService.getVehicleById(id);
         return ResponseEntity.ok(vehicle);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteVehicle(@PathVariable Long id) {
+        vehicleService.deleteVehicleById(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}/restore")
