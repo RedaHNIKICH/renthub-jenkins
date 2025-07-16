@@ -6,11 +6,14 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.web.server.ResponseStatusException;
 
@@ -62,5 +65,14 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
-}
+
+    public List<VehicleDto> getArchivedVehicles() {
+            List<Vehicle> archivedVehicles = vehicleRepository.findByIsArchivedTrue();
+            return archivedVehicles.stream()
+                    .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                    .collect(Collectors.toList());
+        }
+    }
+
+
 

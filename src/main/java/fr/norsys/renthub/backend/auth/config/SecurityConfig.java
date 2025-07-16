@@ -15,6 +15,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authz -> authz
                         .requestMatchers("/v1/api/**").permitAll()
                         .anyRequest().authenticated()
+                        .requestMatchers("/v1/api/vehicles/archived").authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(withDefaults())
