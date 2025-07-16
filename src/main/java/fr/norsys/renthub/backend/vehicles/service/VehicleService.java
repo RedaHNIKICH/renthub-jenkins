@@ -7,6 +7,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Optional;
 
@@ -40,5 +41,19 @@ public class VehicleService {
         Vehicle restoredVehicle = vehicleRepository.save(vehicle);
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
+    }
+
+    public boolean isPlateNumberExists(String plateNumber) {
+        if (!StringUtils.hasText(plateNumber)) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber.trim());
+    }
+
+    public boolean isPlateNumberExistsForOtherVehicle(String plateNumber, Long vehicleId) {
+        if (!StringUtils.hasText(plateNumber) || vehicleId == null) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
     }
 }

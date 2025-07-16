@@ -219,4 +219,117 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
+
+    @Test
+    void should_return_true_when_plate_number_exists() {
+        String plateNumber = "ABC-1234";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse(plateNumber);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist() {
+        String plateNumber = "XYZ-5678";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber)).thenReturn(false);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertFalse(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse(plateNumber);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_null() {
+        boolean result = vehicleService.isPlateNumberExists(null);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_empty() {
+        boolean result = vehicleService.isPlateNumberExists("");
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_blank() {
+        boolean result = vehicleService.isPlateNumberExists("   ");
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_trim_plate_number_before_checking_existence() {
+        String plateNumber = "  ABC-1234  ";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse("ABC-1234")).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse("ABC-1234");
+    }
+
+    @Test
+    void should_return_true_when_plate_number_exists_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId)).thenReturn(false);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertFalse(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_null_for_other_vehicle() {
+        Long vehicleId = 1L;
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(null, vehicleId);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIdNotAndIsArchivedFalse(any(), any());
+    }
+
+    @Test
+    void should_return_false_when_vehicle_id_is_null_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, null);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIdNotAndIsArchivedFalse(any(), any());
+    }
+
+    @Test
+    void should_trim_plate_number_before_checking_existence_for_other_vehicle() {
+        String plateNumber = "  ABC-1234  ";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId);
+    }
 }

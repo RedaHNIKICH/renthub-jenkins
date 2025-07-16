@@ -6,4 +6,7 @@ import java.util.Optional;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     Optional<Vehicle> findByIdAndIsArchivedTrue(Long id);
+    boolean existsByPlateNumberAndIsArchivedFalse(String plateNumber);
+    boolean existsByPlateNumberAndIdNotAndIsArchivedFalse(String plateNumber, Long vehicleId);
+
 }

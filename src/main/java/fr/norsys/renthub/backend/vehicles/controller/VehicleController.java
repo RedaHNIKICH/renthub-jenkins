@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -40,5 +41,19 @@ public class VehicleController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
+    }
+
+    @GetMapping("/check-plate-number")
+    public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
+        boolean exists = vehicleService.isPlateNumberExists(plateNumber);
+        return ResponseEntity.ok(exists);
+    }
+
+    @GetMapping("/check-plate-number/{vehicleId}")
+    public ResponseEntity<Boolean> checkPlateNumberExistsForOtherVehicle(
+            @RequestParam String plateNumber,
+            @PathVariable Long vehicleId) {
+        boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+        return ResponseEntity.ok(exists);
     }
 }
