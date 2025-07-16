@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
@@ -25,9 +27,24 @@ public class VehicleService {
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
         return modelMapper.map(vehicle, VehicleDto.class);
     }
+
     public void deleteVehicleById(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
         vehicleRepository.delete(vehicle);
+    }
+
+    public VehicleDto restoreVehicle(Long vehicleId) {
+        Optional<Vehicle> vehicleOpt = vehicleRepository.findByIdAndIsArchivedTrue(vehicleId);
+
+        if (vehicleOpt.isEmpty()) {
+            throw new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId);
+        }
+
+        Vehicle vehicle = vehicleOpt.get();
+        vehicle.setIsArchived(false);
+        Vehicle restoredVehicle = vehicleRepository.save(vehicle);
+
+        return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
 }
