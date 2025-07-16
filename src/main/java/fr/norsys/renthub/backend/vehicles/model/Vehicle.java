@@ -27,7 +27,7 @@ import java.util.Date;
 public class Vehicle {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id;
     @Column(unique = true, nullable = false)
     private String plateNumber;
     private String brand;
@@ -50,4 +50,7 @@ public class Vehicle {
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
+    @Column(name = "is_archived", nullable = false)
+    @Builder.Default
+    private Boolean isArchived = false;
 }
