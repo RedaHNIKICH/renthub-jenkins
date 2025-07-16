@@ -8,16 +8,26 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
+
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
+
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
-        return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        return modelMapper.map(savedVehicle, VehicleDto.class);
     }
 
+    public List<VehicleDto> getAllVehicles() {
+        List<Vehicle> vehicles = vehicleRepository.findAll();
+        return vehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
 
     public List<Vehicle> getAllVehicle() {
         return vehicleRepository.findAll();

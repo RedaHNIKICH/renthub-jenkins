@@ -19,7 +19,6 @@ import lombok.Setter;
 import java.util.Date;
 
 @Entity
-
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
@@ -29,8 +28,10 @@ public class Vehicle {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
+
     @Column(unique = true, nullable = false)
     private String plateNumber;
+
     private String brand;
     private Long model;
     private String type;
@@ -38,176 +39,22 @@ public class Vehicle {
     private String color;
     private Long seatsNumber;
     private Long doorsNumber;
+
     @Enumerated(EnumType.STRING)
     private VehiculeEngineType engineType;
+
     @Enumerated(EnumType.STRING)
     private VehicleBodyType bodyType;
+
     private Long fiscalHorsePower;
+
     @Enumerated(EnumType.STRING)
     private VehicleTransmissionType transmissionType;
+
     private Long consumption;
     private Long dailyRentalPrice;
     private Long weeklyRentalPrice;
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
-
-
-    public static VehicleBuilder builder() {
-        return new VehicleBuilder();
-    }
-
-    public static class VehicleBuilder {
-        private Long id;
-        private String plateNumber;
-        public String brand;
-        public long model;
-        public String type;
-        public long annualTax;
-        public String color;
-        public Long seatsNumber;
-        public Long doorsNumber;
-        @Enumerated(EnumType.STRING)
-        public VehiculeEngineType engineType;
-        @Enumerated(EnumType.STRING)
-        public VehicleBodyType bodyType;
-        public Long fiscalHorsePower;
-        @Enumerated(EnumType.STRING)
-        public VehicleTransmissionType transmissionType;
-        public Long consumption;
-        public Long dailyRentalPrice;
-        public Long weeklyRentalPrice;
-        public Long monthlyRentalPrice;
-        public Date acquisitionDate;
-        public Date agencyRegistrationDate;
-
-
-        public VehicleBuilder id(Long id) {
-            this.id = id;
-            return this;
-        }
-
-        public VehicleBuilder plateNumber(String plateNumber) {
-            this.plateNumber = plateNumber;
-            return this;
-        }
-
-        public VehicleBuilder brand(String brand) {
-            this.brand = brand;
-            return this;
-        }
-
-        public VehicleBuilder model(Long model) {
-            this.model = model;
-            return this;
-        }
-
-        public VehicleBuilder type(String type) {
-            this.type = type;
-            return this;
-        }
-
-        public VehicleBuilder annualTax(Long annualTax) {
-            this.annualTax = annualTax;
-            return this;
-        }
-
-        public VehicleBuilder color(String color) {
-            this.color = color;
-            return this;
-        }
-
-        public VehicleBuilder seatsNumber(Long seatsNumber) {
-            this.seatsNumber = seatsNumber;
-            return this;
-        }
-
-        public VehicleBuilder doorsNumber(Long doorsNumber) {
-            this.doorsNumber = doorsNumber;
-            return this;
-        }
-
-        public VehicleBuilder engineType(VehiculeEngineType engineType) {
-            this.engineType = engineType;
-            return this;
-        }
-
-        public VehicleBuilder bodyType(VehicleBodyType bodyType) {
-            this.bodyType = bodyType;
-            return this;
-        }
-
-        public VehicleBuilder fiscalHorsePower(Long fiscalHorsePower) {
-            this.fiscalHorsePower = fiscalHorsePower;
-            return this;
-        }
-
-        public VehicleBuilder transmissionType(VehicleTransmissionType transmissionType) {
-            this.transmissionType = transmissionType;
-            return this;
-        }
-
-        public VehicleBuilder consumption(Long consumption) {
-            this.consumption = consumption;
-            return this;
-        }
-
-        public VehicleBuilder dailyRentalPrice(Long dailyRentalPrice) {
-            this.dailyRentalPrice = dailyRentalPrice;
-            return this;
-        }
-
-        public VehicleBuilder weeklyRentalPrice(Long weeklyRentalPrice) {
-            this.weeklyRentalPrice = weeklyRentalPrice;
-            return this;
-        }
-
-        public VehicleBuilder monthlyRentalPrice(Long monthlyRentalPrice) {
-            this.monthlyRentalPrice = monthlyRentalPrice;
-            return this;
-        }
-
-        public VehicleBuilder acquisitionDate(Date acquisitionDate) {
-            this.acquisitionDate = acquisitionDate;
-            return this;
-        }
-
-        public VehicleBuilder agencyRegistrationDate(Date agencyRegistrationDate) {
-            this.agencyRegistrationDate = agencyRegistrationDate;
-            return this;
-        }
-
-
-        public Vehicle build() {
-            Vehicle vehicle = new Vehicle();
-            vehicle.setId(this.id);
-            vehicle.setPlateNumber(this.plateNumber);
-            vehicle.setBrand(this.brand);
-            vehicle.setModel(this.model);
-            vehicle.setType(this.type);
-            vehicle.setAnnualTax(this.annualTax);
-            vehicle.setColor(this.color);
-            vehicle.setSeatsNumber(this.seatsNumber);
-            vehicle.setDoorsNumber(this.doorsNumber);
-            vehicle.setEngineType(this.engineType);
-            vehicle.setBodyType(this.bodyType);
-            vehicle.setFiscalHorsePower(this.fiscalHorsePower);
-            vehicle.setTransmissionType(this.transmissionType);
-            vehicle.setConsumption(this.consumption);
-            vehicle.setDailyRentalPrice(this.dailyRentalPrice);
-            vehicle.setWeeklyRentalPrice(this.weeklyRentalPrice);
-            vehicle.setMonthlyRentalPrice(this.monthlyRentalPrice);
-            vehicle.setAcquisitionDate(this.acquisitionDate);
-            vehicle.setAgencyRegistrationDate(this.agencyRegistrationDate);
-            return vehicle;
-        }
-
-
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-
 }
