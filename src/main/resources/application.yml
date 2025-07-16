@@ -29,6 +29,3 @@ keycloak:
   admin:
     username: admin
     password: admin
-    renthub:
-      upload:
-        directory: uploads/vehicles

@@ -15,7 +15,7 @@ import java.util.Date;
 @AllArgsConstructor
 @NoArgsConstructor
 public class VehicleDto {
-    private long id;
+    private Long id;
     private String plateNumber;
     private String brand;
     private Long model;
