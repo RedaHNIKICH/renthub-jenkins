@@ -103,4 +103,10 @@ public class VehicleController {
         boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
         return ResponseEntity.ok(exists);
     }
+    @GetMapping("/current")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<VehicleDto>> getCurrentVehicles() {
+        List<VehicleDto> currentVehicles = vehicleService.getCurrentVehicles();
+        return ResponseEntity.ok(currentVehicles);
+    }
 }

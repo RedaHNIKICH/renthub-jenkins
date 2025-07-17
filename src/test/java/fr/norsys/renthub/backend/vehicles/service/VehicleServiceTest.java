@@ -733,4 +733,53 @@ class VehicleServiceTest {
         verify(modelMapper, times(1)).map(v1, VehicleDto.class);
         verify(modelMapper, times(1)).map(v2, VehicleDto.class);
     }
+    @Test
+    void should_return_current_vehicles_only() {
+
+        Vehicle currentVehicle1 = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, new ArrayList<>());
+
+        Vehicle currentVehicle2 = new Vehicle(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, new ArrayList<>());
+
+        VehicleDto currentVehicleDto1 = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate);
+
+        VehicleDto currentVehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+
+        List<Vehicle> currentVehicles = Arrays.asList(currentVehicle1, currentVehicle2);
+
+        when(vehicleRepository.findByIsArchivedFalse()).thenReturn(currentVehicles);
+        when(modelMapper.map(currentVehicle1, VehicleDto.class)).thenReturn(currentVehicleDto1);
+        when(modelMapper.map(currentVehicle2, VehicleDto.class)).thenReturn(currentVehicleDto2);
+
+        List<VehicleDto> result = vehicleService.getCurrentVehicles();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("ABC-1234", result.get(0).getPlateNumber());
+        assertEquals("XYZ-5678", result.get(1).getPlateNumber());
+
+        verify(vehicleRepository).findByIsArchivedFalse();
+        verify(modelMapper).map(currentVehicle1, VehicleDto.class);
+        verify(modelMapper).map(currentVehicle2, VehicleDto.class);
+    }
+
+    @Test
+    void should_return_empty_list_when_no_current_vehicles() {
+        when(vehicleRepository.findByIsArchivedFalse()).thenReturn(Collections.emptyList());
+
+        List<VehicleDto> result = vehicleService.getCurrentVehicles();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(vehicleRepository).findByIsArchivedFalse();
+        verifyNoInteractions(modelMapper);
+    }
 }

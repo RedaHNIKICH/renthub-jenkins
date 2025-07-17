@@ -11,7 +11,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     Optional<Vehicle> findByIdAndIsArchivedTrue(Long id);
     boolean existsByPlateNumberAndIsArchivedFalse(String plateNumber);
     boolean existsByPlateNumberAndIdNotAndIsArchivedFalse(String plateNumber, Long vehicleId);
-    List<Vehicle> findByIsArchivedTrue();}
+    List<Vehicle> findByIsArchivedTrue();
+    List<Vehicle> findByIsArchivedFalse();
+}
 
 
 
