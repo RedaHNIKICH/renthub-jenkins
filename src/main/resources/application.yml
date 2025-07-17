@@ -19,6 +19,10 @@ spring:
         jwt:
           issuer-uri: http://localhost:8081/realms/renthub
 
+  level:
+    fr.norsys.renthub.backend: DEBUG
+    org.springframework.web: DEBUG
+
 keycloak:
   realm: renthub
   auth-server-url: http://localhost:8081
