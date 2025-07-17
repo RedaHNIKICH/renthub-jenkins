@@ -1,5 +1,4 @@
 package fr.norsys.renthub.backend.vehicles.service;
-
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
@@ -11,7 +10,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+
 import java.util.List;
+import java.util.stream.Collectors;
+import fr.norsys.renthub.backend.vehicles.model.Image;
+import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.UUID;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -24,7 +33,7 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
-
+    private final ImageRepository imageRepository;
 
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
@@ -39,6 +48,12 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
         return modelMapper.map(vehicle, VehicleDto.class);
     }
 
+   public List<VehicleDto> getAllVehicles() {
+        List<Vehicle> vehicles = vehicleRepository.findAll();
+        return vehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
 
     public VehicleDto getVehicleById(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
@@ -65,6 +80,31 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
+    public void addImagesToVehicle(Long vehicleId, List<MultipartFile> files, String type) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found"));
+        Path uploadDir = Paths.get("uploads/vehicles");
+        try {
+            if (!Files.exists(uploadDir)) {
+                Files.createDirectories(uploadDir);
+            }
+            for (MultipartFile file : files) {
+                if (file.isEmpty()) continue;
+                String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+                Path filePath = uploadDir.resolve(filename);
+                Files.write(filePath, file.getBytes());
+                Image image = new Image();
+                image.setFilePath(filename);
+                image.setVehicle(vehicle);
+                imageRepository.save(image);
+                vehicle.getImages().add(image);
+            }
+            vehicleRepository.save(vehicle);
+        } catch (IOException e) {
+            throw new RuntimeException("Error saving images", e);
+        }
+    }
+
 
     public List<VehicleDto> getArchivedVehicles() {
             List<Vehicle> archivedVehicles = vehicleRepository.findByIsArchivedTrue();

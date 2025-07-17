@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -31,6 +33,13 @@ public class VehicleController {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedVehicle);
     }
+
+    @GetMapping("/vehicles")
+    public ResponseEntity<List<VehicleDto>> getAllVehicles() {
+        List<VehicleDto> vehicles = vehicleService.getAllVehicles();
+        return ResponseEntity.ok(vehicles);
+    }
+
     @GetMapping("/plate/{plateNumber}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<VehicleDto> getVehicleByPlateNumber(@PathVariable String plateNumber) {
@@ -60,6 +69,12 @@ public class VehicleController {
         }
     }
 
+
+    @PostMapping("/{id}/images")
+    public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images) {
+        vehicleService.addImagesToVehicle(id, images, null);
+        return ResponseEntity.ok("Images uploaded successfully");
+    }
     @GetMapping("/archived")
         public ResponseEntity<List<VehicleDto>> getArchivedVehicles() {
             return ResponseEntity.ok(vehicleService.getArchivedVehicles());

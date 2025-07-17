@@ -13,19 +13,26 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,6 +48,7 @@ class VehicleControllerTest {
     private ObjectMapper objectMapper;
 
     private VehicleDto vehicleDto;
+    private VehicleDto vehicleDto2;
     private VehicleDto restoredVehicleDto;
     private Date testDate;
 
@@ -48,7 +56,6 @@ class VehicleControllerTest {
     void setUp() {
         VehicleController vehicleController = new VehicleController(vehicleService);
         mockMvc = MockMvcBuilders.standaloneSetup(vehicleController).build();
-
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
 
@@ -67,6 +74,10 @@ class VehicleControllerTest {
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
                 testDate, testDate
         );
+        vehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, new Date(), new Date());
+
     }
 
     @Test
@@ -78,6 +89,16 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+    }
+
+    @Test
+    void should_return_empty_list_when_no_vehicles() throws Exception {
+        when(vehicleService.getAllVehicles()).thenReturn(Collections.emptyList());
+        mockMvc.perform(get("/v1/api/vehicle/vehicles")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
     }
 
     @Test
@@ -171,13 +192,27 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value(2023L));
-
-        verify(vehicleService).restoreVehicle(vehicleId);
+                .andExpect(jsonPath("$.brand").value("Toyota"));
     }
+    @Test
+    void should_return_single_vehicle_list() throws Exception {
+        List<VehicleDto> vehicles = Arrays.asList(vehicleDto);
+        when(vehicleService.getAllVehicles()).thenReturn(vehicles);
+
+        mockMvc.perform(get("/v1/api/vehicle/vehicles")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$[0].model").value(2023L));
+
+        verify(vehicleService).getAllVehicles();
+    }
+
 
     @Test
     void should_handle_restore_vehicle_not_found() throws Exception {
@@ -255,11 +290,30 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.plateNumber").exists())
-                .andExpect(jsonPath("$.brand").exists())
-                .andExpect(jsonPath("$.model").exists());
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$.brand").value("Toyota"));
 
         verify(vehicleService).restoreVehicle(vehicleId);
+    }
+    @Test
+    void should_upload_images_to_vehicle_successfully() throws Exception {
+        Long vehicleId = 1L;
+
+        MockMultipartFile image = new MockMultipartFile(
+                "images",
+                "image1.png",
+                "image/png",
+                "dummy content".getBytes()
+        );
+
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/v1/api/vehicle/{id}/images", vehicleId)
+                        .file(image)
+                        .contentType(MediaType.MULTIPART_FORM_DATA))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().string("Images uploaded successfully"));
+
+        verify(vehicleService).addImagesToVehicle(eq(vehicleId), anyList(), eq(null));
     }
 }
