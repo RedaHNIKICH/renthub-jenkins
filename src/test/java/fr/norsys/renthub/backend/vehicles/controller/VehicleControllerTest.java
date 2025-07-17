@@ -324,7 +324,6 @@ class VehicleControllerTest {
     }
 
     @Test
-<<<<<<< HEAD
     void should_archive_vehicle_successfully() throws Exception {
         Long vehicleId = 1L;
         VehicleDto vehicleDto = new VehicleDto();
@@ -353,7 +352,7 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isNotFound());
         verify(vehicleService).archiveVehicle(vehicleId);
-=======
+    }
     void should_update_vehicle_successfully() throws Exception {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
@@ -545,7 +544,6 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.color").exists());
 
         verify(vehicleService).updateVehicle(vehicleId, updateDto);
->>>>>>> 884f0f10adc545adc3f484c6c8d57f423ebac8a2
     }
 
     @Test
@@ -747,4 +745,5 @@ class VehicleControllerTest {
 
         verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
     }
+
 }
