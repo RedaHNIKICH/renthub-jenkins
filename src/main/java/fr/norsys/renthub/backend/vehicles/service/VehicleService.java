@@ -1,5 +1,4 @@
 package fr.norsys.renthub.backend.vehicles.service;
-
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
@@ -11,6 +10,8 @@ import org.springframework.util.StringUtils;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import java.util.List;
+import java.util.stream.Collectors;
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,20 +19,18 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.web.server.ResponseStatusException;
 
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
-
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
     private final ImageRepository imageRepository;
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
-    public VehicleDto saveVehicle(VehicleDto vehicleDto){
+    public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
@@ -40,6 +39,14 @@ public class VehicleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         return modelMapper.map(vehicle, VehicleDto.class);
     }
+
+   public List<VehicleDto> getAllVehicles() {
+        List<Vehicle> vehicles = vehicleRepository.findAll();
+        return vehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
+
     public VehicleDto getVehicleById(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
@@ -51,6 +58,7 @@ public class VehicleService {
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
         vehicleRepository.delete(vehicle);
     }
+
     public VehicleDto restoreVehicle(Long vehicleId) {
         Optional<Vehicle> vehicleOpt = vehicleRepository.findByIdAndIsArchivedTrue(vehicleId);
 
@@ -64,7 +72,6 @@ public class VehicleService {
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
-
     public void addImagesToVehicle(Long vehicleId, List<MultipartFile> files, String type) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found"));
