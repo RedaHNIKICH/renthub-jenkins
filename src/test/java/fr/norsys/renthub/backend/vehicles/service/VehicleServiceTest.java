@@ -49,6 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -425,6 +426,23 @@ class VehicleServiceTest {
     }
 
     @Test
+
+    void should_archive_vehicle_successfully() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        vehicleService.archiveVehicle(1L);
+        verify(vehicleRepository).findById(1L);
+        verify(vehicleRepository).save(vehicle);
+        assertTrue(vehicle.getIsArchived());
+    }
+
+    @Test
+    void should_throw_exception_when_vehicle_not_found_for_archive() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.archiveVehicle(999L));
+        verify(vehicleRepository).findById(999L);
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
     void should_update_vehicle_successfully() {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
@@ -566,7 +584,6 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper).map(updatedVehicle, VehicleDto.class);
     }
-
     @Test
     void should_return_true_when_plate_number_exists() {
         String plateNumber = "ABC-1234";

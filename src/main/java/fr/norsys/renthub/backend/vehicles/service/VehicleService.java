@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
 import org.springframework.web.server.ResponseStatusException;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 
 @RequiredArgsConstructor
 @Service
@@ -132,6 +133,12 @@ public class VehicleService {
         } catch (IOException e) {
             throw new RuntimeException("Error saving images", e);
         }
+    }
+    public void archiveVehicle(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found with ID " + vehicleId));
+        vehicle.setIsArchived(true);
+        vehicleRepository.save(vehicle);
     }
 
     public boolean isPlateNumberExists(String plateNumber) {

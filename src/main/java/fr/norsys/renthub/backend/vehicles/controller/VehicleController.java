@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
 
 @RestController
@@ -76,6 +77,11 @@ public class VehicleController {
     public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images) {
         vehicleService.addImagesToVehicle(id, images, null);
         return ResponseEntity.ok("Images uploaded successfully");
+    }
+    @PostMapping("/vehicles/archive")
+    public ResponseEntity<String> archiveVehicle(@RequestBody VehicleDto vehicleDto) {
+        vehicleService.archiveVehicle(vehicleDto.getId());
+        return ResponseEntity.ok("Vehicle archived successfully");
     }
 
     @GetMapping("/check-plate-number")
