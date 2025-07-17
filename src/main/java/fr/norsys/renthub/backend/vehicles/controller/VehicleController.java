@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -69,17 +68,28 @@ public class VehicleController {
         }
     }
 
-
     @PostMapping("/{id}/images")
     public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images) {
         vehicleService.addImagesToVehicle(id, images, null);
         return ResponseEntity.ok("Images uploaded successfully");
     }
-    @GetMapping("/archived")
-        public ResponseEntity<List<VehicleDto>> getArchivedVehicles() {
-            return ResponseEntity.ok(vehicleService.getArchivedVehicles());
-        }
+
+    @GetMapping("/check-plate-number")
+    public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
+        boolean exists = vehicleService.isPlateNumberExists(plateNumber);
+        return ResponseEntity.ok(exists);
     }
 
+    @GetMapping("/archived")
+    public ResponseEntity<List<VehicleDto>> getArchivedVehicles() {
+        return ResponseEntity.ok(vehicleService.getArchivedVehicles());
+    }
 
-
+    @GetMapping("/check-plate-number/{vehicleId}")
+    public ResponseEntity<Boolean> checkPlateNumberExistsForOtherVehicle(
+            @RequestParam String plateNumber,
+            @PathVariable Long vehicleId) {
+        boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+        return ResponseEntity.ok(exists);
+    }
+}

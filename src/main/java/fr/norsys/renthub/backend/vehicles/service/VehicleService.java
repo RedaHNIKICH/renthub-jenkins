@@ -6,6 +6,9 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,7 +29,6 @@ import java.util.stream.Collectors;
 
 import org.springframework.web.server.ResponseStatusException;
 
-
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
@@ -37,7 +39,8 @@ public class VehicleService {
 
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
-public VehicleDto saveVehicle(VehicleDto vehicleDto){
+
+    public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
@@ -48,7 +51,7 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
         return modelMapper.map(vehicle, VehicleDto.class);
     }
 
-   public List<VehicleDto> getAllVehicles() {
+    public List<VehicleDto> getAllVehicles() {
         List<Vehicle> vehicles = vehicleRepository.findAll();
         return vehicles.stream()
                 .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
@@ -80,6 +83,7 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
+
     public void addImagesToVehicle(Long vehicleId, List<MultipartFile> files, String type) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found"));
@@ -105,14 +109,24 @@ public VehicleDto saveVehicle(VehicleDto vehicleDto){
         }
     }
 
-
-    public List<VehicleDto> getArchivedVehicles() {
-            List<Vehicle> archivedVehicles = vehicleRepository.findByIsArchivedTrue();
-            return archivedVehicles.stream()
-                    .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
-                    .collect(Collectors.toList());
+    public boolean isPlateNumberExists(String plateNumber) {
+        if (!StringUtils.hasText(plateNumber)) {
+            return false;
         }
+        return vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber.trim());
     }
 
+    public List<VehicleDto> getArchivedVehicles() {
+        List<Vehicle> archivedVehicles = vehicleRepository.findByIsArchivedTrue();
+        return archivedVehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
 
-
+    public boolean isPlateNumberExistsForOtherVehicle(String plateNumber, Long vehicleId) {
+        if (!StringUtils.hasText(plateNumber) || vehicleId == null) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
+    }
+}
