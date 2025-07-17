@@ -17,11 +17,9 @@ import java.util.Date;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @AllArgsConstructor
 @NoArgsConstructor
-@Getter
-@Setter
 @Builder
 public class VehicleDto {
-    private long id;
+    private Long id;
     private String plateNumber;
     private String brand;
     private Long model;
@@ -40,8 +38,5 @@ public class VehicleDto {
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
-
-
-
-
 }
+
