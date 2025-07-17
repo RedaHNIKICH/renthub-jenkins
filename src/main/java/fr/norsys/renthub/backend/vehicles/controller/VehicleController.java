@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.util.List;
 
 @RestController
@@ -37,7 +36,7 @@ public class VehicleController {
         List<VehicleDto> vehicles = vehicleService.getAllVehicles();
         return ResponseEntity.ok(vehicles);
     }
-    
+
     @GetMapping("/plate/{plateNumber}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<VehicleDto> getVehicleByPlateNumber(@PathVariable String plateNumber) {
@@ -73,5 +72,17 @@ public class VehicleController {
         return ResponseEntity.ok("Images uploaded successfully");
     }
 
-}
+    @GetMapping("/check-plate-number")
+    public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
+        boolean exists = vehicleService.isPlateNumberExists(plateNumber);
+        return ResponseEntity.ok(exists);
+    }
 
+    @GetMapping("/check-plate-number/{vehicleId}")
+    public ResponseEntity<Boolean> checkPlateNumberExistsForOtherVehicle(
+            @RequestParam String plateNumber,
+            @PathVariable Long vehicleId) {
+        boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+        return ResponseEntity.ok(exists);
+    }
+}

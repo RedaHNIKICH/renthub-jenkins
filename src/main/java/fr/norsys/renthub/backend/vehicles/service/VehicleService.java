@@ -5,9 +5,11 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
 import fr.norsys.renthub.backend.vehicles.model.Image;
@@ -18,25 +20,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
-import java.util.Optional;
 import org.springframework.web.server.ResponseStatusException;
 
 @RequiredArgsConstructor
 @Service
 public class VehicleService {
-    
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
     private final ImageRepository imageRepository;
-
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
-
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
-
     public VehicleDto getVehicleByPlateNumber(String plateNumber) {
         Vehicle vehicle = vehicleRepository.findByPlateNumber(plateNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
@@ -99,5 +96,18 @@ public class VehicleService {
             throw new RuntimeException("Error saving images", e);
         }
     }
-}
 
+    public boolean isPlateNumberExists(String plateNumber) {
+        if (!StringUtils.hasText(plateNumber)) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber.trim());
+    }
+
+    public boolean isPlateNumberExistsForOtherVehicle(String plateNumber, Long vehicleId) {
+        if (!StringUtils.hasText(plateNumber) || vehicleId == null) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
+    }
+}
