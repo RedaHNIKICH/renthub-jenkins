@@ -14,27 +14,28 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.util.Arrays;
+import java.util.Collections;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-
 import java.util.Date;
-
+import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -46,6 +47,7 @@ class VehicleControllerTest {
     private ObjectMapper objectMapper;
 
     private VehicleDto vehicleDto;
+    private VehicleDto vehicleDto2;
     private VehicleDto restoredVehicleDto;
     private Date testDate;
 
@@ -72,6 +74,10 @@ class VehicleControllerTest {
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
                 testDate, testDate
         );
+        vehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, new Date(), new Date());
+
     }
 
     @Test
@@ -83,6 +89,16 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+    }
+
+    @Test
+    void should_return_empty_list_when_no_vehicles() throws Exception {
+        when(vehicleService.getAllVehicles()).thenReturn(Collections.emptyList());
+        mockMvc.perform(get("/v1/api/vehicle/vehicles")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
     }
 
     @Test
@@ -183,6 +199,23 @@ class VehicleControllerTest {
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }
+    @Test
+    void should_return_single_vehicle_list() throws Exception {
+        List<VehicleDto> vehicles = Arrays.asList(vehicleDto);
+        when(vehicleService.getAllVehicles()).thenReturn(vehicles);
+
+        mockMvc.perform(get("/v1/api/vehicle/vehicles")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$[0].model").value(2023L));
+
+        verify(vehicleService).getAllVehicles();
+    }
+
 
     @Test
     void should_handle_restore_vehicle_not_found() throws Exception {
@@ -481,5 +514,204 @@ class VehicleControllerTest {
 
         verify(vehicleService).updateVehicle(vehicleId, updateDto);
     }
-}
 
+    @Test
+    void should_return_true_when_plate_number_exists() throws Exception {
+        String plateNumber = "ABC-1234";
+        when(vehicleService.isPlateNumberExists(plateNumber)).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("true"));
+
+        verify(vehicleService).isPlateNumberExists(plateNumber);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist() throws Exception {
+        String plateNumber = "XYZ-5678";
+        when(vehicleService.isPlateNumberExists(plateNumber)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExists(plateNumber);
+    }
+
+    @Test
+    void should_handle_empty_plate_number() throws Exception {
+        String plateNumber = "";
+        when(vehicleService.isPlateNumberExists(plateNumber)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExists(plateNumber);
+    }
+
+    @Test
+    void should_handle_plate_number_with_spaces() throws Exception {
+        String plateNumber = "  ABC-1234  ";
+        when(vehicleService.isPlateNumberExists(plateNumber)).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("true"));
+
+        verify(vehicleService).isPlateNumberExists(plateNumber);
+    }
+
+    @Test
+    void should_return_true_when_plate_number_exists_for_other_vehicle() throws Exception {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("true"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist_for_other_vehicle() throws Exception {
+        String plateNumber = "XYZ-5678";
+        Long vehicleId = 1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_handle_empty_plate_number_for_other_vehicle() throws Exception {
+        String plateNumber = "";
+        Long vehicleId = 1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+
+    @Test
+    void should_handle_invalid_vehicle_id_format() throws Exception {
+        String plateNumber = "ABC-1234";
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", "invalid-id")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isBadRequest());
+
+        verify(vehicleService, never()).isPlateNumberExistsForOtherVehicle(any(), any());
+    }
+
+    @Test
+    void should_handle_zero_vehicle_id() throws Exception {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 0L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_handle_negative_vehicle_id() throws Exception {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = -1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("false"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_handle_plate_number_with_spaces_for_other_vehicle() throws Exception {
+        String plateNumber = "  ABC-1234  ";
+        Long vehicleId = 1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("true"));
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_verify_plate_number_check_response_structure() throws Exception {
+        String plateNumber = "ABC-1234";
+        when(vehicleService.isPlateNumberExists(plateNumber)).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number")
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$").isBoolean());
+
+        verify(vehicleService).isPlateNumberExists(plateNumber);
+    }
+
+    @Test
+    void should_verify_plate_number_check_for_other_vehicle_response_structure() throws Exception {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId)).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/vehicle/check-plate-number/{vehicleId}", vehicleId)
+                        .param("plateNumber", plateNumber))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$").isBoolean());
+
+        verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+    }
+}

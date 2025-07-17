@@ -6,9 +6,14 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import java.util.Optional;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.stream.Collectors;
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,9 +21,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.UUID;
-import java.util.Optional;
 import org.springframework.web.server.ResponseStatusException;
 
 @RequiredArgsConstructor
@@ -39,6 +42,12 @@ public class VehicleService {
         return modelMapper.map(vehicle, VehicleDto.class);
     }
 
+   public List<VehicleDto> getAllVehicles() {
+        List<Vehicle> vehicles = vehicleRepository.findAll();
+        return vehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
 
     public VehicleDto getVehicleById(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
@@ -71,7 +80,8 @@ public class VehicleService {
         
         if (!existingVehicle.getPlateNumber().equals(vehicleDto.getPlateNumber())) {
             Optional<Vehicle> vehicleWithSamePlate = vehicleRepository.findByPlateNumber(vehicleDto.getPlateNumber());
-            if (vehicleWithSamePlate.isPresent() && !vehicleWithSamePlate.get().getId().equals(id)) {
+            // Correction ici : lever l'exception si un autre véhicule (id différent) possède déjà ce numéro
+            if (vehicleWithSamePlate.isPresent() && !Objects.equals(vehicleWithSamePlate.get().getId(), id)) {
                 throw new VehiclePlateNumberConflictException("Vehicle with plate number " + vehicleDto.getPlateNumber() + " already exists");
             }
         }
@@ -124,8 +134,18 @@ public class VehicleService {
             throw new RuntimeException("Error saving images", e);
         }
     }
+
+    public boolean isPlateNumberExists(String plateNumber) {
+        if (!StringUtils.hasText(plateNumber)) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber.trim());
+    }
+
+    public boolean isPlateNumberExistsForOtherVehicle(String plateNumber, Long vehicleId) {
+        if (!StringUtils.hasText(plateNumber) || vehicleId == null) {
+            return false;
+        }
+        return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
+    }
 }
-
-
-
-

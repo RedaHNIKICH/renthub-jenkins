@@ -5,7 +5,6 @@ import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +30,13 @@ public class VehicleController {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedVehicle);
     }
+
+    @GetMapping("/vehicles")
+    public ResponseEntity<List<VehicleDto>> getAllVehicles() {
+        List<VehicleDto> vehicles = vehicleService.getAllVehicles();
+        return ResponseEntity.ok(vehicles);
+    }
+
     @GetMapping("/plate/{plateNumber}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<VehicleDto> getVehicleByPlateNumber(@PathVariable String plateNumber) {
@@ -72,4 +78,17 @@ public class VehicleController {
         return ResponseEntity.ok("Images uploaded successfully");
     }
 
+    @GetMapping("/check-plate-number")
+    public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
+        boolean exists = vehicleService.isPlateNumberExists(plateNumber);
+        return ResponseEntity.ok(exists);
+    }
+
+    @GetMapping("/check-plate-number/{vehicleId}")
+    public ResponseEntity<Boolean> checkPlateNumberExistsForOtherVehicle(
+            @RequestParam String plateNumber,
+            @PathVariable Long vehicleId) {
+        boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+        return ResponseEntity.ok(exists);
+    }
 }

@@ -9,5 +9,4 @@ public class RenthubBackendApplication {
     public static void main(String[] args) {
         SpringApplication.run(RenthubBackendApplication.class, args);
     }
-
 }
