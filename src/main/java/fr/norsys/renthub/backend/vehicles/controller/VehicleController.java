@@ -3,6 +3,7 @@ package fr.norsys.renthub.backend.vehicles.controller;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -88,6 +89,11 @@ public class VehicleController {
     public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
         boolean exists = vehicleService.isPlateNumberExists(plateNumber);
         return ResponseEntity.ok(exists);
+    }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<VehicleDto>> getArchivedVehicles() {
+        return ResponseEntity.ok(vehicleService.getArchivedVehicles());
     }
 
     @GetMapping("/check-plate-number/{vehicleId}")

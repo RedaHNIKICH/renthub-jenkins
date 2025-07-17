@@ -745,5 +745,24 @@ class VehicleControllerTest {
 
         verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
     }
+    @Test
+    void shouldReturnArchivedVehicles() throws Exception {
+        VehicleDto v1 = new VehicleDto();
+        v1.setId(1L);
+        v1.setPlateNumber("AB-123-CD");
 
+        VehicleDto v2 = new VehicleDto();
+        v2.setId(2L);
+        v2.setPlateNumber("EF-456-GH");
+
+        List<VehicleDto> archivedVehicles = Arrays.asList(v1, v2);
+        when(vehicleService.getArchivedVehicles()).thenReturn(archivedVehicles);
+
+        mockMvc.perform(get("/v1/api/vehicle/archived")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].plateNumber").value("AB-123-CD"))
+                .andExpect(jsonPath("$[1].plateNumber").value("EF-456-GH"));
+    }
 }
