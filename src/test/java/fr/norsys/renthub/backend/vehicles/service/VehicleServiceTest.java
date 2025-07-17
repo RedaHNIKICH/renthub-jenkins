@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.MediaType;
@@ -534,5 +535,43 @@ class VehicleServiceTest {
 
         assertTrue(result);
         verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId);
+    }
+    @Test
+    void shouldReturnListOfArchivedVehicles() {
+        // Arrange
+        Vehicle v1 = new Vehicle();
+        v1.setId(1L);
+        v1.setPlateNumber("ABC-123");
+        v1.setIsArchived(true);
+
+        Vehicle v2 = new Vehicle();
+        v2.setId(2L);
+        v2.setPlateNumber("XYZ-789");
+        v2.setIsArchived(true);
+
+        List<Vehicle> archivedVehicles = Arrays.asList(v1, v2);
+
+        VehicleDto dto1 = new VehicleDto();
+        dto1.setId(1L);
+        dto1.setPlateNumber("ABC-123");
+
+        VehicleDto dto2 = new VehicleDto();
+        dto2.setId(2L);
+        dto2.setPlateNumber("XYZ-789");
+
+        when(vehicleRepository.findByIsArchivedTrue()).thenReturn(archivedVehicles);
+        when(modelMapper.map(v1, VehicleDto.class)).thenReturn(dto1);
+        when(modelMapper.map(v2, VehicleDto.class)).thenReturn(dto2);
+
+        List<VehicleDto> result = vehicleService.getArchivedVehicles();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("ABC-123", result.get(0).getPlateNumber());
+        assertEquals("XYZ-789", result.get(1).getPlateNumber());
+
+        verify(vehicleRepository, times(1)).findByIsArchivedTrue();
+        verify(modelMapper, times(1)).map(v1, VehicleDto.class);
+        verify(modelMapper, times(1)).map(v2, VehicleDto.class);
     }
 }

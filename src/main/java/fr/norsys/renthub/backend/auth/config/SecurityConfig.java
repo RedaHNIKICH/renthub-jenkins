@@ -14,10 +14,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authz -> authz
-                        // 👉 mets les requestMatchers en premier
-                        .requestMatchers("/v1/api/vehicles/archived").authenticated()
                         .requestMatchers("/v1/api/**").permitAll()
+                        .requestMatchers("/v1/api/vehicles/archived").authenticated()
                         .anyRequest().authenticated()
+
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(withDefaults())
