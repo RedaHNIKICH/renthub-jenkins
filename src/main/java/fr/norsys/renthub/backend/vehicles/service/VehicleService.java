@@ -168,4 +168,10 @@ public class VehicleService {
         }
         return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
     }
+    public List<VehicleDto> getCurrentVehicles() {
+        List<Vehicle> currentVehicles = vehicleRepository.findByIsArchivedFalse();
+        return currentVehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
 }

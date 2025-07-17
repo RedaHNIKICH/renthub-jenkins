@@ -765,4 +765,34 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$[0].plateNumber").value("AB-123-CD"))
                 .andExpect(jsonPath("$[1].plateNumber").value("EF-456-GH"));
     }
+    @Test
+    void should_return_current_vehicles_successfully() throws Exception {
+        List<VehicleDto> currentVehicles = Arrays.asList(vehicleDto, vehicleDto2);
+        when(vehicleService.getCurrentVehicles()).thenReturn(currentVehicles);
+
+        mockMvc.perform(get("/v1/api/vehicle/current")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$[1].plateNumber").value("XYZ-5678"))
+                .andExpect(jsonPath("$[1].brand").value("Honda"));
+
+        verify(vehicleService).getCurrentVehicles();
+    }
+
+    @Test
+    void should_return_empty_list_when_no_current_vehicles_exist() throws Exception {
+        when(vehicleService.getCurrentVehicles()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/v1/api/vehicle/current")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(vehicleService).getCurrentVehicles();
+    }
 }
