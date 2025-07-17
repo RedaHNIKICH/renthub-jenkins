@@ -50,6 +50,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -424,5 +425,21 @@ class VehicleServiceTest {
         verify(imageRepository, never()).save(any(Image.class));
         verify(vehicleRepository).save(any(Vehicle.class));
         assertTrue(vehicle.getImages().isEmpty());
+    }
+    @Test
+    void should_archive_vehicle_successfully() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        vehicleService.archiveVehicle(1L);
+        verify(vehicleRepository).findById(1L);
+        verify(vehicleRepository).save(vehicle);
+        assertTrue(vehicle.getIsArchived());
+    }
+
+    @Test
+    void should_throw_exception_when_vehicle_not_found_for_archive() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.archiveVehicle(999L));
+        verify(vehicleRepository).findById(999L);
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
     }
 }

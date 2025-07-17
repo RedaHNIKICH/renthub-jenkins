@@ -37,6 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -315,5 +317,35 @@ class VehicleControllerTest {
                 .andExpect(content().string("Images uploaded successfully"));
 
         verify(vehicleService).addImagesToVehicle(eq(vehicleId), anyList(), eq(null));
+    }
+    @Test
+    void should_archive_vehicle_successfully() throws Exception {
+        Long vehicleId = 1L;
+        VehicleDto vehicleDto = new VehicleDto();
+        vehicleDto.setId(vehicleId);
+        doNothing().when(vehicleService).archiveVehicle(vehicleId);
+
+        mockMvc.perform(post("/v1/api/vehicle/vehicles/archive")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(vehicleDto)))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().string("Vehicle archived successfully"));
+        verify(vehicleService).archiveVehicle(vehicleId);
+    }
+
+    @Test
+    void should_return_404_when_vehicle_not_found_for_archive() throws Exception {
+        Long vehicleId = 999L;
+        VehicleDto vehicleDto = new VehicleDto();
+        vehicleDto.setId(vehicleId);
+        doThrow(new VehicleNotFoundException("Vehicle not found with ID " + vehicleId)).when(vehicleService).archiveVehicle(vehicleId);
+
+        mockMvc.perform(post("/v1/api/vehicle/vehicles/archive")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(vehicleDto)))
+                .andDo(print())
+                .andExpect(status().isNotFound());
+        verify(vehicleService).archiveVehicle(vehicleId);
     }
 }
