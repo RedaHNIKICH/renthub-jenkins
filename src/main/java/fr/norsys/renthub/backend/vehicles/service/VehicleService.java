@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,17 +28,21 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
     private final ImageRepository imageRepository;
+
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
+
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
+
     public VehicleDto getVehicleByPlateNumber(String plateNumber) {
         Vehicle vehicle = vehicleRepository.findByPlateNumber(plateNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         return modelMapper.map(vehicle, VehicleDto.class);
     }
+
    public List<VehicleDto> getAllVehicles() {
         List<Vehicle> vehicles = vehicleRepository.findAll();
         return vehicles.stream()

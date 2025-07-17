@@ -8,15 +8,15 @@ import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,16 +29,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -50,6 +48,7 @@ class VehicleControllerTest {
     private ObjectMapper objectMapper;
 
     private VehicleDto vehicleDto;
+    private VehicleDto vehicleDto2;
     private VehicleDto restoredVehicleDto;
     private Date testDate;
 
@@ -102,7 +101,7 @@ class VehicleControllerTest {
                 .andExpect(content().json("[]"));
     }
 
-    @Test    
+    @Test
     void should_return_vehicle_by_id() throws Exception {
         when(vehicleService.getVehicleById(1L)).thenReturn(vehicleDto);
 
@@ -193,28 +192,27 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$[0].brand").value("Toyota"))
-                .andExpect(jsonPath("$[1].id").value(2))
-                .andExpect(jsonPath("$[1].plateNumber").value("XYZ-5678"))
-                .andExpect(jsonPath("$[1].brand").value("Honda"));
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$.brand").value("Toyota"));
     }
-
     @Test
     void should_return_single_vehicle_list() throws Exception {
         List<VehicleDto> vehicles = Arrays.asList(vehicleDto);
         when(vehicleService.getAllVehicles()).thenReturn(vehicles);
 
         mockMvc.perform(get("/v1/api/vehicle/vehicles")
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value(2023L));
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$[0].model").value(2023L));
 
-        verify(vehicleService).restoreVehicle(vehicleId);
+        verify(vehicleService).getAllVehicles();
     }
+
 
     @Test
     void should_handle_restore_vehicle_not_found() throws Exception {
@@ -292,10 +290,10 @@ class VehicleControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$.brand").value("Toyota"));
+
         verify(vehicleService).restoreVehicle(vehicleId);
     }
     @Test
