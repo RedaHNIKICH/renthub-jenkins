@@ -80,7 +80,6 @@ public class VehicleService {
         
         if (!existingVehicle.getPlateNumber().equals(vehicleDto.getPlateNumber())) {
             Optional<Vehicle> vehicleWithSamePlate = vehicleRepository.findByPlateNumber(vehicleDto.getPlateNumber());
-            // Correction ici : lever l'exception si un autre véhicule (id différent) possède déjà ce numéro
             if (vehicleWithSamePlate.isPresent() && !Objects.equals(vehicleWithSamePlate.get().getId(), id)) {
                 throw new VehiclePlateNumberConflictException("Vehicle with plate number " + vehicleDto.getPlateNumber() + " already exists");
             }
