@@ -67,6 +67,12 @@ public class VehicleController {
         }
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<VehicleDto> updateVehicle(@PathVariable Long id, @RequestBody VehicleDto vehicleDto) {
+        VehicleDto updatedVehicle = vehicleService.updateVehicle(id, vehicleDto);
+        return ResponseEntity.ok(updatedVehicle);
+    }
+
     @PostMapping("/{id}/images")
     public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images) {
         vehicleService.addImagesToVehicle(id, images, null);
