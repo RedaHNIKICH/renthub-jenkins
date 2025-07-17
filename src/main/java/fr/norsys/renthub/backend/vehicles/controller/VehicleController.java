@@ -37,7 +37,7 @@ public class VehicleController {
         List<VehicleDto> vehicles = vehicleService.getAllVehicles();
         return ResponseEntity.ok(vehicles);
     }
-    
+
     @GetMapping("/plate/{plateNumber}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<VehicleDto> getVehicleByPlateNumber(@PathVariable String plateNumber) {
@@ -78,5 +78,17 @@ public class VehicleController {
         return ResponseEntity.ok("Vehicle archived successfully");
     }
 
-}
+    @GetMapping("/check-plate-number")
+    public ResponseEntity<Boolean> checkPlateNumberExists(@RequestParam String plateNumber) {
+        boolean exists = vehicleService.isPlateNumberExists(plateNumber);
+        return ResponseEntity.ok(exists);
+    }
 
+    @GetMapping("/check-plate-number/{vehicleId}")
+    public ResponseEntity<Boolean> checkPlateNumberExistsForOtherVehicle(
+            @RequestParam String plateNumber,
+            @PathVariable Long vehicleId) {
+        boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+        return ResponseEntity.ok(exists);
+    }
+}

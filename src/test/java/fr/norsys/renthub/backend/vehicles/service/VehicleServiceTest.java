@@ -11,6 +11,7 @@ import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,7 +25,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,20 +32,18 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -54,16 +52,12 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
-
     @Mock
     private VehicleRepository vehicleRepository;
-
     @Mock
     private ModelMapper modelMapper;
-
     @Mock
     private ImageRepository imageRepository;
-
     @InjectMocks
     private VehicleService vehicleService;
 
@@ -80,12 +74,11 @@ class VehicleServiceTest {
 
     @BeforeEach
     void setUp() {
+        testDate = new Date();
         vehicleService = new VehicleService(vehicleRepository, modelMapper, imageRepository);
         VehicleController vehicleController = new VehicleController(vehicleService);
         mockMvc = MockMvcBuilders.standaloneSetup(vehicleController).build();
         objectMapper = new ObjectMapper();
-
-        testDate = new Date();
 
         vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
@@ -195,21 +188,20 @@ class VehicleServiceTest {
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
     }
-
     @Test
     void should_delete_vehicle_when_exists() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         vehicleService.deleteVehicleById(1L);
         verify(vehicleRepository).delete(vehicle);
     }
-
     @Test
     void should_throw_exception_when_deleting_non_existing_vehicle() {
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.deleteVehicleById(999L));
     }
 
-    @Test
+        @Test
     void shouldReturnVehicleDto_whenPlateNumberExists() {
         String plateNumber = "ABC-123";
         Vehicle vehicle = new Vehicle();
@@ -233,8 +225,13 @@ class VehicleServiceTest {
     @Test
     void shouldThrowException_whenPlateNumberNotFound() {
         String plateNumber = "UNKNOWN-999";
+
         when(vehicleRepository.findByPlateNumber(plateNumber)).thenReturn(Optional.empty());
-        assertThrows(ResponseStatusException.class, () -> vehicleService.getVehicleByPlateNumber(plateNumber));
+
+        assertThrows(ResponseStatusException.class, () -> {
+            vehicleService.getVehicleByPlateNumber(plateNumber);
+        });
+
     }
 
     @Test
@@ -367,7 +364,6 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
-
     @Test
     void should_addImagesToVehicle_successfully() throws IOException {
         MockMultipartFile file = new MockMultipartFile(
@@ -377,6 +373,7 @@ class VehicleServiceTest {
         Image savedImage = new Image();
         savedImage.setId(1L);
         savedImage.setFilePath("some-uuid_test-image.png");
+
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(imageRepository.save(any(Image.class))).thenReturn(savedImage);
         if (vehicle.getImages() == null) {
@@ -426,6 +423,7 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(any(Vehicle.class));
         assertTrue(vehicle.getImages().isEmpty());
     }
+
     @Test
     void should_archive_vehicle_successfully() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
@@ -441,5 +439,117 @@ class VehicleServiceTest {
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.archiveVehicle(999L));
         verify(vehicleRepository).findById(999L);
         verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+    @Test
+    void should_return_true_when_plate_number_exists() {
+        String plateNumber = "ABC-1234";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse(plateNumber);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist() {
+        String plateNumber = "XYZ-5678";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber)).thenReturn(false);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertFalse(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse(plateNumber);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_null() {
+        boolean result = vehicleService.isPlateNumberExists(null);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_empty() {
+        boolean result = vehicleService.isPlateNumberExists("");
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_blank() {
+        boolean result = vehicleService.isPlateNumberExists("   ");
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIsArchivedFalse(any());
+    }
+
+    @Test
+    void should_trim_plate_number_before_checking_existence() {
+        String plateNumber = "  ABC-1234  ";
+        when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse("ABC-1234")).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExists(plateNumber);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIsArchivedFalse("ABC-1234");
+    }
+
+    @Test
+    void should_return_true_when_plate_number_exists_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_does_not_exist_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId)).thenReturn(false);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertFalse(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber, vehicleId);
+    }
+
+    @Test
+    void should_return_false_when_plate_number_is_null_for_other_vehicle() {
+        Long vehicleId = 1L;
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(null, vehicleId);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIdNotAndIsArchivedFalse(any(), any());
+    }
+
+    @Test
+    void should_return_false_when_vehicle_id_is_null_for_other_vehicle() {
+        String plateNumber = "ABC-1234";
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, null);
+
+        assertFalse(result);
+        verify(vehicleRepository, never()).existsByPlateNumberAndIdNotAndIsArchivedFalse(any(), any());
+    }
+
+    @Test
+    void should_trim_plate_number_before_checking_existence_for_other_vehicle() {
+        String plateNumber = "  ABC-1234  ";
+        Long vehicleId = 1L;
+        when(vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId)).thenReturn(true);
+
+        boolean result = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
+
+        assertTrue(result);
+        verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId);
     }
 }
