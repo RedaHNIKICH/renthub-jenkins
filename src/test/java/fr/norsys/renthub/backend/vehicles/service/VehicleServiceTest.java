@@ -44,13 +44,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -699,7 +698,6 @@ class VehicleServiceTest {
     }
     @Test
     void shouldReturnListOfArchivedVehicles() {
-        // Arrange
         Vehicle v1 = new Vehicle();
         v1.setId(1L);
         v1.setPlateNumber("ABC-123");
