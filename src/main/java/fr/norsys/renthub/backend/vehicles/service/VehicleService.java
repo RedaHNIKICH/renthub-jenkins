@@ -1,15 +1,21 @@
 package fr.norsys.renthub.backend.vehicles.service;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import java.util.Optional;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+
 import java.util.List;
 import java.util.stream.Collectors;
 import fr.norsys.renthub.backend.vehicles.model.Image;
@@ -20,7 +26,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import org.springframework.web.server.ResponseStatusException;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 
 @RequiredArgsConstructor
 @Service
@@ -72,6 +82,41 @@ public class VehicleService {
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
+    public VehicleDto updateVehicle(Long id, VehicleDto vehicleDto) {
+        Vehicle existingVehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
+
+        if (!existingVehicle.getPlateNumber().equals(vehicleDto.getPlateNumber())) {
+            Optional<Vehicle> vehicleWithSamePlate = vehicleRepository.findByPlateNumber(vehicleDto.getPlateNumber());
+            if (vehicleWithSamePlate.isPresent() && !Objects.equals(vehicleWithSamePlate.get().getId(), id)) {
+                throw new VehiclePlateNumberConflictException("Vehicle with plate number " + vehicleDto.getPlateNumber() + " already exists");
+            }
+        }
+
+        existingVehicle.setPlateNumber(vehicleDto.getPlateNumber());
+        existingVehicle.setBrand(vehicleDto.getBrand());
+        existingVehicle.setModel(vehicleDto.getModel());
+        existingVehicle.setType(vehicleDto.getType());
+        existingVehicle.setAnnualTax(vehicleDto.getAnnualTax());
+        existingVehicle.setColor(vehicleDto.getColor());
+        existingVehicle.setSeatsNumber(vehicleDto.getSeatsNumber());
+        existingVehicle.setDoorsNumber(vehicleDto.getDoorsNumber());
+        existingVehicle.setEngineType(vehicleDto.getEngineType());
+        existingVehicle.setBodyType(vehicleDto.getBodyType());
+        existingVehicle.setFiscalHorsePower(vehicleDto.getFiscalHorsePower());
+        existingVehicle.setTransmissionType(vehicleDto.getTransmissionType());
+        existingVehicle.setConsumption(vehicleDto.getConsumption());
+        existingVehicle.setDailyRentalPrice(vehicleDto.getDailyRentalPrice());
+        existingVehicle.setWeeklyRentalPrice(vehicleDto.getWeeklyRentalPrice());
+        existingVehicle.setMonthlyRentalPrice(vehicleDto.getMonthlyRentalPrice());
+        existingVehicle.setAcquisitionDate(vehicleDto.getAcquisitionDate());
+        existingVehicle.setAgencyRegistrationDate(vehicleDto.getAgencyRegistrationDate());
+
+        Vehicle updatedVehicle = vehicleRepository.save(existingVehicle);
+
+        return modelMapper.map(updatedVehicle, VehicleDto.class);
+    }
+
     public void addImagesToVehicle(Long vehicleId, List<MultipartFile> files, String type) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found"));
@@ -96,6 +141,12 @@ public class VehicleService {
             throw new RuntimeException("Error saving images", e);
         }
     }
+    public void archiveVehicle(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found with ID " + vehicleId));
+        vehicle.setIsArchived(true);
+        vehicleRepository.save(vehicle);
+    }
 
     public boolean isPlateNumberExists(String plateNumber) {
         if (!StringUtils.hasText(plateNumber)) {
@@ -104,10 +155,23 @@ public class VehicleService {
         return vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber.trim());
     }
 
+    public List<VehicleDto> getArchivedVehicles() {
+        List<Vehicle> archivedVehicles = vehicleRepository.findByIsArchivedTrue();
+        return archivedVehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
+
     public boolean isPlateNumberExistsForOtherVehicle(String plateNumber, Long vehicleId) {
         if (!StringUtils.hasText(plateNumber) || vehicleId == null) {
             return false;
         }
         return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
+    }
+    public List<VehicleDto> getCurrentVehicles() {
+        List<Vehicle> currentVehicles = vehicleRepository.findByIsArchivedFalse();
+        return currentVehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
     }
 }

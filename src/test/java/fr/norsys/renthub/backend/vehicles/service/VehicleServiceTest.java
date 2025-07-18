@@ -7,6 +7,7 @@ import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.springframework.http.MediaType;
@@ -42,12 +44,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
@@ -424,6 +426,165 @@ class VehicleServiceTest {
     }
 
     @Test
+
+    void should_archive_vehicle_successfully() {
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        vehicleService.archiveVehicle(1L);
+        verify(vehicleRepository).findById(1L);
+        verify(vehicleRepository).save(vehicle);
+        assertTrue(vehicle.getIsArchived());
+    }
+
+    @Test
+    void should_throw_exception_when_vehicle_not_found_for_archive() {
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(VehicleNotFoundException.class, () -> vehicleService.archiveVehicle(999L));
+        verify(vehicleRepository).findById(999L);
+        verify(vehicleRepository, never()).save(any(Vehicle.class));
+    }
+
+    void should_update_vehicle_successfully() {
+        Long vehicleId = 1L;
+        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+        
+        Vehicle updatedVehicle = new Vehicle(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, new ArrayList<>());
+        
+        VehicleDto expectedDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findByPlateNumber("XYZ-5678")).thenReturn(Optional.empty());
+        when(vehicleRepository.save(any(Vehicle.class))).thenReturn(updatedVehicle);
+        when(modelMapper.map(updatedVehicle, VehicleDto.class)).thenReturn(expectedDto);
+
+        VehicleDto result = vehicleService.updateVehicle(vehicleId, updateDto);
+
+        assertNotNull(result);
+        assertEquals("XYZ-5678", result.getPlateNumber());
+        assertEquals("Honda", result.getBrand());
+        assertEquals(2024L, result.getModel());
+        
+        verify(vehicleRepository).findById(vehicleId);
+        verify(vehicleRepository).findByPlateNumber("XYZ-5678");
+        verify(vehicleRepository).save(any(Vehicle.class));
+        verify(modelMapper).map(updatedVehicle, VehicleDto.class);
+    }
+
+    @Test
+    void should_update_vehicle_with_same_plate_number_successfully() {
+        Long vehicleId = 1L;
+        VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
+                8L, 400L, 2000L, 8000L, testDate, testDate);
+        
+        Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
+                8L, 400L, 2000L, 8000L, testDate, testDate, false, new ArrayList<>());
+        
+        VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
+                8L, 400L, 2000L, 8000L, testDate, testDate);
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.save(any(Vehicle.class))).thenReturn(updatedVehicle);
+        when(modelMapper.map(updatedVehicle, VehicleDto.class)).thenReturn(expectedDto);
+
+        VehicleDto result = vehicleService.updateVehicle(vehicleId, updateDto);
+
+        assertNotNull(result);
+        assertEquals("ABC-1234", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+        assertEquals(2025L, result.getModel());
+        assertEquals("Red", result.getColor());
+        
+        verify(vehicleRepository).findById(vehicleId);
+        verify(vehicleRepository, never()).findByPlateNumber("ABC-1234");
+        verify(vehicleRepository).save(any(Vehicle.class));
+        verify(modelMapper).map(updatedVehicle, VehicleDto.class);
+    }
+
+    @Test
+    void should_throw_exception_when_vehicle_not_found_for_update() {
+        Long vehicleId = 999L;
+        VehicleDto updateDto = new VehicleDto(999L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.empty());
+
+        VehicleNotFoundException exception = assertThrows(
+                VehicleNotFoundException.class,
+                () -> vehicleService.updateVehicle(vehicleId, updateDto)
+        );
+
+        assertEquals("Vehicle with ID " + vehicleId + " not found", exception.getMessage());
+        verify(vehicleRepository).findById(vehicleId);
+        verify(vehicleRepository, never()).findByPlateNumber(any());
+        verify(vehicleRepository, never()).save(any());
+        verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
+    }
+
+    @Test
+    void should_throw_exception_when_plate_number_already_exists() {
+        Long vehicleId = 1L;
+        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+
+        Vehicle existingVehicleWithSamePlate = new Vehicle(2L, "XYZ-5678", "BMW", 2023L, "Sedan", 1800L, "Black", 4L, 4L,
+                VehiculeEngineType.FUEL, VehicleBodyType.SEDAN, 7L, VehicleTransmissionType.AUTOMATIC,
+                6L, 280L, 1600L, 6500L, testDate, testDate, false, new ArrayList<>());
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findByPlateNumber("XYZ-5678")).thenReturn(Optional.of(existingVehicleWithSamePlate));
+
+        VehiclePlateNumberConflictException exception = assertThrows(
+                VehiclePlateNumberConflictException.class,
+                () -> vehicleService.updateVehicle(vehicleId, updateDto)
+        );
+
+        assertEquals("Vehicle with plate number XYZ-5678 already exists", exception.getMessage());
+        verify(vehicleRepository).findById(vehicleId);
+        verify(vehicleRepository).findByPlateNumber("XYZ-5678");
+        verify(vehicleRepository, never()).save(any());
+        verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
+    }
+
+    @Test
+    void should_update_vehicle_with_null_values_gracefully() {
+        Long vehicleId = 1L;
+        VehicleDto updateDto = new VehicleDto();
+        updateDto.setId(1L);
+        updateDto.setPlateNumber("ABC-1234");
+        updateDto.setBrand("Toyota");
+        
+        Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, false, new ArrayList<>());
+        
+        VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null);
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.save(any(Vehicle.class))).thenReturn(updatedVehicle);
+        when(modelMapper.map(updatedVehicle, VehicleDto.class)).thenReturn(expectedDto);
+
+        VehicleDto result = vehicleService.updateVehicle(vehicleId, updateDto);
+
+        assertNotNull(result);
+        assertEquals("ABC-1234", result.getPlateNumber());
+        assertEquals("Toyota", result.getBrand());
+        
+        verify(vehicleRepository).findById(vehicleId);
+        verify(vehicleRepository, never()).findByPlateNumber("ABC-1234");
+        verify(vehicleRepository).save(any(Vehicle.class));
+        verify(modelMapper).map(updatedVehicle, VehicleDto.class);
+    }
+    @Test
     void should_return_true_when_plate_number_exists() {
         String plateNumber = "ABC-1234";
         when(vehicleRepository.existsByPlateNumberAndIsArchivedFalse(plateNumber)).thenReturn(true);
@@ -534,5 +695,91 @@ class VehicleServiceTest {
 
         assertTrue(result);
         verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId);
+    }
+    @Test
+    void shouldReturnListOfArchivedVehicles() {
+        Vehicle v1 = new Vehicle();
+        v1.setId(1L);
+        v1.setPlateNumber("ABC-123");
+        v1.setIsArchived(true);
+
+        Vehicle v2 = new Vehicle();
+        v2.setId(2L);
+        v2.setPlateNumber("XYZ-789");
+        v2.setIsArchived(true);
+
+        List<Vehicle> archivedVehicles = Arrays.asList(v1, v2);
+
+        VehicleDto dto1 = new VehicleDto();
+        dto1.setId(1L);
+        dto1.setPlateNumber("ABC-123");
+
+        VehicleDto dto2 = new VehicleDto();
+        dto2.setId(2L);
+        dto2.setPlateNumber("XYZ-789");
+
+        when(vehicleRepository.findByIsArchivedTrue()).thenReturn(archivedVehicles);
+        when(modelMapper.map(v1, VehicleDto.class)).thenReturn(dto1);
+        when(modelMapper.map(v2, VehicleDto.class)).thenReturn(dto2);
+
+        List<VehicleDto> result = vehicleService.getArchivedVehicles();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("ABC-123", result.get(0).getPlateNumber());
+        assertEquals("XYZ-789", result.get(1).getPlateNumber());
+
+        verify(vehicleRepository, times(1)).findByIsArchivedTrue();
+        verify(modelMapper, times(1)).map(v1, VehicleDto.class);
+        verify(modelMapper, times(1)).map(v2, VehicleDto.class);
+    }
+    @Test
+    void should_return_current_vehicles_only() {
+
+        Vehicle currentVehicle1 = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, new ArrayList<>());
+
+        Vehicle currentVehicle2 = new Vehicle(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, new ArrayList<>());
+
+        VehicleDto currentVehicleDto1 = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
+                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
+                7L, 300L, 1800L, 7000L, testDate, testDate);
+
+        VehicleDto currentVehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
+                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+                5L, 250L, 1500L, 6000L, testDate, testDate);
+
+        List<Vehicle> currentVehicles = Arrays.asList(currentVehicle1, currentVehicle2);
+
+        when(vehicleRepository.findByIsArchivedFalse()).thenReturn(currentVehicles);
+        when(modelMapper.map(currentVehicle1, VehicleDto.class)).thenReturn(currentVehicleDto1);
+        when(modelMapper.map(currentVehicle2, VehicleDto.class)).thenReturn(currentVehicleDto2);
+
+        List<VehicleDto> result = vehicleService.getCurrentVehicles();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("ABC-1234", result.get(0).getPlateNumber());
+        assertEquals("XYZ-5678", result.get(1).getPlateNumber());
+
+        verify(vehicleRepository).findByIsArchivedFalse();
+        verify(modelMapper).map(currentVehicle1, VehicleDto.class);
+        verify(modelMapper).map(currentVehicle2, VehicleDto.class);
+    }
+
+    @Test
+    void should_return_empty_list_when_no_current_vehicles() {
+        when(vehicleRepository.findByIsArchivedFalse()).thenReturn(Collections.emptyList());
+
+        List<VehicleDto> result = vehicleService.getCurrentVehicles();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(vehicleRepository).findByIsArchivedFalse();
+        verifyNoInteractions(modelMapper);
     }
 }

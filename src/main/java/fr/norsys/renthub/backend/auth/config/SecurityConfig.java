@@ -17,6 +17,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 @Configuration
 public class SecurityConfig {
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -24,11 +25,14 @@ public class SecurityConfig {
                 .cors(withDefaults())
                 .authorizeHttpRequests(authz -> authz
                         .requestMatchers("/v1/api/**").permitAll()
+                        .requestMatchers("/v1/api/vehicles/archived").authenticated()
                         .anyRequest().authenticated()
+
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(withDefaults())
                 );
+
         return http.build();
     }
 
