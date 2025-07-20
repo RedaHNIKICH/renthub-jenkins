@@ -12,11 +12,9 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -25,36 +23,25 @@ class ImageServiceImplTest {
 
     @Mock
     private VehicleRepository vehicleRepository;
-
+    @Mock
+    private ImageRepository imageRepository;
     @InjectMocks
     private ImageServiceImpl imageService;
 
     @Test
     void shouldReturnImagesForGivenVehicleId() {
-        // Given
         Long vehicleId = 1L;
-
         Image image1 = Image.builder()
                 .id(10L)
                 .filePath("path/to/image1.jpg")
                 .build();
-
         Image image2 = Image.builder()
                 .id(11L)
                 .filePath("path/to/image2.jpg")
                 .build();
-
-        Vehicle vehicle = Vehicle.builder()
-                .id(vehicleId)
-                .images(List.of(image1, image2))
-                .build();
-
-        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
-
-        // When
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
+        when(imageRepository.findByVehicleId(vehicleId)).thenReturn(List.of(image1, image2));
         List<Image> result = imageService.getImagesByVehicleId(vehicleId);
-
-        // Then
         assertEquals(2, result.size());
         assertEquals("path/to/image1.jpg", result.get(0).getFilePath());
         assertEquals("path/to/image2.jpg", result.get(1).getFilePath());
@@ -62,11 +49,8 @@ class ImageServiceImplTest {
 
     @Test
     void shouldThrowExceptionWhenVehicleNotFound() {
-        // Given
         Long vehicleId = 999L;
-        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.empty());
-
-        // When / Then
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(false);
         assertThrows(VehicleNotFoundException.class, () -> {
             imageService.getImagesByVehicleId(vehicleId);
         });
