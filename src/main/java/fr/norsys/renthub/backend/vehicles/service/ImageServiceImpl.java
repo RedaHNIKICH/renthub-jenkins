@@ -19,6 +19,10 @@ public class ImageServiceImpl implements ImageService {
         if (!vehicleRepository.existsById(vehicleId)) {
             throw new VehicleNotFoundException("Vehicle not found with ID: " + vehicleId);
         }
-        return imageRepository.findByVehicleId(vehicleId);
+        List<Image> images = imageRepository.findByVehicleId(vehicleId);
+        if (images.isEmpty()) {
+            throw new fr.norsys.renthub.backend.vehicles.exceptions.VehicleHasNoImagesException("Vehicle with ID " + vehicleId + " has no images");
+        }
+        return images;
     }
 }
