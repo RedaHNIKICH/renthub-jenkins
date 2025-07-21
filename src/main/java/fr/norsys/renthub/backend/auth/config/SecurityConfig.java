@@ -1,6 +1,5 @@
 package fr.norsys.renthub.backend.auth.config;
 
-import io.micrometer.common.lang.NonNull;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -8,8 +7,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
@@ -24,8 +21,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(withDefaults())
                 .authorizeHttpRequests(authz -> authz
-                        .requestMatchers("/v1/api/**").permitAll()
-                        .requestMatchers("/v1/api/vehicles/archived").authenticated()
+                        .requestMatchers("/v1/api/public/**").permitAll()
+                        .requestMatchers("/v1/api/**").authenticated()
                         .anyRequest().authenticated()
 
                 )
