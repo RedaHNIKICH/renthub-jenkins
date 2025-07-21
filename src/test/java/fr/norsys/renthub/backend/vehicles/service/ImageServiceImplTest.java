@@ -55,4 +55,16 @@ class ImageServiceImplTest {
             imageService.getImagesByVehicleId(vehicleId);
         });
     }
+
+    @Test
+    void shouldThrowExceptionWhenVehicleHasNoImages() {
+        // Given
+        Long vehicleId = 2L;
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
+        when(imageRepository.findByVehicleId(vehicleId)).thenReturn(List.of());
+        // When / Then
+        assertThrows(fr.norsys.renthub.backend.vehicles.exceptions.VehicleHasNoImagesException.class, () -> {
+            imageService.getImagesByVehicleId(vehicleId);
+        });
+    }
 }
