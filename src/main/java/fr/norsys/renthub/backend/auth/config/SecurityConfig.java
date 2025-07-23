@@ -25,7 +25,8 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(authz -> authz
 
-                        .requestMatchers("/v1/api/**").permitAll()
+                        .requestMatchers("/v1/api/public/**").permitAll()
+                        .requestMatchers("/v1/api/**").authenticated()
 
                         .anyRequest().authenticated()
 
