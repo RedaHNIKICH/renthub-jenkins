@@ -6,6 +6,7 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.model.Image;
@@ -83,27 +84,27 @@ class VehicleServiceTest {
 
         vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, false,new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         vehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate);
+                7L, 300L, 1800L, 7000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         vehicle2 = new Vehicle(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate, false,new ArrayList<>());
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         vehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         archivedVehicle = new Vehicle(3L, "ARCH-0001", "Peugeot", 2020L, "Hatchback", 1200L, "Blue", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.AUTOMATIC,
-                5L, 200L, 1200L, 5000L, testDate, testDate, true,new ArrayList<>());
+                5L, 200L, 1200L, 5000L, testDate, testDate, true, VehicleStatus.ARCHIVED, new ArrayList<Image>());
 
         archivedVehicleDto = new VehicleDto(3L, "ARCH-0001", "Peugeot", 2020L, "Hatchback", 1200L, "Blue", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.AUTOMATIC,
-                5L, 200L, 1200L, 5000L, testDate, testDate);
+                5L, 200L, 1200L, 5000L, testDate, testDate, VehicleStatus.ARCHIVED);
     }
 
     @Test
@@ -240,13 +241,13 @@ class VehicleServiceTest {
         Long vehicleId = 1L;
         Vehicle archivedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, true, new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, true, VehicleStatus.ARCHIVED, new ArrayList<Image>());
         Vehicle restoredVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, false, new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
         VehicleDto restoredVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate);
+                7L, 300L, 1800L, 7000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.of(archivedVehicle));
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(restoredVehicle);
@@ -330,11 +331,11 @@ class VehicleServiceTest {
         Long vehicleId = 1L;
         Vehicle originalArchivedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, true,new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, true, VehicleStatus.ARCHIVED, new ArrayList<Image>());
 
         Vehicle restoredVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, false,new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         when(vehicleRepository.findByIdAndIsArchivedTrue(vehicleId)).thenReturn(Optional.of(originalArchivedVehicle));
         when(vehicleRepository.save(originalArchivedVehicle)).thenReturn(restoredVehicle);
@@ -447,15 +448,15 @@ class VehicleServiceTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
         
         Vehicle updatedVehicle = new Vehicle(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate, false, new ArrayList<>());
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
         
         VehicleDto expectedDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.findByPlateNumber("XYZ-5678")).thenReturn(Optional.empty());
@@ -480,15 +481,15 @@ class VehicleServiceTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate);
+                8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
         
         Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate, false, new ArrayList<>());
+                8L, 400L, 2000L, 8000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
         
         VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate);
+                8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(updatedVehicle);
@@ -513,7 +514,7 @@ class VehicleServiceTest {
         Long vehicleId = 999L;
         VehicleDto updateDto = new VehicleDto(999L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.empty());
 
@@ -534,11 +535,11 @@ class VehicleServiceTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         Vehicle existingVehicleWithSamePlate = new Vehicle(2L, "XYZ-5678", "BMW", 2023L, "Sedan", 1800L, "Black", 4L, 4L,
                 VehiculeEngineType.FUEL, VehicleBodyType.SEDAN, 7L, VehicleTransmissionType.AUTOMATIC,
-                6L, 280L, 1600L, 6500L, testDate, testDate, false, new ArrayList<>());
+                6L, 280L, 1600L, 6500L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.findByPlateNumber("XYZ-5678")).thenReturn(Optional.of(existingVehicleWithSamePlate));
@@ -564,10 +565,10 @@ class VehicleServiceTest {
         updateDto.setBrand("Toyota");
         
         Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, false, new ArrayList<>());
+                null, null, null, null, null, null, null, null, null, null, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
         
         VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, VehicleStatus.AVAILABLE);
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(vehicle));
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(updatedVehicle);
@@ -738,19 +739,19 @@ class VehicleServiceTest {
 
         Vehicle currentVehicle1 = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate, false, new ArrayList<>());
+                7L, 300L, 1800L, 7000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         Vehicle currentVehicle2 = new Vehicle(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate, false, new ArrayList<>());
+                5L, 250L, 1500L, 6000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
 
         VehicleDto currentVehicleDto1 = new VehicleDto(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L, VehicleTransmissionType.AUTOMATIC,
-                7L, 300L, 1800L, 7000L, testDate, testDate);
+                7L, 300L, 1800L, 7000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         VehicleDto currentVehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
         List<Vehicle> currentVehicles = Arrays.asList(currentVehicle1, currentVehicle2);
 

@@ -1,8 +1,11 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +34,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.IndexedColors;
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -122,20 +127,43 @@ public class VehicleController {
         return ResponseEntity.ok(currentVehicles);
     }
     @GetMapping("/export")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<byte[]> exportVehiclesToExcel() throws IOException {
         List<VehicleDto> vehicles = vehicleService.getCurrentVehicles();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Workbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("Vehicles");
+
         CellStyle headerStyle = workbook.createCellStyle();
         Font headerFont = workbook.createFont();
         headerFont.setBold(true);
         headerStyle.setFont(headerFont);
+
         CellStyle dataStyle = workbook.createCellStyle();
         dataStyle.setBorderTop(BorderStyle.THIN);
         dataStyle.setBorderBottom(BorderStyle.THIN);
         dataStyle.setBorderLeft(BorderStyle.THIN);
         dataStyle.setBorderRight(BorderStyle.THIN);
+
+        CellStyle availableStyle = workbook.createCellStyle();
+        availableStyle.cloneStyleFrom(dataStyle);
+        availableStyle.setFillForegroundColor(IndexedColors.GREEN.getIndex());
+        availableStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+        CellStyle rentedStyle = workbook.createCellStyle();
+        rentedStyle.cloneStyleFrom(dataStyle);
+        rentedStyle.setFillForegroundColor(IndexedColors.ORANGE.getIndex());
+        rentedStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+        CellStyle maintenanceStyle = workbook.createCellStyle();
+        maintenanceStyle.cloneStyleFrom(dataStyle);
+        maintenanceStyle.setFillForegroundColor(IndexedColors.YELLOW.getIndex());
+        maintenanceStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+        CellStyle archivedStyle = workbook.createCellStyle();
+        archivedStyle.cloneStyleFrom(dataStyle);
+        archivedStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+        archivedStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
         Row headerRow = sheet.createRow(0);
         String[] excelHeaders = {"ID", "Plate Number", "Brand", "Model", "Type", "Daily Rental Price", "Status"};
@@ -144,6 +172,7 @@ public class VehicleController {
             cell.setCellValue(excelHeaders[i]);
             cell.setCellStyle(headerStyle);
         }
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 6, 7));
 
         for (int i = 0; i < excelHeaders.length; i++) {
             sheet.autoSizeColumn(i);
@@ -152,15 +181,37 @@ public class VehicleController {
         int rowNum = 1;
         for (VehicleDto vehicle : vehicles) {
             Row row = sheet.createRow(rowNum++);
-            row.createCell(0).setCellValue(vehicle.getId());
-            row.createCell(1).setCellValue(vehicle.getPlateNumber());
-            row.createCell(2).setCellValue(vehicle.getBrand());
+            row.createCell(0).setCellValue(vehicle.getId() != null ? vehicle.getId() : 0L);
+            row.createCell(1).setCellValue(vehicle.getPlateNumber() != null ? vehicle.getPlateNumber() : "");
+            row.createCell(2).setCellValue(vehicle.getBrand() != null ? vehicle.getBrand() : "");
             row.createCell(3).setCellValue(vehicle.getModel() != null ? vehicle.getModel().toString() : "");
             row.createCell(4).setCellValue(vehicle.getType() != null ? vehicle.getType() : "");
-            row.createCell(5).setCellValue(vehicle.getDailyRentalPrice() != null ? vehicle.getDailyRentalPrice() : 0.0);
-            row.createCell(6).setCellValue("Actif");
+            row.createCell(5).setCellValue(vehicle.getDailyRentalPrice() != null ? vehicle.getDailyRentalPrice() : 0L);
 
-            for (int i = 0; i < excelHeaders.length; i++) {
+            Cell statusCell = row.createCell(6);
+            VehicleStatus vehicleStatus = (vehicle.getStatus() != null) ? vehicle.getStatus() : VehicleStatus.AVAILABLE;
+            switch (vehicleStatus) {
+                case AVAILABLE:
+                    statusCell.setCellValue("Available");
+                    statusCell.setCellStyle(availableStyle);
+                    break;
+                case RENTED:
+                    statusCell.setCellValue("Rented");
+                    statusCell.setCellStyle(rentedStyle);
+                    break;
+                case MAINTENANCE:
+                    statusCell.setCellValue("Maintenance");
+                    statusCell.setCellStyle(maintenanceStyle);
+                    break;
+                case ARCHIVED:
+                    statusCell.setCellValue("Archived");
+                    statusCell.setCellStyle(archivedStyle);
+                    break;
+            }
+            sheet.addMergedRegion(new CellRangeAddress(rowNum - 1, rowNum - 1, 6, 7));
+            statusCell.getCellStyle().setAlignment(HorizontalAlignment.CENTER);
+
+            for (int i = 0; i < excelHeaders.length - 1; i++) {
                 row.getCell(i).setCellStyle(dataStyle);
             }
         }
@@ -176,7 +227,6 @@ public class VehicleController {
 
         return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
     }
-
 
 }
 
