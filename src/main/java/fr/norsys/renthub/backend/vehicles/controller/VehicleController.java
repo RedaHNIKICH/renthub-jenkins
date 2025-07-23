@@ -19,6 +19,18 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -109,4 +121,62 @@ public class VehicleController {
         List<VehicleDto> currentVehicles = vehicleService.getCurrentVehicles();
         return ResponseEntity.ok(currentVehicles);
     }
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> exportVehiclesToExcel() throws IOException {
+        List<VehicleDto> vehicles = vehicleService.getCurrentVehicles();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("Vehicles");
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerStyle.setFont(headerFont);
+        CellStyle dataStyle = workbook.createCellStyle();
+        dataStyle.setBorderTop(BorderStyle.THIN);
+        dataStyle.setBorderBottom(BorderStyle.THIN);
+        dataStyle.setBorderLeft(BorderStyle.THIN);
+        dataStyle.setBorderRight(BorderStyle.THIN);
+
+        Row headerRow = sheet.createRow(0);
+        String[] excelHeaders = {"ID", "Plate Number", "Brand", "Model", "Type", "Daily Rental Price", "Status"};
+        for (int i = 0; i < excelHeaders.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(excelHeaders[i]);
+            cell.setCellStyle(headerStyle);
+        }
+
+        for (int i = 0; i < excelHeaders.length; i++) {
+            sheet.autoSizeColumn(i);
+        }
+
+        int rowNum = 1;
+        for (VehicleDto vehicle : vehicles) {
+            Row row = sheet.createRow(rowNum++);
+            row.createCell(0).setCellValue(vehicle.getId());
+            row.createCell(1).setCellValue(vehicle.getPlateNumber());
+            row.createCell(2).setCellValue(vehicle.getBrand());
+            row.createCell(3).setCellValue(vehicle.getModel() != null ? vehicle.getModel().toString() : "");
+            row.createCell(4).setCellValue(vehicle.getType() != null ? vehicle.getType() : "");
+            row.createCell(5).setCellValue(vehicle.getDailyRentalPrice() != null ? vehicle.getDailyRentalPrice() : 0.0);
+            row.createCell(6).setCellValue("Actif");
+
+            for (int i = 0; i < excelHeaders.length; i++) {
+                row.getCell(i).setCellStyle(dataStyle);
+            }
+        }
+
+        workbook.write(out);
+        workbook.close();
+
+        byte[] excelBytes = out.toByteArray();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headers.setContentDispositionFormData("attachment", "vehicles.xlsx");
+        headers.setContentLength(excelBytes.length);
+
+        return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
+    }
+
+
 }
+
