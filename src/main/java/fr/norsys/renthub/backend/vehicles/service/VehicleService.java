@@ -1,4 +1,5 @@
 package fr.norsys.renthub.backend.vehicles.service;
+
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
@@ -9,8 +10,10 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
 import java.util.Optional;
 import java.util.Objects;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,9 +21,11 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
+
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,17 +45,19 @@ public class VehicleService {
     private final ImageRepository imageRepository;
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
+
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
+
     public VehicleDto getVehicleByPlateNumber(String plateNumber) {
         Vehicle vehicle = vehicleRepository.findByPlateNumber(plateNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         return modelMapper.map(vehicle, VehicleDto.class);
     }
 
-   public List<VehicleDto> getAllVehicles() {
+    public List<VehicleDto> getAllVehicles() {
         List<Vehicle> vehicles = vehicleRepository.findAll();
         return vehicles.stream()
                 .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
@@ -82,6 +89,7 @@ public class VehicleService {
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
     }
+
     public VehicleDto updateVehicle(Long id, VehicleDto vehicleDto) {
         Vehicle existingVehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
@@ -122,12 +130,33 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found"));
         Path uploadDir = Paths.get("uploads/vehicles");
+        final long MAX_SIZE = 5 * 1024 * 1024;
+        final List<String> ALLOWED_TYPES = List.of("image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp");
+        final int MAX_IMAGES = 4;
+        int existingImages = vehicle.getImages() != null ? vehicle.getImages().size() : 0;
+        int newImages = files != null ? files.size() : 0;
+        if (existingImages + newImages > MAX_IMAGES) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "A vehicle cannot have more than 4 images (existing: " + existingImages + ", uploaded: " + newImages + ")");
+
+        }
         try {
             if (!Files.exists(uploadDir)) {
                 Files.createDirectories(uploadDir);
             }
             for (MultipartFile file : files) {
                 if (file.isEmpty()) continue;
+                if (!ALLOWED_TYPES.contains(file.getContentType())) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.BAD_REQUEST,
+                            "Only image files (jpeg, png, gif, webp) are allowed. File: " + file.getOriginalFilename());
+                }
+                if (file.getSize() > MAX_SIZE) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.BAD_REQUEST,
+                            "The maximum allowed image size is 5 MB. File: " + file.getOriginalFilename());
+                }
                 String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
                 Path filePath = uploadDir.resolve(filename);
                 Files.write(filePath, file.getBytes());
@@ -142,6 +171,7 @@ public class VehicleService {
             throw new RuntimeException("Error saving images", e);
         }
     }
+
     public void archiveVehicle(Long vehicleId) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found with ID " + vehicleId));
@@ -169,6 +199,7 @@ public class VehicleService {
         }
         return vehicleRepository.existsByPlateNumberAndIdNotAndIsArchivedFalse(plateNumber.trim(), vehicleId);
     }
+
     public List<VehicleDto> getCurrentVehicles() {
         List<Vehicle> currentVehicles = vehicleRepository.findByIsArchivedFalse();
         return currentVehicles.stream()
