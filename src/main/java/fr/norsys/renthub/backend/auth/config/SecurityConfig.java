@@ -18,11 +18,16 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+
                 .csrf(csrf -> csrf.disable())
+
                 .cors(withDefaults())
+
                 .authorizeHttpRequests(authz -> authz
+
                         .requestMatchers("/v1/api/public/**").permitAll()
                         .requestMatchers("/v1/api/**").authenticated()
+
                         .anyRequest().authenticated()
 
                 )
