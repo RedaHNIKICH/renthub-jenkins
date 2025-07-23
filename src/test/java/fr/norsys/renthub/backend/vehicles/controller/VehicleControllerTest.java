@@ -5,6 +5,7 @@ import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
@@ -67,18 +68,18 @@ class VehicleControllerTest {
                 1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
                 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate
+                testDate, testDate, VehicleStatus.AVAILABLE
         );
 
         restoredVehicleDto = new VehicleDto(
                 1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black",
                 5L, 4L, VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 8L,
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
-                testDate, testDate
+                testDate, testDate, VehicleStatus.AVAILABLE
         );
         vehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, new Date(), new Date());
+                5L, 250L, 1500L, 6000L, new Date(), new Date(), VehicleStatus.AVAILABLE);
 
     }
 
@@ -357,11 +358,11 @@ class VehicleControllerTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
         
         VehicleDto updatedVehicleDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
 
@@ -385,11 +386,11 @@ class VehicleControllerTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate);
+                8L, 400L, 2000L, 8000L, testDate, testDate,VehicleStatus.AVAILABLE);
         
         VehicleDto updatedVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate);
+                8L, 400L, 2000L, 8000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
 
@@ -413,7 +414,7 @@ class VehicleControllerTest {
         Long vehicleId = 999L;
         VehicleDto updateDto = new VehicleDto(999L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         when(vehicleService.updateVehicle(vehicleId, updateDto))
                 .thenThrow(new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
@@ -432,7 +433,7 @@ class VehicleControllerTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         when(vehicleService.updateVehicle(vehicleId, updateDto))
                 .thenThrow(new VehiclePlateNumberConflictException("Vehicle with plate number XYZ-5678 already exists"));
@@ -450,7 +451,7 @@ class VehicleControllerTest {
     void should_handle_update_vehicle_with_invalid_id_format() throws Exception {
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         mockMvc.perform(put("/v1/api/vehicle/{id}", "invalid-id")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -479,7 +480,7 @@ class VehicleControllerTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
                         .content(objectMapper.writeValueAsString(updateDto)))
@@ -522,11 +523,11 @@ class VehicleControllerTest {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
         
         VehicleDto updatedVehicleDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate);
+                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
 
         when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
 

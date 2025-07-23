@@ -111,6 +111,7 @@ public class VehicleService {
         existingVehicle.setMonthlyRentalPrice(vehicleDto.getMonthlyRentalPrice());
         existingVehicle.setAcquisitionDate(vehicleDto.getAcquisitionDate());
         existingVehicle.setAgencyRegistrationDate(vehicleDto.getAgencyRegistrationDate());
+        existingVehicle.setStatus(vehicleDto.getStatus() != null ? vehicleDto.getStatus() : existingVehicle.getStatus());
 
         Vehicle updatedVehicle = vehicleRepository.save(existingVehicle);
 
