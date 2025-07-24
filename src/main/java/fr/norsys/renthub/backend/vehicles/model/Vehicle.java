@@ -3,6 +3,7 @@ package fr.norsys.renthub.backend.vehicles.model;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -63,6 +64,8 @@ public class Vehicle {
     @Column(name = "is_archived", nullable = false)
     @Builder.Default
     private Boolean isArchived = false;
+    @Enumerated(EnumType.STRING)
+    private VehicleStatus status = VehicleStatus.AVAILABLE;
     @OneToMany(mappedBy = "vehicle", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Image> images = new ArrayList<>();
 }

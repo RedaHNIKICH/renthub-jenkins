@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,5 +37,6 @@ public class VehicleDto {
     private Long monthlyRentalPrice;
     private Date acquisitionDate;
     private Date agencyRegistrationDate;
+    private VehicleStatus status;
 }
 
