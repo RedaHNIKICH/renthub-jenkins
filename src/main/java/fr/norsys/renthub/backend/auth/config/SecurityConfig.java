@@ -26,6 +26,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authz -> authz
 
                         .requestMatchers("/v1/api/public/**").permitAll()
+                        .requestMatchers("/static/uploads/vehicles/**").permitAll()
                         .requestMatchers("/v1/api/**").authenticated()
 
                         .anyRequest().authenticated()
