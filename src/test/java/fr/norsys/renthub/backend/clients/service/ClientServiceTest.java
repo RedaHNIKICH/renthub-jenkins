@@ -23,9 +23,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -648,5 +650,101 @@ class ClientServiceTest {
                         "builder@corp.ma".equals(entity.getBusinessEmail())
         ));
         verify(modelMapper).map(expectedEntity, ClientDto.class);
+    }
+
+    @Test
+    void isCinAvailable_shouldReturnTrue_whenCinDoesNotExist() {
+        when(individualRepository.existsByCin("AB123456")).thenReturn(false);
+
+        boolean result = clientService.isCinAvailable("AB123456");
+
+        assertTrue(result);
+        verify(individualRepository).existsByCin("AB123456");
+    }
+
+    @Test
+    void isCinAvailable_shouldReturnFalse_whenCinExists() {
+        when(individualRepository.existsByCin("AB123456")).thenReturn(true);
+
+        boolean result = clientService.isCinAvailable("AB123456");
+
+        assertFalse(result);
+        verify(individualRepository).existsByCin("AB123456");
+    }
+
+    @Test
+    void isCinAvailable_shouldReturnFalse_whenCinIsNull() {
+        boolean result = clientService.isCinAvailable(null);
+
+        assertFalse(result);
+        verify(individualRepository, never()).existsByCin(any());
+    }
+
+    @Test
+    void isCinAvailable_shouldReturnFalse_whenCinIsEmpty() {
+        boolean result = clientService.isCinAvailable("");
+
+        assertFalse(result);
+        verify(individualRepository, never()).existsByCin(any());
+    }
+
+    @Test
+    void isPassportAvailable_shouldReturnTrue_whenPassportDoesNotExist() {
+        when(individualRepository.existsByPassport("FR1234567")).thenReturn(false);
+
+        boolean result = clientService.isPassportAvailable("FR1234567");
+
+        assertTrue(result);
+        verify(individualRepository).existsByPassport("FR1234567");
+    }
+
+    @Test
+    void isPassportAvailable_shouldReturnFalse_whenPassportExists() {
+        when(individualRepository.existsByPassport("FR1234567")).thenReturn(true);
+
+        boolean result = clientService.isPassportAvailable("FR1234567");
+
+        assertFalse(result);
+        verify(individualRepository).existsByPassport("FR1234567");
+    }
+
+    @Test
+    void isTaxIdAvailable_shouldReturnTrue_whenTaxIdDoesNotExist() {
+        when(legalEntityRepository.existsByTaxId("12345678")).thenReturn(false);
+
+        boolean result = clientService.isTaxIdAvailable("12345678");
+
+        assertTrue(result);
+        verify(legalEntityRepository).existsByTaxId("12345678");
+    }
+
+    @Test
+    void isTaxIdAvailable_shouldReturnFalse_whenTaxIdExists() {
+        when(legalEntityRepository.existsByTaxId("12345678")).thenReturn(true);
+
+        boolean result = clientService.isTaxIdAvailable("12345678");
+
+        assertFalse(result);
+        verify(legalEntityRepository).existsByTaxId("12345678");
+    }
+
+    @Test
+    void isTradeRegisterAvailable_shouldReturnTrue_whenTradeRegisterDoesNotExist() {
+        when(legalEntityRepository.existsByTradeRegister("RC123456")).thenReturn(false);
+
+        boolean result = clientService.isTradeRegisterAvailable("RC123456");
+
+        assertTrue(result);
+        verify(legalEntityRepository).existsByTradeRegister("RC123456");
+    }
+
+    @Test
+    void isTradeRegisterAvailable_shouldReturnFalse_whenTradeRegisterExists() {
+        when(legalEntityRepository.existsByTradeRegister("RC123456")).thenReturn(true);
+
+        boolean result = clientService.isTradeRegisterAvailable("RC123456");
+
+        assertFalse(result);
+        verify(legalEntityRepository).existsByTradeRegister("RC123456");
     }
 }

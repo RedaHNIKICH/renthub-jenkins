@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -308,5 +309,117 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.drivingLicense").value(false));
 
         verify(clientService).saveIndividual(any(ClientDto.class));
+    }
+
+    @Test
+    void should_check_cin_availability_when_available() throws Exception {
+        when(clientService.isCinAvailable("AB123456")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.cin").value("AB123456"))
+                .andExpect(jsonPath("$.message").value("CIN is available"));
+
+        verify(clientService).isCinAvailable("AB123456");
+    }
+
+    @Test
+    void should_check_cin_availability_when_not_available() throws Exception {
+        when(clientService.isCinAvailable("AB123456")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.cin").value("AB123456"))
+                .andExpect(jsonPath("$.message").value("CIN already exists"));
+
+        verify(clientService).isCinAvailable("AB123456");
+    }
+
+    @Test
+    void should_check_passport_availability_when_available() throws Exception {
+        when(clientService.isPassportAvailable("FR1234567")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-passport/FR1234567"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.passport").value("FR1234567"))
+                .andExpect(jsonPath("$.message").value("Passport is available"));
+
+        verify(clientService).isPassportAvailable("FR1234567");
+    }
+
+    @Test
+    void should_check_passport_availability_when_not_available() throws Exception {
+        when(clientService.isPassportAvailable("FR1234567")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-passport/FR1234567"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.passport").value("FR1234567"))
+                .andExpect(jsonPath("$.message").value("Passport already exists"));
+
+        verify(clientService).isPassportAvailable("FR1234567");
+    }
+
+    @Test
+    void should_check_tax_id_availability_when_available() throws Exception {
+        when(clientService.isTaxIdAvailable("12345678")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-tax-id/12345678"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.taxId").value("12345678"))
+                .andExpect(jsonPath("$.message").value("Tax ID is available"));
+
+        verify(clientService).isTaxIdAvailable("12345678");
+    }
+
+    @Test
+    void should_check_tax_id_availability_when_not_available() throws Exception {
+        when(clientService.isTaxIdAvailable("12345678")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-tax-id/12345678"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.taxId").value("12345678"))
+                .andExpect(jsonPath("$.message").value("Tax ID already exists"));
+
+        verify(clientService).isTaxIdAvailable("12345678");
+    }
+
+    @Test
+    void should_check_trade_register_availability_when_available() throws Exception {
+        when(clientService.isTradeRegisterAvailable("RC123456")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-trade-register/RC123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.tradeRegister").value("RC123456"))
+                .andExpect(jsonPath("$.message").value("Trade Register is available"));
+
+        verify(clientService).isTradeRegisterAvailable("RC123456");
+    }
+
+    @Test
+    void should_check_trade_register_availability_when_not_available() throws Exception {
+        when(clientService.isTradeRegisterAvailable("RC123456")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-trade-register/RC123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.tradeRegister").value("RC123456"))
+                .andExpect(jsonPath("$.message").value("Trade Register already exists"));
+
+        verify(clientService).isTradeRegisterAvailable("RC123456");
     }
 }

@@ -8,4 +8,6 @@ import java.util.Optional;
 
 @Repository
 public interface IndividualRepository extends JpaRepository<Individual, Long> {
+    boolean existsByCin(String cin);
+    boolean existsByPassport(String passport);
 }
