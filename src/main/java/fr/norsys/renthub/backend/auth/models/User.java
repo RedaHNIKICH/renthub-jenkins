@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Data;
 
+
 import java.time.LocalDate;
 
 @Entity
@@ -17,6 +18,7 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
+    private String email;
 
     @Column(unique = true,nullable = false)
     private String keycloakId;
@@ -24,3 +26,4 @@ public class User {
     private LocalDate birthDate;
     private String phoneNumber;
 }
+

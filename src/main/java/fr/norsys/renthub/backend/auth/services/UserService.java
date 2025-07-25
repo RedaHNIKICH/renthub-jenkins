@@ -52,4 +52,7 @@ public class UserService {
             return dto;
         }).collect(Collectors.toList());
     }
+    public boolean emailExists(String email) {
+        return userRepository.existsByEmail(email);
+    }
 }
