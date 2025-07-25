@@ -73,7 +73,24 @@ public class VehicleService {
     public void deleteVehicleById(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + id + " not found"));
+        deleteVehicleImages(vehicle);
         vehicleRepository.delete(vehicle);
+    }
+    public void deleteVehicleImages(Vehicle vehicle) {
+        if (vehicle.getImages() != null && !vehicle.getImages().isEmpty()) {
+            for (Image image : vehicle.getImages()) {
+                try {
+                    if (uploadDirectory != null && image.getFilePath() != null) {
+                        Path imagePath = Paths.get(uploadDirectory, image.getFilePath());
+                        Files.deleteIfExists(imagePath);
+                    }
+                } catch (IOException e) {
+                    System.err.println("Error deleting image file: " + e.getMessage());
+                }
+            }
+            imageRepository.deleteAll(vehicle.getImages());
+            vehicle.getImages().clear();
+        }
     }
 
     public VehicleDto restoreVehicle(Long vehicleId) {
