@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.clients.service;
 
-import fr.norsys.renthub.backend.clients.dtos.ClientDto;
+import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
+import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
 import fr.norsys.renthub.backend.clients.model.Individual;
@@ -30,49 +31,49 @@ public class ClientService {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\+212|0)[5-7][0-9]{8}$");
 
-    public ClientDto saveIndividual(ClientDto clientDto) {
-        validateCinUniqueness(clientDto.getCin());
-        validatePassportUniqueness(clientDto.getPassport());
+    public IndividualDto saveIndividual(IndividualDto individualDto) {
+        validateCinUniqueness(individualDto.getCin());
+        validatePassportUniqueness(individualDto.getPassport());
 
         Individual individual = Individual.builder()
                 .legalStatus(LegalStatus.INDIVIDUAL)
-                .firstName(clientDto.getFirstName())
-                .lastName(clientDto.getLastName())
-                .birthDate(clientDto.getBirthDate())
-                .phone(clientDto.getPhone())
-                .email(clientDto.getEmail())
-                .clientType(clientDto.getClientType())
-                .cin(clientDto.getCin())
-                .passport(clientDto.getPassport())
-                .address(clientDto.getAddress())
-                .drivingLicense(clientDto.getDrivingLicense())
-                .licenseExpiryDate(clientDto.getLicenseExpiryDate())
+                .firstName(individualDto.getFirstName())
+                .lastName(individualDto.getLastName())
+                .birthDate(individualDto.getBirthDate())
+                .phone(individualDto.getPhone())
+                .email(individualDto.getEmail())
+                .clientType(individualDto.getClientType())
+                .cin(individualDto.getCin())
+                .passport(individualDto.getPassport())
+                .address(individualDto.getAddress())
+                .drivingLicense(individualDto.getDrivingLicense())
+                .licenseExpiryDate(individualDto.getLicenseExpiryDate())
                 .build();
 
         Individual savedIndividual = individualRepository.save(individual);
-        return modelMapper.map(savedIndividual, ClientDto.class);
+        return modelMapper.map(savedIndividual, IndividualDto.class);
     }
 
-    public ClientDto saveLegalEntity(ClientDto clientDto) {
-        validateTaxIdUniqueness(clientDto.getTaxId());
-        validateTradeRegisterUniqueness(clientDto.getTradeRegister());
+    public LegalEntityDto saveLegalEntity(LegalEntityDto legalEntityDto) {
+        validateTaxIdUniqueness(legalEntityDto.getTaxId());
+        validateTradeRegisterUniqueness(legalEntityDto.getTradeRegister());
 
         LegalEntity legalEntity = LegalEntity.builder()
                 .legalStatus(LegalStatus.LEGAL_ENTITY)
-                .companyName(clientDto.getCompanyName())
-                .taxId(clientDto.getTaxId())
-                .tradeRegister(clientDto.getTradeRegister())
-                .headquartersAddress(clientDto.getHeadquartersAddress())
-                .businessPhone(clientDto.getBusinessPhone())
-                .businessEmail(clientDto.getBusinessEmail())
-                .legalRepresentativeName(clientDto.getLegalRepresentativeName())
-                .representativePosition(clientDto.getRepresentativePosition())
-                .contactPhone(clientDto.getContactPhone())
-                .contactEmail(clientDto.getContactEmail())
+                .companyName(legalEntityDto.getCompanyName())
+                .taxId(legalEntityDto.getTaxId())
+                .tradeRegister(legalEntityDto.getTradeRegister())
+                .headquartersAddress(legalEntityDto.getHeadquartersAddress())
+                .businessPhone(legalEntityDto.getBusinessPhone())
+                .businessEmail(legalEntityDto.getBusinessEmail())
+                .legalRepresentativeName(legalEntityDto.getLegalRepresentativeName())
+                .representativePosition(legalEntityDto.getRepresentativePosition())
+                .contactPhone(legalEntityDto.getContactPhone())
+                .contactEmail(legalEntityDto.getContactEmail())
                 .build();
 
         LegalEntity savedLegalEntity = legalEntityRepository.save(legalEntity);
-        return modelMapper.map(savedLegalEntity, ClientDto.class);
+        return modelMapper.map(savedLegalEntity, LegalEntityDto.class);
     }
 
     public boolean isCinAvailable(String cin) {

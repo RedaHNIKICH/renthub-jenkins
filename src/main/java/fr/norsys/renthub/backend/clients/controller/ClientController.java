@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.clients.controller;
 
-import fr.norsys.renthub.backend.clients.dtos.ClientDto;
+import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
+import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.service.ClientService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,14 +22,14 @@ public class ClientController {
     private final ClientService clientService;
 
     @PostMapping("/individual/save")
-    public ResponseEntity<ClientDto> saveIndividual(@RequestBody ClientDto clientDto) {
-        ClientDto savedClient = clientService.saveIndividual(clientDto);
+    public ResponseEntity<IndividualDto> saveIndividual(@RequestBody IndividualDto individualDto) {
+        IndividualDto savedClient = clientService.saveIndividual(individualDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedClient);
     }
 
     @PostMapping("/legal-entity/save")
-    public ResponseEntity<ClientDto> saveLegalEntity(@RequestBody ClientDto clientDto) {
-        ClientDto savedClient = clientService.saveLegalEntity(clientDto);
+    public ResponseEntity<LegalEntityDto> saveLegalEntity(@RequestBody LegalEntityDto legalEntityDto) {
+        LegalEntityDto savedClient = clientService.saveLegalEntity(legalEntityDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedClient);
     }
 

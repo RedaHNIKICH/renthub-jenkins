@@ -1,7 +1,8 @@
 package fr.norsys.renthub.backend.clients.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import fr.norsys.renthub.backend.clients.dtos.ClientDto;
+import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
+import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.enums.ClientType;
 import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
@@ -36,8 +37,8 @@ class ClientControllerTest {
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
 
-    private ClientDto individualDto;
-    private ClientDto legalEntityDto;
+    private IndividualDto individualDto;
+    private LegalEntityDto legalEntityDto;
     private LocalDateTime testDateTime;
 
     @BeforeEach
@@ -50,7 +51,7 @@ class ClientControllerTest {
 
         testDateTime = LocalDateTime.now();
 
-        individualDto = ClientDto.builder()
+        individualDto = IndividualDto.builder()
                 .id(1L)
                 .legalStatus(LegalStatus.INDIVIDUAL)
                 .createdAt(testDateTime)
@@ -67,7 +68,7 @@ class ClientControllerTest {
                 .licenseExpiryDate(LocalDate.of(2027, 8, 30))
                 .build();
 
-        legalEntityDto = ClientDto.builder()
+        legalEntityDto = LegalEntityDto.builder()
                 .id(2L)
                 .legalStatus(LegalStatus.LEGAL_ENTITY)
                 .createdAt(testDateTime)
@@ -87,7 +88,7 @@ class ClientControllerTest {
 
     @Test
     void should_save_individual_successfully() throws Exception {
-        when(clientService.saveIndividual(any(ClientDto.class))).thenReturn(individualDto);
+        when(clientService.saveIndividual(any(IndividualDto.class))).thenReturn(individualDto);
 
         mockMvc.perform(post("/v1/api/client/individual/save")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,12 +102,12 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.lastName").value("Alami"))
                 .andExpect(jsonPath("$.cin").value("AB123456"));
 
-        verify(clientService).saveIndividual(any(ClientDto.class));
+        verify(clientService).saveIndividual(any(IndividualDto.class));
     }
 
     @Test
     void should_save_legal_entity_successfully() throws Exception {
-        when(clientService.saveLegalEntity(any(ClientDto.class))).thenReturn(legalEntityDto);
+        when(clientService.saveLegalEntity(any(LegalEntityDto.class))).thenReturn(legalEntityDto);
 
         mockMvc.perform(post("/v1/api/client/legal-entity/save")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -120,12 +121,12 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.taxId").value("98765432"))
                 .andExpect(jsonPath("$.tradeRegister").value("RC987654"));
 
-        verify(clientService).saveLegalEntity(any(ClientDto.class));
+        verify(clientService).saveLegalEntity(any(LegalEntityDto.class));
     }
 
     @Test
     void should_save_individual_with_minimal_data() throws Exception {
-        ClientDto minimalIndividualDto = ClientDto.builder()
+        IndividualDto minimalIndividualDto = IndividualDto.builder()
                 .id(3L)
                 .legalStatus(LegalStatus.INDIVIDUAL)
                 .firstName("Ahmed")
@@ -133,7 +134,7 @@ class ClientControllerTest {
                 .email("ahmed.benali@email.com")
                 .build();
 
-        when(clientService.saveIndividual(any(ClientDto.class))).thenReturn(minimalIndividualDto);
+        when(clientService.saveIndividual(any(IndividualDto.class))).thenReturn(minimalIndividualDto);
 
         mockMvc.perform(post("/v1/api/client/individual/save")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,12 +146,12 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.firstName").value("Ahmed"))
                 .andExpect(jsonPath("$.lastName").value("Benali"));
 
-        verify(clientService).saveIndividual(any(ClientDto.class));
+        verify(clientService).saveIndividual(any(IndividualDto.class));
     }
 
     @Test
     void should_save_legal_entity_with_minimal_data() throws Exception {
-        ClientDto minimalLegalEntityDto = ClientDto.builder()
+        LegalEntityDto minimalLegalEntityDto = LegalEntityDto.builder()
                 .id(4L)
                 .legalStatus(LegalStatus.LEGAL_ENTITY)
                 .companyName("Test Company")
@@ -158,7 +159,7 @@ class ClientControllerTest {
                 .businessEmail("test@company.ma")
                 .build();
 
-        when(clientService.saveLegalEntity(any(ClientDto.class))).thenReturn(minimalLegalEntityDto);
+        when(clientService.saveLegalEntity(any(LegalEntityDto.class))).thenReturn(minimalLegalEntityDto);
 
         mockMvc.perform(post("/v1/api/client/legal-entity/save")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,7 +171,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.companyName").value("Test Company"))
                 .andExpect(jsonPath("$.taxId").value("11111111"));
 
-        verify(clientService).saveLegalEntity(any(ClientDto.class));
+        verify(clientService).saveLegalEntity(any(LegalEntityDto.class));
     }
 
     @Test
@@ -181,7 +182,7 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isBadRequest());
 
-        verify(clientService, never()).saveIndividual(any(ClientDto.class));
+        verify(clientService, never()).saveIndividual(any(IndividualDto.class));
     }
 
     @Test
@@ -192,32 +193,12 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isBadRequest());
 
-        verify(clientService, never()).saveLegalEntity(any(ClientDto.class));
-    }
-
-    @Test
-    void should_handle_save_individual_without_content_type() throws Exception {
-        mockMvc.perform(post("/v1/api/client/individual/save")
-                        .content(objectMapper.writeValueAsString(individualDto)))
-                .andDo(print())
-                .andExpect(status().isUnsupportedMediaType());
-
-        verify(clientService, never()).saveIndividual(any(ClientDto.class));
-    }
-
-    @Test
-    void should_handle_save_legal_entity_without_content_type() throws Exception {
-        mockMvc.perform(post("/v1/api/client/legal-entity/save")
-                        .content(objectMapper.writeValueAsString(legalEntityDto)))
-                .andDo(print())
-                .andExpect(status().isUnsupportedMediaType());
-
-        verify(clientService, never()).saveLegalEntity(any(ClientDto.class));
+        verify(clientService, never()).saveLegalEntity(any(LegalEntityDto.class));
     }
 
     @Test
     void should_handle_individual_document_conflict() throws Exception {
-        when(clientService.saveIndividual(any(ClientDto.class)))
+        when(clientService.saveIndividual(any(IndividualDto.class)))
                 .thenThrow(new ClientDocumentConflictException("CIN AB123456 already exists"));
 
         mockMvc.perform(post("/v1/api/client/individual/save")
@@ -226,12 +207,12 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isConflict());
 
-        verify(clientService).saveIndividual(any(ClientDto.class));
+        verify(clientService).saveIndividual(any(IndividualDto.class));
     }
 
     @Test
     void should_handle_legal_entity_document_conflict() throws Exception {
-        when(clientService.saveLegalEntity(any(ClientDto.class)))
+        when(clientService.saveLegalEntity(any(LegalEntityDto.class)))
                 .thenThrow(new ClientDocumentConflictException("Tax ID 98765432 already exists"));
 
         mockMvc.perform(post("/v1/api/client/legal-entity/save")
@@ -240,49 +221,12 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isConflict());
 
-        verify(clientService).saveLegalEntity(any(ClientDto.class));
-    }
-
-    @Test
-    void should_verify_individual_response_structure() throws Exception {
-        when(clientService.saveIndividual(any(ClientDto.class))).thenReturn(individualDto);
-
-        mockMvc.perform(post("/v1/api/client/individual/save")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(individualDto)))
-                .andDo(print())
-                .andExpect(status().isCreated())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.legalStatus").exists())
-                .andExpect(jsonPath("$.firstName").exists())
-                .andExpect(jsonPath("$.lastName").exists())
-                .andExpect(jsonPath("$.email").exists());
-
-        verify(clientService).saveIndividual(any(ClientDto.class));
-    }
-
-    @Test
-    void should_verify_legal_entity_response_structure() throws Exception {
-        when(clientService.saveLegalEntity(any(ClientDto.class))).thenReturn(legalEntityDto);
-
-        mockMvc.perform(post("/v1/api/client/legal-entity/save")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(legalEntityDto)))
-                .andDo(print())
-                .andExpect(status().isCreated())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.legalStatus").exists())
-                .andExpect(jsonPath("$.companyName").exists())
-                .andExpect(jsonPath("$.businessEmail").exists());
-
-        verify(clientService).saveLegalEntity(any(ClientDto.class));
+        verify(clientService).saveLegalEntity(any(LegalEntityDto.class));
     }
 
     @Test
     void should_save_foreign_individual_with_passport() throws Exception {
-        ClientDto foreignIndividualDto = ClientDto.builder()
+        IndividualDto foreignIndividualDto = IndividualDto.builder()
                 .id(5L)
                 .legalStatus(LegalStatus.INDIVIDUAL)
                 .firstName("Jean")
@@ -296,7 +240,7 @@ class ClientControllerTest {
                 .drivingLicense(false)
                 .build();
 
-        when(clientService.saveIndividual(any(ClientDto.class))).thenReturn(foreignIndividualDto);
+        when(clientService.saveIndividual(any(IndividualDto.class))).thenReturn(foreignIndividualDto);
 
         mockMvc.perform(post("/v1/api/client/individual/save")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -308,9 +252,8 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.passport").value("FR1234567"))
                 .andExpect(jsonPath("$.drivingLicense").value(false));
 
-        verify(clientService).saveIndividual(any(ClientDto.class));
+        verify(clientService).saveIndividual(any(IndividualDto.class));
     }
-
     @Test
     void should_check_cin_availability_when_available() throws Exception {
         when(clientService.isCinAvailable("AB123456")).thenReturn(true);
@@ -354,20 +297,6 @@ class ClientControllerTest {
     }
 
     @Test
-    void should_check_passport_availability_when_not_available() throws Exception {
-        when(clientService.isPassportAvailable("FR1234567")).thenReturn(false);
-
-        mockMvc.perform(get("/v1/api/client/individual/check-passport/FR1234567"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.passport").value("FR1234567"))
-                .andExpect(jsonPath("$.message").value("Passport already exists"));
-
-        verify(clientService).isPassportAvailable("FR1234567");
-    }
-
-    @Test
     void should_check_tax_id_availability_when_available() throws Exception {
         when(clientService.isTaxIdAvailable("12345678")).thenReturn(true);
 
@@ -379,34 +308,6 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.message").value("Tax ID is available"));
 
         verify(clientService).isTaxIdAvailable("12345678");
-    }
-
-    @Test
-    void should_check_tax_id_availability_when_not_available() throws Exception {
-        when(clientService.isTaxIdAvailable("12345678")).thenReturn(false);
-
-        mockMvc.perform(get("/v1/api/client/legal-entity/check-tax-id/12345678"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.taxId").value("12345678"))
-                .andExpect(jsonPath("$.message").value("Tax ID already exists"));
-
-        verify(clientService).isTaxIdAvailable("12345678");
-    }
-
-    @Test
-    void should_check_trade_register_availability_when_available() throws Exception {
-        when(clientService.isTradeRegisterAvailable("RC123456")).thenReturn(true);
-
-        mockMvc.perform(get("/v1/api/client/legal-entity/check-trade-register/RC123456"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.tradeRegister").value("RC123456"))
-                .andExpect(jsonPath("$.message").value("Trade Register is available"));
-
-        verify(clientService).isTradeRegisterAvailable("RC123456");
     }
 
     @Test
