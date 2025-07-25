@@ -15,4 +15,6 @@ public class UserDto {
     private String address;
     private LocalDate birthDate;
     private String phoneNumber;
+    private String firstName;
+    private String lastName;
 }
