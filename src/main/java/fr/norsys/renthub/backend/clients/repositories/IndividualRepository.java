@@ -1,0 +1,13 @@
+package fr.norsys.renthub.backend.clients.repositories;
+
+import fr.norsys.renthub.backend.clients.model.Individual;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface IndividualRepository extends JpaRepository<Individual, Long> {
+    boolean existsByCin(String cin);
+    boolean existsByPassport(String passport);
+}
