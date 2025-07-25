@@ -1,5 +1,9 @@
 package fr.norsys.renthub.backend.common.config;
 
+import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
+import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
+import fr.norsys.renthub.backend.clients.model.Individual;
+import fr.norsys.renthub.backend.clients.model.LegalEntity;
 import org.modelmapper.Conditions;
 import org.modelmapper.ModelMapper;
 import org.modelmapper.convention.MatchingStrategies;
@@ -12,7 +16,27 @@ public class BeanConfig {
     public ModelMapper modelMapper() {
         ModelMapper modelMapper = new ModelMapper();
         modelMapper.getConfiguration()
-                .setMatchingStrategy(MatchingStrategies.LOOSE)
+                .setMatchingStrategy(MatchingStrategies.STRICT)
                 .setPropertyCondition(Conditions.isNotNull());
-        return modelMapper;    }
+
+        modelMapper.createTypeMap(Individual.class, IndividualDto.class);
+
+        modelMapper.createTypeMap(LegalEntity.class, LegalEntityDto.class);
+
+        modelMapper.createTypeMap(IndividualDto.class, Individual.class)
+                .addMappings(mapper -> {
+                    mapper.skip(Individual::setId);
+                    mapper.skip(Individual::setCreatedAt);
+                    mapper.skip(Individual::setUpdatedAt);
+                });
+
+        modelMapper.createTypeMap(LegalEntityDto.class, LegalEntity.class)
+                .addMappings(mapper -> {
+                    mapper.skip(LegalEntity::setId);
+                    mapper.skip(LegalEntity::setCreatedAt);
+                    mapper.skip(LegalEntity::setUpdatedAt);
+                });
+
+        return modelMapper;
+    }
 }

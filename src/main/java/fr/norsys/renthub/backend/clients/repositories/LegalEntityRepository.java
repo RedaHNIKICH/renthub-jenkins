@@ -1,0 +1,9 @@
+package fr.norsys.renthub.backend.clients.repositories;
+
+import fr.norsys.renthub.backend.clients.model.LegalEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LegalEntityRepository extends JpaRepository<LegalEntity, Long> {
+    boolean existsByTaxId(String taxId);
+    boolean existsByTradeRegister(String tradeRegister);
+}
