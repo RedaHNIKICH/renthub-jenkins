@@ -323,4 +323,30 @@ class ClientControllerTest {
 
         verify(clientService).isTradeRegisterAvailable("RC123456");
     }
+
+    @Test
+    void should_get_individual_by_id() throws Exception {
+        when(clientService.getIndividualById(1L)).thenReturn(individualDto);
+
+        mockMvc.perform(get("/v1/api/client/individual/1"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.firstName").value("Mohamed"));
+
+        verify(clientService).getIndividualById(1L);
+    }
+
+    @Test
+    void should_get_legal_entity_by_id() throws Exception {
+        when(clientService.getLegalEntityById(2L)).thenReturn(legalEntityDto);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/2"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(2L))
+                .andExpect(jsonPath("$.companyName").value("Atlas Tech SARL"));
+
+        verify(clientService).getLegalEntityById(2L);
+    }
 }

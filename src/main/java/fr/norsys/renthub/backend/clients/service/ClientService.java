@@ -104,6 +104,18 @@ public class ClientService {
         return !legalEntityRepository.existsByTradeRegister(tradeRegister);
     }
 
+    public IndividualDto getIndividualById(Long id) {
+        Individual individual = individualRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Client individuel non trouvé avec l'ID: " + id));
+        return modelMapper.map(individual, IndividualDto.class);
+    }
+
+    public LegalEntityDto getLegalEntityById(Long id) {
+        LegalEntity legalEntity = legalEntityRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Entité légale non trouvée avec l'ID: " + id));
+        return modelMapper.map(legalEntity, LegalEntityDto.class);
+    }
+
     private void validateCinUniqueness(String cin) {
         if (StringUtils.hasText(cin) && individualRepository.existsByCin(cin)) {
             throw new ClientDocumentConflictException("CIN", cin);
