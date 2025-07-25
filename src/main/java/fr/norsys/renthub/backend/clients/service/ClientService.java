@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
 import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
+import fr.norsys.renthub.backend.clients.exceptions.InvalidLegalStatusException;
 import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.model.LegalEntity;
 import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
@@ -100,25 +101,17 @@ public class ClientService {
         switch (legalStatus) {
             case INDIVIDUAL:
                 List<IndividualDto> individuals = getAllIndividuals();
-                result.put("legalStatus", legalStatus.name());
-                result.put("totalCount", individuals.size());
                 result.put("clients", individuals);
                 break;
 
             case LEGAL_ENTITY:
                 List<LegalEntityDto> legalEntities = getAllLegalEntities();
-                result.put("legalStatus", legalStatus.name());
-                result.put("totalCount", legalEntities.size());
                 result.put("clients", legalEntities);
                 break;
 
             default:
-                result.put("legalStatus", legalStatus.name());
-                result.put("totalCount", 0);
-                result.put("clients", List.of());
-                result.put("message", "Legal status not supported");
+                throw new InvalidLegalStatusException(legalStatus.name());
         }
-
         return result;
     }
 
