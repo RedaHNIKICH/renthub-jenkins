@@ -19,6 +19,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -293,5 +294,57 @@ class ClientServiceTest {
 
         assertFalse(result);
         verify(legalEntityRepository).existsByTradeRegister("RC123456");
+    }
+
+    @Test
+    void getIndividualById_shouldReturnIndividualDto_whenIdExists() {
+        when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
+        when(modelMapper.map(individual, IndividualDto.class)).thenReturn(individualDto);
+
+        IndividualDto result = clientService.getIndividualById(1L);
+
+        assertNotNull(result);
+        assertEquals(individualDto.getId(), result.getId());
+        assertEquals(individualDto.getFirstName(), result.getFirstName());
+        verify(individualRepository).findById(1L);
+        verify(modelMapper).map(individual, IndividualDto.class);
+    }
+
+    @Test
+    void getIndividualById_shouldThrowException_whenIdDoesNotExist() {
+        when(individualRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            clientService.getIndividualById(99L);
+        });
+
+        assertTrue(exception.getMessage().contains("Client individuel non trouvé"));
+        verify(individualRepository).findById(99L);
+    }
+
+    @Test
+    void getLegalEntityById_shouldReturnLegalEntityDto_whenIdExists() {
+        when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
+        when(modelMapper.map(legalEntity, LegalEntityDto.class)).thenReturn(legalEntityDto);
+
+        LegalEntityDto result = clientService.getLegalEntityById(2L);
+
+        assertNotNull(result);
+        assertEquals(legalEntityDto.getId(), result.getId());
+        assertEquals(legalEntityDto.getCompanyName(), result.getCompanyName());
+        verify(legalEntityRepository).findById(2L);
+        verify(modelMapper).map(legalEntity, LegalEntityDto.class);
+    }
+
+    @Test
+    void getLegalEntityById_shouldThrowException_whenIdDoesNotExist() {
+        when(legalEntityRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            clientService.getLegalEntityById(99L);
+        });
+
+        assertTrue(exception.getMessage().contains("Entité légale non trouvée"));
+        verify(legalEntityRepository).findById(99L);
     }
 }
