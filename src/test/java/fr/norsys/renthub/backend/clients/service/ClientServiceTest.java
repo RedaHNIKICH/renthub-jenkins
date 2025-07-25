@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -276,14 +277,14 @@ class ClientServiceTest {
         Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.INDIVIDUAL);
 
         assertNotNull(result);
-        assertEquals("INDIVIDUAL", result.get("legalStatus"));
-        assertEquals(1, result.get("totalCount"));
         assertTrue(result.get("clients") instanceof List);
 
         @SuppressWarnings("unchecked")
         List<IndividualDto> clients = (List<IndividualDto>) result.get("clients");
         assertEquals(1, clients.size());
         assertEquals("Mohamed", clients.get(0).getFirstName());
+        assertFalse(result.containsKey("legalStatus"));
+        assertFalse(result.containsKey("totalCount"));
 
         verify(individualRepository).findAll();
         verify(modelMapper).map(individual1, IndividualDto.class);
@@ -307,14 +308,15 @@ class ClientServiceTest {
         Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY);
 
         assertNotNull(result);
-        assertEquals("LEGAL_ENTITY", result.get("legalStatus"));
-        assertEquals(1, result.get("totalCount"));
         assertTrue(result.get("clients") instanceof List);
 
         @SuppressWarnings("unchecked")
         List<LegalEntityDto> clients = (List<LegalEntityDto>) result.get("clients");
         assertEquals(1, clients.size());
         assertEquals("Atlas Tech SARL", clients.get(0).getCompanyName());
+
+        assertFalse(result.containsKey("legalStatus"));
+        assertFalse(result.containsKey("totalCount"));
 
         verify(legalEntityRepository).findAll();
         verify(modelMapper).map(entity1, LegalEntityDto.class);
@@ -476,4 +478,57 @@ class ClientServiceTest {
 
         assertFalse(result);
         verify(legalEntityRepository).existsByTradeRegister("RC123456");
-    }}
+    }
+
+    @Test
+    void getIndividualById_shouldReturnIndividualDto_whenIdExists() {
+        when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
+        when(modelMapper.map(individual, IndividualDto.class)).thenReturn(individualDto);
+
+        IndividualDto result = clientService.getIndividualById(1L);
+
+        assertNotNull(result);
+        assertEquals(individualDto.getId(), result.getId());
+        assertEquals(individualDto.getFirstName(), result.getFirstName());
+        verify(individualRepository).findById(1L);
+        verify(modelMapper).map(individual, IndividualDto.class);
+    }
+
+    @Test
+    void getIndividualById_shouldThrowException_whenIdDoesNotExist() {
+        when(individualRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            clientService.getIndividualById(99L);
+        });
+
+        assertTrue(exception.getMessage().contains("Client individuel non trouvé"));
+        verify(individualRepository).findById(99L);
+    }
+
+    @Test
+    void getLegalEntityById_shouldReturnLegalEntityDto_whenIdExists() {
+        when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
+        when(modelMapper.map(legalEntity, LegalEntityDto.class)).thenReturn(legalEntityDto);
+
+        LegalEntityDto result = clientService.getLegalEntityById(2L);
+
+        assertNotNull(result);
+        assertEquals(legalEntityDto.getId(), result.getId());
+        assertEquals(legalEntityDto.getCompanyName(), result.getCompanyName());
+        verify(legalEntityRepository).findById(2L);
+        verify(modelMapper).map(legalEntity, LegalEntityDto.class);
+    }
+
+    @Test
+    void getLegalEntityById_shouldThrowException_whenIdDoesNotExist() {
+        when(legalEntityRepository.findById(99L)).thenReturn(Optional.empty());
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            clientService.getLegalEntityById(99L);
+        });
+
+        assertTrue(exception.getMessage().contains("Entité légale non trouvée"));
+        verify(legalEntityRepository).findById(99L);
+    }
+}

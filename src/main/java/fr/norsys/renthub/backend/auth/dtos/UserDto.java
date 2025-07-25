@@ -18,4 +18,9 @@ public class UserDto {
     private String firstname;
     private String lastname;
     private String profilePicture;
+
+    public void setFirstName(String firstName) {
+    }
+    public void setLastName(String lastName) {
+    }
 }

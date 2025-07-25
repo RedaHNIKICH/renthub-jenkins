@@ -67,4 +67,24 @@ public class KeycloakService {
     private void sendUpdatePasswordEmail(String userId) {
         keycloak.realm(realm).users().get(userId).executeActionsEmail(List.of("UPDATE_PASSWORD"));
     }
+    public UserRepresentation getUserById(String keycloakId) {
+        return keycloak.realm(realm)
+                .users()
+                .get(keycloakId)
+                .toRepresentation();
+    }
+    public List<String> getUserRoles(String keycloakId) {
+        List<RoleRepresentation> roleReps = keycloak.realm(realm)
+                .users()
+                .get(keycloakId)
+                .roles()
+                .realmLevel()
+                .listEffective();
+
+        return roleReps.stream()
+                .map(RoleRepresentation::getName)
+                .toList();
+    }
+
+
 }

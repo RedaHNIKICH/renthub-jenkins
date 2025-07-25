@@ -92,4 +92,16 @@ public class ClientController {
         Map<String, Object> clients = clientService.getClientsByLegalStatus(legalStatus);
         return ResponseEntity.ok(clients);
     }
+
+    @GetMapping("/individual/{id}")
+    public ResponseEntity<IndividualDto> getIndividualById(@PathVariable Long id) {
+        IndividualDto individual = clientService.getIndividualById(id);
+        return ResponseEntity.ok(individual);
+    }
+
+    @GetMapping("/legal-entity/{id}")
+    public ResponseEntity<LegalEntityDto> getLegalEntityById(@PathVariable Long id) {
+        LegalEntityDto legalEntity = clientService.getLegalEntityById(id);
+        return ResponseEntity.ok(legalEntity);
+    }
 }

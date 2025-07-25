@@ -212,8 +212,6 @@ class ClientControllerTest {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("legalStatus", "INDIVIDUAL");
-        response.put("totalCount", 1);
         response.put("clients", individuals);
 
         when(clientService.getClientsByLegalStatus(LegalStatus.INDIVIDUAL)).thenReturn(response);
@@ -222,8 +220,6 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.legalStatus").value("INDIVIDUAL"))
-                .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.clients").isArray())
                 .andExpect(jsonPath("$.clients.size()").value(1))
                 .andExpect(jsonPath("$.clients[0].firstName").value("Mohamed"));
@@ -242,8 +238,6 @@ class ClientControllerTest {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("legalStatus", "LEGAL_ENTITY");
-        response.put("totalCount", 1);
         response.put("clients", legalEntities);
 
         when(clientService.getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY)).thenReturn(response);
@@ -252,8 +246,6 @@ class ClientControllerTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.legalStatus").value("LEGAL_ENTITY"))
-                .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.clients").isArray())
                 .andExpect(jsonPath("$.clients.size()").value(1))
                 .andExpect(jsonPath("$.clients[0].companyName").value("Atlas Tech SARL"));
@@ -461,4 +453,5 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.drivingLicense").value(false));
 
         verify(clientService).saveIndividual(any(IndividualDto.class));
-    }}
+    }
+}
