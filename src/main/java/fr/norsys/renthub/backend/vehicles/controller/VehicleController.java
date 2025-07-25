@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
@@ -36,6 +37,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
+
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -227,6 +230,25 @@ public class VehicleController {
 
         return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
     }
+    @GetMapping("/fleet/count")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Long> getFleetVehicleCount() {
+        Long count = vehicleService.getFleetVehicleCount();
+        return ResponseEntity.ok(count);
+    }
+    @GetMapping("/fleet/count/status/{status}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Long> getVehicleCountByStatus(@PathVariable VehicleStatus status) {
+        Long count = vehicleService.getVehicleCountByStatus(status);
+        return ResponseEntity.ok(count);
+    }
+    @GetMapping("/fleet/statistics")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<FleetStatisticsDto> getFleetStatistics() {
+        FleetStatisticsDto statistics = vehicleService.getFleetStatistics();
+        return ResponseEntity.ok(statistics);
+    }
+
 
 }
 

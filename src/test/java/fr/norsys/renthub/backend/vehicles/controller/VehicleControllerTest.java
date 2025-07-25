@@ -39,6 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
+
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
@@ -796,4 +798,71 @@ class VehicleControllerTest {
 
         verify(vehicleService).getCurrentVehicles();
     }
+    @Test
+    void should_return_fleet_vehicle_count() throws Exception {
+        Long expectedCount = 5L;
+        when(vehicleService.getFleetVehicleCount()).thenReturn(expectedCount);
+
+        mockMvc.perform(get("/v1/api/vehicle/fleet/count")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("5"));
+
+        verify(vehicleService).getFleetVehicleCount();
+    }
+
+    @Test
+    void should_return_vehicle_count_by_status() throws Exception {
+        VehicleStatus status = VehicleStatus.AVAILABLE;
+        Long expectedCount = 3L;
+        when(vehicleService.getVehicleCountByStatus(status)).thenReturn(expectedCount);
+
+        mockMvc.perform(get("/v1/api/vehicle/fleet/count/status/{status}", status)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("3"));
+
+        verify(vehicleService).getVehicleCountByStatus(status);
+    }
+
+    @Test
+    void should_return_fleet_statistics() throws Exception {
+        FleetStatisticsDto statistics = FleetStatisticsDto.builder()
+                .totalVehicles(10L)
+                .availableVehicles(6L)
+                .rentedVehicles(3L)
+                .maintenanceVehicles(1L)
+                .archivedVehicles(2L)
+                .build();
+
+        when(vehicleService.getFleetStatistics()).thenReturn(statistics);
+
+        mockMvc.perform(get("/v1/api/vehicle/fleet/statistics")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.totalVehicles").value(10))
+                .andExpect(jsonPath("$.availableVehicles").value(6))
+                .andExpect(jsonPath("$.rentedVehicles").value(3))
+                .andExpect(jsonPath("$.maintenanceVehicles").value(1))
+                .andExpect(jsonPath("$.archivedVehicles").value(2));
+
+        verify(vehicleService).getFleetStatistics();
+    }
+
+    @Test
+    void should_handle_invalid_status_format() throws Exception {
+        mockMvc.perform(get("/v1/api/vehicle/fleet/count/status/{status}", "INVALID_STATUS")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isBadRequest());
+
+        verify(vehicleService, never()).getVehicleCountByStatus(any());
+    }
+
 }
