@@ -13,6 +13,8 @@ import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -783,4 +785,100 @@ class VehicleServiceTest {
         verify(vehicleRepository).findByIsArchivedFalse();
         verifyNoInteractions(modelMapper);
     }
+    @Test
+    void should_delete_vehicle_images_successfully() {
+        Image image1 = new Image();
+        image1.setId(1L);
+        image1.setFilePath("image1.jpg");
+        image1.setVehicle(vehicle);
+
+        Image image2 = new Image();
+        image2.setId(2L);
+        image2.setFilePath("image2.jpg");
+        image2.setVehicle(vehicle);
+
+        List<Image> images = new ArrayList<>(Arrays.asList(image1, image2));
+        vehicle.setImages(images);
+        vehicleService.deleteVehicleImages(vehicle);
+        verify(imageRepository).deleteAll(images);
+        assertTrue(vehicle.getImages().isEmpty());
+    }
+    @Test
+    void should_handle_vehicle_with_no_images() {
+        vehicle.setImages(null);
+
+        vehicleService.deleteVehicleImages(vehicle);
+
+        verify(imageRepository, never()).deleteAll(any());
+    }
+    @Test
+    void should_handle_vehicle_with_empty_images_list() {
+        vehicle.setImages(new ArrayList<>());
+        vehicleService.deleteVehicleImages(vehicle);
+        verify(imageRepository, never()).deleteAll(any());
+        assertTrue(vehicle.getImages().isEmpty());
+    }
+    @Test
+    void should_delete_images_even_when_file_deletion_fails() {
+        Image image = new Image();
+        image.setId(1L);
+        image.setFilePath("corrupted-path/image.jpg");
+        image.setVehicle(vehicle);
+        List<Image> images = new ArrayList<>(Collections.singletonList(image));
+        vehicle.setImages(images);
+        vehicleService.deleteVehicleImages(vehicle);
+        verify(imageRepository).deleteAll(images);
+        assertTrue(vehicle.getImages().isEmpty());
+    }
+    @Test
+    void should_delete_vehicle_and_images_when_vehicle_exists() {
+        Image image = new Image();
+        image.setId(1L);
+        image.setFilePath("test-image.jpg");
+
+        List<Image> images = new ArrayList<>(Collections.singletonList(image));
+        vehicle.setImages(images);
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+
+        vehicleService.deleteVehicleById(1L);
+
+        verify(vehicleRepository).findById(1L);
+        verify(imageRepository).deleteAll(images);
+        verify(vehicleRepository).delete(vehicle);
+        assertTrue(vehicle.getImages().isEmpty());
+    }
+
+
+    @Test
+    void should_handle_repository_exception_during_image_deletion() {
+        Image image = new Image();
+        image.setId(1L);
+        image.setFilePath("test.jpg");
+
+        List<Image> images = new ArrayList<>(Collections.singletonList(image));
+        vehicle.setImages(images);
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        doThrow(new RuntimeException("Database error")).when(imageRepository).deleteAll(any());
+
+        assertThrows(RuntimeException.class, () -> vehicleService.deleteVehicleById(1L));
+
+        verify(vehicleRepository).findById(1L);
+        verify(imageRepository).deleteAll(images);
+        verify(vehicleRepository, never()).delete(any());
+    }
+
+    @Test
+    void should_handle_repository_exception_during_vehicle_deletion() {
+        vehicle.setImages(new ArrayList<>());
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        doThrow(new RuntimeException("Database error")).when(vehicleRepository).delete(any());
+
+        assertThrows(RuntimeException.class, () -> vehicleService.deleteVehicleById(1L));
+
+        verify(vehicleRepository).findById(1L);
+        verify(vehicleRepository).delete(vehicle);
+    }
+
 }

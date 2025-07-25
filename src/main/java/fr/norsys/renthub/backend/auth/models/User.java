@@ -23,4 +23,8 @@ public class User {
     private String address;
     private LocalDate birthDate;
     private String phoneNumber;
+    private String email;
+    private String firstName;
+    private String lastName;
+    private String profilePicture;
 }
