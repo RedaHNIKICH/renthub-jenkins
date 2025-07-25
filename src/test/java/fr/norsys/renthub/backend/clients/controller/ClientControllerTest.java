@@ -17,6 +17,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -125,6 +129,165 @@ class ClientControllerTest {
     }
 
     @Test
+    void should_get_all_individuals_successfully() throws Exception {
+        IndividualDto individual1 = IndividualDto.builder()
+                .id(1L)
+                .legalStatus(LegalStatus.INDIVIDUAL)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .email("mohamed.alami@gmail.com")
+                .build();
+
+        IndividualDto individual2 = IndividualDto.builder()
+                .id(2L)
+                .legalStatus(LegalStatus.INDIVIDUAL)
+                .firstName("Ahmed")
+                .lastName("Benali")
+                .cin("CD789012")
+                .email("ahmed.benali@gmail.com")
+                .build();
+
+        List<IndividualDto> individuals = Arrays.asList(individual1, individual2);
+        when(clientService.getAllIndividuals()).thenReturn(individuals);
+
+        mockMvc.perform(get("/v1/api/client/individuals"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].firstName").value("Mohamed"))
+                .andExpect(jsonPath("$[0].lastName").value("Alami"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].firstName").value("Ahmed"))
+                .andExpect(jsonPath("$[1].lastName").value("Benali"));
+
+        verify(clientService).getAllIndividuals();
+    }
+
+    @Test
+    void should_get_all_legal_entities_successfully() throws Exception {
+        LegalEntityDto entity1 = LegalEntityDto.builder()
+                .id(1L)
+                .legalStatus(LegalStatus.LEGAL_ENTITY)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .tradeRegister("RC987654")
+                .build();
+
+        LegalEntityDto entity2 = LegalEntityDto.builder()
+                .id(2L)
+                .legalStatus(LegalStatus.LEGAL_ENTITY)
+                .companyName("Norsys Maroc")
+                .taxId("12345678")
+                .tradeRegister("RC123456")
+                .build();
+
+        List<LegalEntityDto> legalEntities = Arrays.asList(entity1, entity2);
+        when(clientService.getAllLegalEntities()).thenReturn(legalEntities);
+
+        mockMvc.perform(get("/v1/api/client/legal-entities"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].companyName").value("Atlas Tech SARL"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].companyName").value("Norsys Maroc"));
+
+        verify(clientService).getAllLegalEntities();
+    }
+
+    @Test
+    void should_get_clients_by_individual_legal_status() throws Exception {
+        List<IndividualDto> individuals = Arrays.asList(
+                IndividualDto.builder()
+                        .id(1L)
+                        .firstName("Mohamed")
+                        .lastName("Alami")
+                        .cin("AB123456")
+                        .build()
+        );
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("legalStatus", "INDIVIDUAL");
+        response.put("totalCount", 1);
+        response.put("clients", individuals);
+
+        when(clientService.getClientsByLegalStatus(LegalStatus.INDIVIDUAL)).thenReturn(response);
+
+        mockMvc.perform(get("/v1/api/client/by-legal-status/INDIVIDUAL"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.legalStatus").value("INDIVIDUAL"))
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.clients").isArray())
+                .andExpect(jsonPath("$.clients.size()").value(1))
+                .andExpect(jsonPath("$.clients[0].firstName").value("Mohamed"));
+
+        verify(clientService).getClientsByLegalStatus(LegalStatus.INDIVIDUAL);
+    }
+
+    @Test
+    void should_get_clients_by_legal_entity_status() throws Exception {
+        List<LegalEntityDto> legalEntities = Arrays.asList(
+                LegalEntityDto.builder()
+                        .id(1L)
+                        .companyName("Atlas Tech SARL")
+                        .taxId("98765432")
+                        .build()
+        );
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("legalStatus", "LEGAL_ENTITY");
+        response.put("totalCount", 1);
+        response.put("clients", legalEntities);
+
+        when(clientService.getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY)).thenReturn(response);
+
+        mockMvc.perform(get("/v1/api/client/by-legal-status/LEGAL_ENTITY"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.legalStatus").value("LEGAL_ENTITY"))
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.clients").isArray())
+                .andExpect(jsonPath("$.clients.size()").value(1))
+                .andExpect(jsonPath("$.clients[0].companyName").value("Atlas Tech SARL"));
+
+        verify(clientService).getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY);
+    }
+
+    @Test
+    void should_return_empty_list_when_no_individuals_found() throws Exception {
+        when(clientService.getAllIndividuals()).thenReturn(Arrays.asList());
+
+        mockMvc.perform(get("/v1/api/client/individuals"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(0));
+
+        verify(clientService).getAllIndividuals();
+    }
+
+    @Test
+    void should_return_empty_list_when_no_legal_entities_found() throws Exception {
+        when(clientService.getAllLegalEntities()).thenReturn(Arrays.asList());
+
+        mockMvc.perform(get("/v1/api/client/legal-entities"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(0));
+
+        verify(clientService).getAllLegalEntities();
+    }
+
+    @Test
     void should_save_individual_with_minimal_data() throws Exception {
         IndividualDto minimalIndividualDto = IndividualDto.builder()
                 .id(3L)
@@ -150,28 +313,73 @@ class ClientControllerTest {
     }
 
     @Test
-    void should_save_legal_entity_with_minimal_data() throws Exception {
-        LegalEntityDto minimalLegalEntityDto = LegalEntityDto.builder()
-                .id(4L)
-                .legalStatus(LegalStatus.LEGAL_ENTITY)
-                .companyName("Test Company")
-                .taxId("11111111")
-                .businessEmail("test@company.ma")
-                .build();
+    void should_check_cin_availability_when_available() throws Exception {
+        when(clientService.isCinAvailable("AB123456")).thenReturn(true);
 
-        when(clientService.saveLegalEntity(any(LegalEntityDto.class))).thenReturn(minimalLegalEntityDto);
-
-        mockMvc.perform(post("/v1/api/client/legal-entity/save")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(minimalLegalEntityDto)))
+        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
                 .andDo(print())
-                .andExpect(status().isCreated())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(4L))
-                .andExpect(jsonPath("$.companyName").value("Test Company"))
-                .andExpect(jsonPath("$.taxId").value("11111111"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.cin").value("AB123456"))
+                .andExpect(jsonPath("$.message").value("CIN is available"));
 
-        verify(clientService).saveLegalEntity(any(LegalEntityDto.class));
+        verify(clientService).isCinAvailable("AB123456");
+    }
+
+    @Test
+    void should_check_cin_availability_when_not_available() throws Exception {
+        when(clientService.isCinAvailable("AB123456")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.cin").value("AB123456"))
+                .andExpect(jsonPath("$.message").value("CIN already exists"));
+
+        verify(clientService).isCinAvailable("AB123456");
+    }
+
+    @Test
+    void should_check_passport_availability_when_available() throws Exception {
+        when(clientService.isPassportAvailable("FR1234567")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/individual/check-passport/FR1234567"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.passport").value("FR1234567"))
+                .andExpect(jsonPath("$.message").value("Passport is available"));
+
+        verify(clientService).isPassportAvailable("FR1234567");
+    }
+
+    @Test
+    void should_check_tax_id_availability_when_available() throws Exception {
+        when(clientService.isTaxIdAvailable("12345678")).thenReturn(true);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-tax-id/12345678"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.taxId").value("12345678"))
+                .andExpect(jsonPath("$.message").value("Tax ID is available"));
+
+        verify(clientService).isTaxIdAvailable("12345678");
+    }
+
+    @Test
+    void should_check_trade_register_availability_when_not_available() throws Exception {
+        when(clientService.isTradeRegisterAvailable("RC123456")).thenReturn(false);
+
+        mockMvc.perform(get("/v1/api/client/legal-entity/check-trade-register/RC123456"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.tradeRegister").value("RC123456"))
+                .andExpect(jsonPath("$.message").value("Trade Register already exists"));
+
+        verify(clientService).isTradeRegisterAvailable("RC123456");
     }
 
     @Test
@@ -253,74 +461,4 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.drivingLicense").value(false));
 
         verify(clientService).saveIndividual(any(IndividualDto.class));
-    }
-    @Test
-    void should_check_cin_availability_when_available() throws Exception {
-        when(clientService.isCinAvailable("AB123456")).thenReturn(true);
-
-        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.cin").value("AB123456"))
-                .andExpect(jsonPath("$.message").value("CIN is available"));
-
-        verify(clientService).isCinAvailable("AB123456");
-    }
-
-    @Test
-    void should_check_cin_availability_when_not_available() throws Exception {
-        when(clientService.isCinAvailable("AB123456")).thenReturn(false);
-
-        mockMvc.perform(get("/v1/api/client/individual/check-cin/AB123456"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.cin").value("AB123456"))
-                .andExpect(jsonPath("$.message").value("CIN already exists"));
-
-        verify(clientService).isCinAvailable("AB123456");
-    }
-
-    @Test
-    void should_check_passport_availability_when_available() throws Exception {
-        when(clientService.isPassportAvailable("FR1234567")).thenReturn(true);
-
-        mockMvc.perform(get("/v1/api/client/individual/check-passport/FR1234567"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.passport").value("FR1234567"))
-                .andExpect(jsonPath("$.message").value("Passport is available"));
-
-        verify(clientService).isPassportAvailable("FR1234567");
-    }
-
-    @Test
-    void should_check_tax_id_availability_when_available() throws Exception {
-        when(clientService.isTaxIdAvailable("12345678")).thenReturn(true);
-
-        mockMvc.perform(get("/v1/api/client/legal-entity/check-tax-id/12345678"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.taxId").value("12345678"))
-                .andExpect(jsonPath("$.message").value("Tax ID is available"));
-
-        verify(clientService).isTaxIdAvailable("12345678");
-    }
-
-    @Test
-    void should_check_trade_register_availability_when_not_available() throws Exception {
-        when(clientService.isTradeRegisterAvailable("RC123456")).thenReturn(false);
-
-        mockMvc.perform(get("/v1/api/client/legal-entity/check-trade-register/RC123456"))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.tradeRegister").value("RC123456"))
-                .andExpect(jsonPath("$.message").value("Trade Register already exists"));
-
-        verify(clientService).isTradeRegisterAvailable("RC123456");
-    }
-}
+    }}

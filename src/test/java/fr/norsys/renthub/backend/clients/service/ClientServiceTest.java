@@ -19,6 +19,9 @@ import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -162,6 +165,186 @@ class ClientServiceTest {
     }
 
     @Test
+    void getAllIndividuals_shouldReturnListOfIndividuals() {
+        Individual individual1 = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .build();
+
+        Individual individual2 = Individual.builder()
+                .id(2L)
+                .firstName("Ahmed")
+                .lastName("Benali")
+                .cin("CD789012")
+                .build();
+
+        IndividualDto individualDto1 = IndividualDto.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .build();
+
+        IndividualDto individualDto2 = IndividualDto.builder()
+                .id(2L)
+                .firstName("Ahmed")
+                .lastName("Benali")
+                .cin("CD789012")
+                .build();
+
+        List<Individual> individuals = Arrays.asList(individual1, individual2);
+
+        when(individualRepository.findAll()).thenReturn(individuals);
+        when(modelMapper.map(individual1, IndividualDto.class)).thenReturn(individualDto1);
+        when(modelMapper.map(individual2, IndividualDto.class)).thenReturn(individualDto2);
+
+        List<IndividualDto> result = clientService.getAllIndividuals();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("Mohamed", result.get(0).getFirstName());
+        assertEquals("Ahmed", result.get(1).getFirstName());
+
+        verify(individualRepository).findAll();
+        verify(modelMapper).map(individual1, IndividualDto.class);
+        verify(modelMapper).map(individual2, IndividualDto.class);
+    }
+
+    @Test
+    void getAllLegalEntities_shouldReturnListOfLegalEntities() {
+        LegalEntity entity1 = LegalEntity.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .build();
+
+        LegalEntity entity2 = LegalEntity.builder()
+                .id(2L)
+                .companyName("Norsys Maroc")
+                .taxId("12345678")
+                .build();
+
+        LegalEntityDto entityDto1 = LegalEntityDto.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .build();
+
+        LegalEntityDto entityDto2 = LegalEntityDto.builder()
+                .id(2L)
+                .companyName("Norsys Maroc")
+                .taxId("12345678")
+                .build();
+
+        List<LegalEntity> entities = Arrays.asList(entity1, entity2);
+
+        when(legalEntityRepository.findAll()).thenReturn(entities);
+        when(modelMapper.map(entity1, LegalEntityDto.class)).thenReturn(entityDto1);
+        when(modelMapper.map(entity2, LegalEntityDto.class)).thenReturn(entityDto2);
+
+        List<LegalEntityDto> result = clientService.getAllLegalEntities();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("Atlas Tech SARL", result.get(0).getCompanyName());
+        assertEquals("Norsys Maroc", result.get(1).getCompanyName());
+
+        verify(legalEntityRepository).findAll();
+        verify(modelMapper).map(entity1, LegalEntityDto.class);
+        verify(modelMapper).map(entity2, LegalEntityDto.class);
+    }
+
+    @Test
+    void getClientsByLegalStatus_shouldReturnIndividualClients_whenIndividualStatusRequested() {
+        Individual individual1 = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .build();
+
+        IndividualDto individualDto1 = IndividualDto.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .build();
+
+        when(individualRepository.findAll()).thenReturn(Arrays.asList(individual1));
+        when(modelMapper.map(individual1, IndividualDto.class)).thenReturn(individualDto1);
+
+        Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.INDIVIDUAL);
+
+        assertNotNull(result);
+        assertEquals("INDIVIDUAL", result.get("legalStatus"));
+        assertEquals(1, result.get("totalCount"));
+        assertTrue(result.get("clients") instanceof List);
+
+        @SuppressWarnings("unchecked")
+        List<IndividualDto> clients = (List<IndividualDto>) result.get("clients");
+        assertEquals(1, clients.size());
+        assertEquals("Mohamed", clients.get(0).getFirstName());
+
+        verify(individualRepository).findAll();
+        verify(modelMapper).map(individual1, IndividualDto.class);
+    }
+
+    @Test
+    void getClientsByLegalStatus_shouldReturnLegalEntityClients_whenLegalEntityStatusRequested() {
+        LegalEntity entity1 = LegalEntity.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .build();
+
+        LegalEntityDto entityDto1 = LegalEntityDto.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .build();
+
+        when(legalEntityRepository.findAll()).thenReturn(Arrays.asList(entity1));
+        when(modelMapper.map(entity1, LegalEntityDto.class)).thenReturn(entityDto1);
+
+        Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY);
+
+        assertNotNull(result);
+        assertEquals("LEGAL_ENTITY", result.get("legalStatus"));
+        assertEquals(1, result.get("totalCount"));
+        assertTrue(result.get("clients") instanceof List);
+
+        @SuppressWarnings("unchecked")
+        List<LegalEntityDto> clients = (List<LegalEntityDto>) result.get("clients");
+        assertEquals(1, clients.size());
+        assertEquals("Atlas Tech SARL", clients.get(0).getCompanyName());
+
+        verify(legalEntityRepository).findAll();
+        verify(modelMapper).map(entity1, LegalEntityDto.class);
+    }
+
+    @Test
+    void getAllIndividuals_shouldReturnEmptyList_whenNoIndividualsFound() {
+        when(individualRepository.findAll()).thenReturn(Arrays.asList());
+
+        List<IndividualDto> result = clientService.getAllIndividuals();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(individualRepository).findAll();
+    }
+
+    @Test
+    void getAllLegalEntities_shouldReturnEmptyList_whenNoLegalEntitiesFound() {
+        when(legalEntityRepository.findAll()).thenReturn(Arrays.asList());
+
+        List<LegalEntityDto> result = clientService.getAllLegalEntities();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(legalEntityRepository).findAll();
+    }
+
+    @Test
     void saveIndividual_shouldSetLegalStatusToIndividual() {
         IndividualDto inputDto = IndividualDto.builder()
                 .firstName("Test")
@@ -293,5 +476,4 @@ class ClientServiceTest {
 
         assertFalse(result);
         verify(legalEntityRepository).existsByTradeRegister("RC123456");
-    }
-}
+    }}

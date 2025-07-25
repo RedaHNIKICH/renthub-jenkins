@@ -13,7 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -74,6 +78,48 @@ public class ClientService {
 
         LegalEntity savedLegalEntity = legalEntityRepository.save(legalEntity);
         return modelMapper.map(savedLegalEntity, LegalEntityDto.class);
+    }
+
+    public List<IndividualDto> getAllIndividuals() {
+        List<Individual> individuals = individualRepository.findAll();
+        return individuals.stream()
+                .map(individual -> modelMapper.map(individual, IndividualDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public List<LegalEntityDto> getAllLegalEntities() {
+        List<LegalEntity> legalEntities = legalEntityRepository.findAll();
+        return legalEntities.stream()
+                .map(legalEntity -> modelMapper.map(legalEntity, LegalEntityDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public Map<String, Object> getClientsByLegalStatus(LegalStatus legalStatus) {
+        Map<String, Object> result = new HashMap<>();
+
+        switch (legalStatus) {
+            case INDIVIDUAL:
+                List<IndividualDto> individuals = getAllIndividuals();
+                result.put("legalStatus", legalStatus.name());
+                result.put("totalCount", individuals.size());
+                result.put("clients", individuals);
+                break;
+
+            case LEGAL_ENTITY:
+                List<LegalEntityDto> legalEntities = getAllLegalEntities();
+                result.put("legalStatus", legalStatus.name());
+                result.put("totalCount", legalEntities.size());
+                result.put("clients", legalEntities);
+                break;
+
+            default:
+                result.put("legalStatus", legalStatus.name());
+                result.put("totalCount", 0);
+                result.put("clients", List.of());
+                result.put("message", "Legal status not supported");
+        }
+
+        return result;
     }
 
     public boolean isCinAvailable(String cin) {
