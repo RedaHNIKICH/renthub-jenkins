@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 import java.util.Map;
+import java.util.List;
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 
 @RestController
 @RequestMapping("/v1/api/client")
@@ -103,5 +105,10 @@ public class ClientController {
     public ResponseEntity<LegalEntityDto> getLegalEntityById(@PathVariable Long id) {
         LegalEntityDto legalEntity = clientService.getLegalEntityById(id);
         return ResponseEntity.ok(legalEntity);
+    }
+
+    @GetMapping("/all")
+    public ResponseEntity<List<ClientListDto>> getAllClients() {
+        return ResponseEntity.ok(clientService.getAllClients());
     }
 }
