@@ -1,6 +1,8 @@
 package fr.norsys.renthub.backend.vehicles.service;
 
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
@@ -36,6 +38,8 @@ import java.util.stream.Collectors;
 
 import org.springframework.web.server.ResponseStatusException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
+
 
 @RequiredArgsConstructor
 @Service
@@ -223,4 +227,28 @@ public class VehicleService {
                 .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
                 .collect(Collectors.toList());
     }
+    public Long getFleetVehicleCount() {
+        return vehicleRepository.countByIsArchivedFalse();
+    }
+    public Long getVehicleCountByStatus(VehicleStatus status) {
+        return vehicleRepository.countByStatusAndIsArchivedFalse(status);
+    }
+    public FleetStatisticsDto getFleetStatistics() {
+        Long totalVehicles = vehicleRepository.countByIsArchivedFalse();
+        Long availableVehicles = vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.AVAILABLE);
+        Long rentedVehicles = vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.RENTED);
+        Long maintenanceVehicles = vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.MAINTENANCE);
+        Long archivedVehicles = vehicleRepository.countByIsArchivedTrue();
+
+        return FleetStatisticsDto.builder()
+                .totalVehicles(totalVehicles)
+                .availableVehicles(availableVehicles)
+                .rentedVehicles(rentedVehicles)
+                .maintenanceVehicles(maintenanceVehicles)
+                .archivedVehicles(archivedVehicles)
+                .build();
+    }
+
+
+
 }
