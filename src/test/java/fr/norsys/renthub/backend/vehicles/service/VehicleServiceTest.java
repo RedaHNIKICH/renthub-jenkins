@@ -52,6 +52,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
+
 
 
 @ExtendWith(MockitoExtension.class)
@@ -880,5 +882,62 @@ class VehicleServiceTest {
         verify(vehicleRepository).findById(1L);
         verify(vehicleRepository).delete(vehicle);
     }
+    @Test
+    void should_return_fleet_vehicle_count() {
+        Long expectedCount = 5L;
+        when(vehicleRepository.countByIsArchivedFalse()).thenReturn(expectedCount);
+
+        Long actualCount = vehicleService.getFleetVehicleCount();
+
+        assertEquals(expectedCount, actualCount);
+        verify(vehicleRepository).countByIsArchivedFalse();
+    }
+
+    @Test
+    void should_return_vehicle_count_by_status() {
+        VehicleStatus status = VehicleStatus.AVAILABLE;
+        Long expectedCount = 3L;
+        when(vehicleRepository.countByStatusAndIsArchivedFalse(status)).thenReturn(expectedCount);
+
+        Long actualCount = vehicleService.getVehicleCountByStatus(status);
+
+        assertEquals(expectedCount, actualCount);
+        verify(vehicleRepository).countByStatusAndIsArchivedFalse(status);
+    }
+
+    @Test
+    void should_return_fleet_statistics() {
+        when(vehicleRepository.countByIsArchivedFalse()).thenReturn(10L);
+        when(vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.AVAILABLE)).thenReturn(6L);
+        when(vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.RENTED)).thenReturn(3L);
+        when(vehicleRepository.countByStatusAndIsArchivedFalse(VehicleStatus.MAINTENANCE)).thenReturn(1L);
+        when(vehicleRepository.countByIsArchivedTrue()).thenReturn(2L);
+
+        FleetStatisticsDto statistics = vehicleService.getFleetStatistics();
+
+        assertNotNull(statistics);
+        assertEquals(10L, statistics.getTotalVehicles());
+        assertEquals(6L, statistics.getAvailableVehicles());
+        assertEquals(3L, statistics.getRentedVehicles());
+        assertEquals(1L, statistics.getMaintenanceVehicles());
+        assertEquals(2L, statistics.getArchivedVehicles());
+
+        verify(vehicleRepository).countByIsArchivedFalse();
+        verify(vehicleRepository).countByStatusAndIsArchivedFalse(VehicleStatus.AVAILABLE);
+        verify(vehicleRepository).countByStatusAndIsArchivedFalse(VehicleStatus.RENTED);
+        verify(vehicleRepository).countByStatusAndIsArchivedFalse(VehicleStatus.MAINTENANCE);
+        verify(vehicleRepository).countByIsArchivedTrue();
+    }
+
+    @Test
+    void should_return_zero_when_no_vehicles_in_fleet() {
+        when(vehicleRepository.countByIsArchivedFalse()).thenReturn(0L);
+
+        Long actualCount = vehicleService.getFleetVehicleCount();
+
+        assertEquals(0L, actualCount);
+        verify(vehicleRepository).countByIsArchivedFalse();
+    }
+
 
 }

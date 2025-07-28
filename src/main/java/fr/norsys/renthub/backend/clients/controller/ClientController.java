@@ -2,6 +2,7 @@ package fr.norsys.renthub.backend.clients.controller;
 
 import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
 import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
+import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.service.ClientService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
+import java.util.List;
 import java.util.Map;
 import java.util.List;
 import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
@@ -73,6 +75,24 @@ public class ClientController {
                 "tradeRegister", tradeRegister,
                 "message", isAvailable ? "Trade Register is available" : "Trade Register already exists"
         ));
+    }
+
+    @GetMapping("/individuals")
+    public ResponseEntity<List<IndividualDto>> getAllIndividuals() {
+        List<IndividualDto> individuals = clientService.getAllIndividuals();
+        return ResponseEntity.ok(individuals);
+    }
+
+    @GetMapping("/legal-entities")
+    public ResponseEntity<List<LegalEntityDto>> getAllLegalEntities() {
+        List<LegalEntityDto> legalEntities = clientService.getAllLegalEntities();
+        return ResponseEntity.ok(legalEntities);
+    }
+
+    @GetMapping("/by-legal-status/{legalStatus}")
+    public ResponseEntity<Map<String, Object>> getClientsByLegalStatus(@PathVariable LegalStatus legalStatus) {
+        Map<String, Object> clients = clientService.getClientsByLegalStatus(legalStatus);
+        return ResponseEntity.ok(clients);
     }
 
     @GetMapping("/individual/{id}")

@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.clients.dtos.IndividualDto;
 import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
+import fr.norsys.renthub.backend.clients.exceptions.InvalidLegalStatusException;
 import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.model.LegalEntity;
 import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
@@ -13,10 +14,14 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -77,6 +82,40 @@ public class ClientService {
 
         LegalEntity savedLegalEntity = legalEntityRepository.save(legalEntity);
         return modelMapper.map(savedLegalEntity, LegalEntityDto.class);
+    }
+
+    public List<IndividualDto> getAllIndividuals() {
+        List<Individual> individuals = individualRepository.findAll();
+        return individuals.stream()
+                .map(individual -> modelMapper.map(individual, IndividualDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public List<LegalEntityDto> getAllLegalEntities() {
+        List<LegalEntity> legalEntities = legalEntityRepository.findAll();
+        return legalEntities.stream()
+                .map(legalEntity -> modelMapper.map(legalEntity, LegalEntityDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public Map<String, Object> getClientsByLegalStatus(LegalStatus legalStatus) {
+        Map<String, Object> result = new HashMap<>();
+
+        switch (legalStatus) {
+            case INDIVIDUAL:
+                List<IndividualDto> individuals = getAllIndividuals();
+                result.put("clients", individuals);
+                break;
+
+            case LEGAL_ENTITY:
+                List<LegalEntityDto> legalEntities = getAllLegalEntities();
+                result.put("clients", legalEntities);
+                break;
+
+            default:
+                throw new InvalidLegalStatusException(legalStatus.name());
+        }
+        return result;
     }
 
     public boolean isCinAvailable(String cin) {

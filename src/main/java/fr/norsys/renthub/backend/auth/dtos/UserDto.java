@@ -15,13 +15,11 @@ public class UserDto {
     private String address;
     private LocalDate birthDate;
     private String phoneNumber;
-    private String firstname;
-    private String lastname;
+    private String firstName;
+    private String lastName;
     private String profilePicture;
 
-    public void setFirstName(String firstName) {
     }
 
-    public void setLastName(String lastName) {
-    }
-}
+
+
