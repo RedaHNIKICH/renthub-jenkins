@@ -14,6 +14,9 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import java.util.regex.Pattern;
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -114,6 +117,40 @@ public class ClientService {
         LegalEntity legalEntity = legalEntityRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Entité légale non trouvée avec l'ID: " + id));
         return modelMapper.map(legalEntity, LegalEntityDto.class);
+    }
+
+    public List<ClientListDto> getAllClients() {
+        List<ClientListDto> clients = new ArrayList<>();
+
+        List<ClientListDto> individuals = individualRepository.findAll().stream()
+            .map(ind -> ClientListDto.builder()
+                .id(ind.getId())
+                .legalStatus("INDIVIDUAL")
+                .cin(ind.getCin())
+                .passport(ind.getPassport())
+                .firstName(ind.getFirstName())
+                .lastName(ind.getLastName())
+                .phone(ind.getPhone())
+                .email(ind.getEmail())
+                .build())
+            .collect(java.util.stream.Collectors.toList());
+
+        List<ClientListDto> legalEntities = legalEntityRepository.findAll().stream()
+            .map(le -> ClientListDto.builder()
+                .id(le.getId())
+                .legalStatus("LEGAL_ENTITY")
+                .taxId(le.getTaxId())
+                .tradeRegister(le.getTradeRegister())
+                .companyName(le.getCompanyName())
+                .businessPhone(le.getBusinessPhone())
+                .businessEmail(le.getBusinessEmail())
+                .build())
+            .collect(java.util.stream.Collectors.toList());
+
+        clients.addAll(individuals);
+        clients.addAll(legalEntities);
+
+        return clients;
     }
 
     private void validateCinUniqueness(String cin) {
