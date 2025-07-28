@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
+import fr.norsys.renthub.backend.providers.dto.ProviderDto;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,12 +44,40 @@ class MaintenanceControllerTest {
 
     private ObjectMapper objectMapper;
     private MaintenanceDto maintenanceDto;
+    private VehicleDto vehicleDto1, vehicleDto2;
+    private ProviderDto providerDto1, providerDto2;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(maintenanceController).build();
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
+
+        vehicleDto1 = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("A-123-B")
+                .brand("Toyota")
+                .build();
+
+        vehicleDto2 = VehicleDto.builder()
+                .id(2L)
+                .plateNumber("C-456-D")
+                .brand("Honda")
+                .build();
+
+        providerDto1 = ProviderDto.builder()
+                .id(1L)
+                .name("Atlas Garage")
+                .email("contact@atlasgarage.ma")
+                .phone("+212661234567")
+                .build();
+
+        providerDto2 = ProviderDto.builder()
+                .id(2L)
+                .name("Auto Service")
+                .email("info@autoservice.ma")
+                .phone("+212662345678")
+                .build();
 
         maintenanceDto = MaintenanceDto.builder()
                 .id(1L)
@@ -57,8 +87,8 @@ class MaintenanceControllerTest {
                 .status(MaintenanceStatus.SCHEDULED)
                 .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
                 .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
-                .vehicleIds(Arrays.asList(1L, 2L))
-                .providerIds(Arrays.asList(1L, 2L))
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1, providerDto2))
                 .build();
     }
 
@@ -67,6 +97,7 @@ class MaintenanceControllerTest {
     @WithMockUser(roles = "ADMIN")
     void shouldCreateMaintenanceSuccessfully() throws Exception {
         when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(maintenanceDto);
+
         mockMvc.perform(post("/v1/api/maintenance/save")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -77,10 +108,57 @@ class MaintenanceControllerTest {
                 .andExpect(jsonPath("$.description").value("Complete fleet vehicle revision"))
                 .andExpect(jsonPath("$.totalAmount").value(2500.50))
                 .andExpect(jsonPath("$.status").value("SCHEDULED"))
-                .andExpect(jsonPath("$.vehicleIds[0]").value(1L))
-                .andExpect(jsonPath("$.vehicleIds[1]").value(2L))
-                .andExpect(jsonPath("$.providerIds[0]").value(1L))
-                .andExpect(jsonPath("$.providerIds[1]").value(2L));
+                .andExpect(jsonPath("$.vehicles[0].id").value(1L))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.vehicles[1].id").value(2L))
+                .andExpect(jsonPath("$.vehicles[1].plateNumber").value("C-456-D"))
+                .andExpect(jsonPath("$.providers[0].id").value(1L))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$.providers[1].id").value(2L))
+                .andExpect(jsonPath("$.providers[1].name").value("Auto Service"));
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should create maintenance with minimal vehicle and provider info")
+    @WithMockUser(roles = "ADMIN")
+    void shouldCreateMaintenanceWithMinimalInfo() throws Exception {
+        VehicleDto minimalVehicle1 = VehicleDto.builder().id(1L).build();
+        VehicleDto minimalVehicle2 = VehicleDto.builder().id(2L).build();
+        ProviderDto minimalProvider = ProviderDto.builder().id(1L).build();
+
+        MaintenanceDto inputDto = MaintenanceDto.builder()
+                .name("Simple maintenance")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList(minimalVehicle1, minimalVehicle2))
+                .providers(Arrays.asList(minimalProvider))
+                .build();
+
+        MaintenanceDto responseDto = MaintenanceDto.builder()
+                .id(1L)
+                .name("Simple maintenance")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1))
+                .build();
+
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(responseDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(inputDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Simple maintenance"))
+                .andExpect(jsonPath("$.totalAmount").value(1000.00))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"));
 
         verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
     }
@@ -126,4 +204,30 @@ class MaintenanceControllerTest {
         verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
     }
 
+    @Test
+    @DisplayName("Should handle empty vehicles and providers lists")
+    @WithMockUser(roles = "ADMIN")
+    void shouldHandleEmptyLists() throws Exception {
+        MaintenanceDto emptyListsDto = MaintenanceDto.builder()
+                .name("Maintenance without relations")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("500.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList())
+                .providers(Arrays.asList())
+                .build();
+
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(emptyListsDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(emptyListsDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Maintenance without relations"))
+                .andExpect(jsonPath("$.vehicles").isEmpty())
+                .andExpect(jsonPath("$.providers").isEmpty());
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
 }

@@ -4,9 +4,11 @@ import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
+import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
@@ -26,12 +28,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.argThat;
-
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Service Tests")
@@ -56,6 +58,8 @@ class MaintenanceServiceTest {
     private MaintenanceDto maintenanceDto;
     private Vehicle vehicle1, vehicle2;
     private Provider provider1, provider2;
+    private VehicleDto vehicleDto1, vehicleDto2;
+    private ProviderDto providerDto1, providerDto2;
 
     @BeforeEach
     void setUp() {
@@ -85,6 +89,32 @@ class MaintenanceServiceTest {
                 .phone("+212662345678")
                 .build();
 
+        vehicleDto1 = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("A-123-B")
+                .brand("Toyota")
+                .build();
+
+        vehicleDto2 = VehicleDto.builder()
+                .id(2L)
+                .plateNumber("C-456-D")
+                .brand("Honda")
+                .build();
+
+        providerDto1 = ProviderDto.builder()
+                .id(1L)
+                .name("Atlas Garage")
+                .email("contact@atlasgarage.ma")
+                .phone("+212661234567")
+                .build();
+
+        providerDto2 = ProviderDto.builder()
+                .id(2L)
+                .name("Auto Service")
+                .email("info@autoservice.ma")
+                .phone("+212662345678")
+                .build();
+
         maintenance = Maintenance.builder()
                 .id(1L)
                 .name("Annual revision")
@@ -105,8 +135,8 @@ class MaintenanceServiceTest {
                 .status(MaintenanceStatus.SCHEDULED)
                 .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
                 .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
-                .vehicleIds(Arrays.asList(1L, 2L))
-                .providerIds(Arrays.asList(1L, 2L))
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1, providerDto2))
                 .build();
     }
 
@@ -146,24 +176,28 @@ class MaintenanceServiceTest {
         when(providerRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(provider1, provider2));
         when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
 
-        MaintenanceDto resultDto = MaintenanceDto.builder()
-                .id(1L)
-                .name("Annual revision")
-                .description("Complete vehicle revision")
-                .totalAmount(new BigDecimal("2500.50"))
-                .status(MaintenanceStatus.SCHEDULED)
-                .vehicleIds(Arrays.asList(1L, 2L))
-                .providerIds(Arrays.asList(1L, 2L))
-                .build();
-
-        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(resultDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .id(1L)
+                        .name("Annual revision")
+                        .description("Complete vehicle revision")
+                        .totalAmount(new BigDecimal("2500.50"))
+                        .status(MaintenanceStatus.SCHEDULED)
+                        .build()
+        );
 
         MaintenanceDto result = maintenanceService.saveMaintenance(maintenanceDto);
 
         assertThat(result).isNotNull();
         assertThat(result.getName()).isEqualTo("Annual revision");
-        assertThat(result.getVehicleIds()).hasSize(2);
-        assertThat(result.getProviderIds()).hasSize(2);
+        assertThat(result.getVehicles()).hasSize(2);
+        assertThat(result.getProviders()).hasSize(2);
+        assertThat(result.getVehicles().get(0).getId()).isEqualTo(1L);
+        assertThat(result.getProviders().get(0).getId()).isEqualTo(1L);
 
         verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L, 2L));
         verify(providerRepository, times(1)).findAllById(Arrays.asList(1L, 2L));
@@ -206,8 +240,8 @@ class MaintenanceServiceTest {
         MaintenanceDto dtoWithEmptyLists = MaintenanceDto.builder()
                 .name("Test Maintenance")
                 .totalAmount(new BigDecimal("1000.00"))
-                .vehicleIds(Collections.emptyList())
-                .providerIds(Collections.emptyList())
+                .vehicles(Collections.emptyList())
+                .providers(Collections.emptyList())
                 .build();
 
         Maintenance maintenanceWithEmptyLists = Maintenance.builder()
@@ -233,8 +267,8 @@ class MaintenanceServiceTest {
         MaintenanceDto dtoWithNullLists = MaintenanceDto.builder()
                 .name("Test Maintenance")
                 .totalAmount(new BigDecimal("1000.00"))
-                .vehicleIds(null)
-                .providerIds(null)
+                .vehicles(null)
+                .providers(null)
                 .build();
 
         Maintenance maintenanceWithNullLists = Maintenance.builder()
@@ -254,44 +288,147 @@ class MaintenanceServiceTest {
         verify(maintenanceRepository, times(1)).save(maintenanceWithNullLists);
     }
 
-
     @Test
-    @DisplayName("Should process vehicles with valid IDs")
-    void shouldProcessVehiclesWithValidIds() {
-        List<Long> vehicleIds = Arrays.asList(1L, 2L);
-        when(modelMapper.map(maintenanceDto, Maintenance.class)).thenReturn(maintenance);
-        when(vehicleRepository.findAllById(vehicleIds)).thenReturn(Arrays.asList(vehicle1, vehicle2));
-        when(providerRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(provider1, provider2));
-        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
-        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+    @DisplayName("Should process vehicles with minimal DTO info (just IDs)")
+    void shouldProcessVehiclesWithMinimalDtoInfo() {
+        VehicleDto minimalVehicle1 = VehicleDto.builder().id(1L).build();
+        VehicleDto minimalVehicle2 = VehicleDto.builder().id(2L).build();
 
-        MaintenanceDto result = maintenanceService.saveMaintenance(maintenanceDto);
+        MaintenanceDto inputDto = MaintenanceDto.builder()
+                .name("Test Maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .vehicles(Arrays.asList(minimalVehicle1, minimalVehicle2))
+                .build();
+
+        when(modelMapper.map(inputDto, Maintenance.class)).thenReturn(maintenance);
+        when(vehicleRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(vehicle1, vehicle2));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
+
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .name("Test Maintenance")
+                        .totalAmount(new BigDecimal("1000.00"))
+                        .build()
+        );
+
+        MaintenanceDto result = maintenanceService.saveMaintenance(inputDto);
 
         assertThat(result).isNotNull();
-        verify(vehicleRepository, times(1)).findAllById(vehicleIds);
+        assertThat(result.getVehicles()).hasSize(2);
+        assertThat(result.getVehicles().get(0).getPlateNumber()).isEqualTo("A-123-B");
 
+        verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L, 2L));
         verify(maintenanceRepository, times(1)).save(argThat(m ->
                 m.getVehicles() != null && m.getVehicles().size() == 2
         ));
     }
 
     @Test
-    @DisplayName("Should process providers with valid IDs")
-    void shouldProcessProvidersWithValidIds() {
-        List<Long> providerIds = Arrays.asList(1L, 2L);
-        when(modelMapper.map(maintenanceDto, Maintenance.class)).thenReturn(maintenance);
-        when(vehicleRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(vehicle1, vehicle2));
-        when(providerRepository.findAllById(providerIds)).thenReturn(Arrays.asList(provider1, provider2));
-        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
-        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+    @DisplayName("Should handle mixed scenarios with some vehicles and providers")
+    void shouldHandleMixedScenarios() {
+        MaintenanceDto onlyVehiclesDto = MaintenanceDto.builder()
+                .name("Vehicle Only Maintenance")
+                .totalAmount(new BigDecimal("800.00"))
+                .vehicles(Arrays.asList(vehicleDto1))
+                .providers(null)
+                .build();
 
-        MaintenanceDto result = maintenanceService.saveMaintenance(maintenanceDto);
+        when(modelMapper.map(onlyVehiclesDto, Maintenance.class)).thenReturn(maintenance);
+        when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .name("Vehicle Only Maintenance")
+                        .totalAmount(new BigDecimal("800.00"))
+                        .build()
+        );
+
+        MaintenanceDto result = maintenanceService.saveMaintenance(onlyVehiclesDto);
 
         assertThat(result).isNotNull();
-        verify(providerRepository, times(1)).findAllById(providerIds);
+        assertThat(result.getVehicles()).hasSize(1);
+        assertThat(result.getVehicles().get(0).getId()).isEqualTo(1L);
 
-        verify(maintenanceRepository, times(1)).save(argThat(m ->
-                m.getProviders() != null && m.getProviders().size() == 2
-        ));
+        verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L));
+        verify(providerRepository, never()).findAllById(any());
+        verify(maintenanceRepository, times(1)).save(any(Maintenance.class));
+    }
+
+    @Test
+    @DisplayName("Should extract IDs correctly from DTOs")
+    void shouldExtractIdsCorrectlyFromDtos() {
+        MaintenanceDto testDto = MaintenanceDto.builder()
+                .name("ID Extraction Test")
+                .totalAmount(new BigDecimal("1200.00"))
+                .vehicles(Arrays.asList(
+                        VehicleDto.builder().id(5L).plateNumber("TEST-001").build(),
+                        VehicleDto.builder().id(6L).plateNumber("TEST-002").build()
+                ))
+                .providers(Arrays.asList(
+                        ProviderDto.builder().id(3L).name("Test Provider").build()
+                ))
+                .build();
+
+        when(modelMapper.map(testDto, Maintenance.class)).thenReturn(maintenance);
+        when(vehicleRepository.findAllById(Arrays.asList(5L, 6L))).thenReturn(Arrays.asList(vehicle1, vehicle2));
+        when(providerRepository.findAllById(Arrays.asList(3L))).thenReturn(Arrays.asList(provider1));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .name("ID Extraction Test")
+                        .totalAmount(new BigDecimal("1200.00"))
+                        .build()
+        );
+
+        MaintenanceDto result = maintenanceService.saveMaintenance(testDto);
+
+        assertThat(result).isNotNull();
+
+        verify(vehicleRepository, times(1)).findAllById(Arrays.asList(5L, 6L));
+        verify(providerRepository, times(1)).findAllById(Arrays.asList(3L));
+    }
+
+    @Test
+    @DisplayName("Should handle DTOs with null IDs gracefully")
+    void shouldHandleDtosWithNullIds() {
+        VehicleDto vehicleWithNullId = VehicleDto.builder()
+                .id(null)
+                .plateNumber("NULL-ID")
+                .build();
+
+        VehicleDto validVehicle = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("VALID-ID")
+                .build();
+
+        MaintenanceDto testDto = MaintenanceDto.builder()
+                .name("Null ID Test")
+                .totalAmount(new BigDecimal("500.00"))
+                .vehicles(Arrays.asList(vehicleWithNullId, validVehicle))
+                .build();
+
+        when(modelMapper.map(testDto, Maintenance.class)).thenReturn(maintenance);
+
+        when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .name("Null ID Test")
+                        .totalAmount(new BigDecimal("500.00"))
+                        .build()
+        );
+
+        MaintenanceDto result = maintenanceService.saveMaintenance(testDto);
+
+        assertThat(result).isNotNull();
+
+        verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L));
     }
 }

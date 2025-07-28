@@ -3,9 +3,11 @@ package fr.norsys.renthub.backend.maintenances.service;
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
+import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
@@ -28,38 +30,56 @@ public class MaintenanceService {
 
     public MaintenanceDto saveMaintenance(MaintenanceDto maintenanceDto) {
         Maintenance maintenance = modelMapper.map(maintenanceDto, Maintenance.class);
-        if (maintenanceDto.getVehicleIds() != null && !maintenanceDto.getVehicleIds().isEmpty()) {
-            List<Vehicle> vehicles = vehicleRepository.findAllById(maintenanceDto.getVehicleIds());
-            if (vehicles.size() != maintenanceDto.getVehicleIds().size()) {
-                throw new VehicleNotFoundException("One or more specified vehicles do not exist");
+
+        if (maintenanceDto.getVehicles() != null && !maintenanceDto.getVehicles().isEmpty()) {
+            List<Long> vehicleIds = maintenanceDto.getVehicles().stream()
+                    .map(VehicleDto::getId)
+                    .filter(id -> id != null)
+                    .collect(Collectors.toList());
+
+            if (!vehicleIds.isEmpty()) {
+                List<Vehicle> vehicles = vehicleRepository.findAllById(vehicleIds);
+                if (vehicles.size() != vehicleIds.size()) {
+                    throw new VehicleNotFoundException("One or more specified vehicles do not exist");
+                }
+                maintenance.setVehicles(vehicles);
             }
-            maintenance.setVehicles(vehicles);
         }
-        if (maintenanceDto.getProviderIds() != null && !maintenanceDto.getProviderIds().isEmpty()) {
-            List<Provider> providers = providerRepository.findAllById(maintenanceDto.getProviderIds());
-            if (providers.size() != maintenanceDto.getProviderIds().size()) {
-                throw new ProviderNotFoundException("One or more specified providers do not exist");
+
+        if (maintenanceDto.getProviders() != null && !maintenanceDto.getProviders().isEmpty()) {
+            List<Long> providerIds = maintenanceDto.getProviders().stream()
+                    .map(ProviderDto::getId)
+                    .filter(id -> id != null)
+                    .collect(Collectors.toList());
+
+            if (!providerIds.isEmpty()) {
+                List<Provider> providers = providerRepository.findAllById(providerIds);
+                if (providers.size() != providerIds.size()) {
+                    throw new ProviderNotFoundException("One or more specified providers do not exist");
+                }
+                maintenance.setProviders(providers);
             }
-            maintenance.setProviders(providers);
         }
 
         Maintenance savedMaintenance = maintenanceRepository.save(maintenance);
         return convertToDto(savedMaintenance);
     }
 
-    MaintenanceDto convertToDto(Maintenance maintenance) {
+    private MaintenanceDto convertToDto(Maintenance maintenance) {
         MaintenanceDto maintenanceDto = modelMapper.map(maintenance, MaintenanceDto.class);
 
         if (maintenance.getVehicles() != null && !maintenance.getVehicles().isEmpty()) {
-            maintenanceDto.setVehicleIds(maintenance.getVehicles().stream()
-                    .map(Vehicle::getId)
-                    .collect(Collectors.toList()));
+            List<VehicleDto> vehicleDtos = maintenance.getVehicles().stream()
+                    .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                    .collect(Collectors.toList());
+            maintenanceDto.setVehicles(vehicleDtos);
         }
 
         if (maintenance.getProviders() != null && !maintenance.getProviders().isEmpty()) {
-            maintenanceDto.setProviderIds(maintenance.getProviders().stream()
-                    .map(Provider::getId)
-                    .collect(Collectors.toList()));
+            List<ProviderDto> providerDtos = maintenance.getProviders().stream()
+                    .map(provider -> modelMapper.map(provider, ProviderDto.class))
+                    .collect(Collectors.toList());
+            maintenanceDto.setProviders(providerDtos);
         }
         return maintenanceDto;
     }

@@ -17,6 +17,7 @@ public class ProviderDto {
     private Long id;
     private String name;
     private String address;
+    @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
     private String email;
     @Pattern(regexp = "^(\\+212|0)[5-7][0-9]{8}$")
     private String phone;

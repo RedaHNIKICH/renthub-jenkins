@@ -33,6 +33,7 @@ public class Provider {
     @Column(nullable = false)
     private String address;
 
+    @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
     @Column(nullable = false, unique = true)
     private String email;
 

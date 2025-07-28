@@ -28,8 +28,6 @@ public class MaintenanceDto {
     private LocalDateTime actualEndDate;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    private List<Long> vehicleIds;
-    private List<Long> providerIds;
     private List<VehicleDto> vehicles;
     private List<ProviderDto> providers;
 }
