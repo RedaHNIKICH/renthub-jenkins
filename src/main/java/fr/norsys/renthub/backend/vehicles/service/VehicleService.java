@@ -183,6 +183,7 @@ public class VehicleService {
                 Files.write(filePath, file.getBytes());
                 Image image = new Image();
                 image.setFilePath(filename);
+                image.setType("VEHICLE_IMAGE");
                 image.setVehicle(vehicle);
                 imageRepository.save(image);
                 vehicle.getImages().add(image);

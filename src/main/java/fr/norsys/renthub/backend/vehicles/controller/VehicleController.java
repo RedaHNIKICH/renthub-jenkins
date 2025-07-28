@@ -38,6 +38,7 @@ import java.io.IOException;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 
 
 @RestController
@@ -95,9 +96,16 @@ public class VehicleController {
     }
 
     @PostMapping("/{id}/images")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<String> uploadVehicleImages(@PathVariable Long id, @RequestParam("images") List<MultipartFile> images) {
-        vehicleService.addImagesToVehicle(id, images, null);
-        return ResponseEntity.ok("Images uploaded successfully");
+        try {
+            vehicleService.addImagesToVehicle(id, images, null);
+            return ResponseEntity.ok("Images uploaded successfully");
+        } catch (VehicleNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Vehicle not found with ID: " + id);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error uploading images: " + e.getMessage());
+        }
     }
     @PostMapping("/vehicles/archive")
     public ResponseEntity<String> archiveVehicle(@RequestBody VehicleDto vehicleDto) {
