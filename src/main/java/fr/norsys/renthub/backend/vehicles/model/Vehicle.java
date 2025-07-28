@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.vehicles.model;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
@@ -67,5 +68,6 @@ public class Vehicle {
     @Enumerated(EnumType.STRING)
     private VehicleStatus status = VehicleStatus.AVAILABLE;
     @OneToMany(mappedBy = "vehicle", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
     private List<Image> images = new ArrayList<>();
 }
