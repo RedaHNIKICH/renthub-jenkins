@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface LegalEntityRepository extends JpaRepository<LegalEntity, Long> {
     boolean existsByTaxId(String taxId);
     boolean existsByTradeRegister(String tradeRegister);
+    boolean existsByTaxIdAndIdNot(String taxId, Long id);
+    boolean existsByTradeRegisterAndIdNot(String tradeRegister, Long id);
 }

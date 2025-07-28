@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.auth.exceptions;
 
+import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -59,6 +60,45 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         body.put(TIMESTAMP, System.currentTimeMillis());
 
         return new ResponseEntity<>(body, ex.getHttpStatus());
+    }
+
+    @ExceptionHandler(ClientDocumentConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleClientDocumentConflictException(ClientDocumentConflictException ex, WebRequest request) {
+        log.error("Client document conflict error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.CONFLICT.value());
+        body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException ex, WebRequest request) {
+        log.error("Runtime error occurred", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        
+        if (ex.getMessage() != null && ex.getMessage().contains("non trouvé")) {
+            body.put(STATUS, HttpStatus.NOT_FOUND.value());
+            body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
+            body.put(MESSAGE, ex.getMessage());
+        } else {
+            body.put(STATUS, HttpStatus.INTERNAL_SERVER_ERROR.value());
+            body.put("error", HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase());
+            body.put(MESSAGE, "An unexpected error occurred");
+        }
+        
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, 
+            ex.getMessage() != null && ex.getMessage().contains("non trouvé") 
+                ? HttpStatus.NOT_FOUND 
+                : HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     @ExceptionHandler(Exception.class)

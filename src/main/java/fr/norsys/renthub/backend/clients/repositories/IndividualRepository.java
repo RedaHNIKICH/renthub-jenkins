@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface IndividualRepository extends JpaRepository<Individual, Long> {
     boolean existsByCin(String cin);
     boolean existsByPassport(String passport);
+    boolean existsByCinAndIdNot(String cin, Long id);
+    boolean existsByPassportAndIdNot(String passport, Long id);
 }
