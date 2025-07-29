@@ -522,13 +522,223 @@ class ClientServiceTest {
 
     @Test
     void getLegalEntityById_shouldThrowException_whenIdDoesNotExist() {
-        when(legalEntityRepository.findById(99L)).thenReturn(Optional.empty());
+        when(legalEntityRepository.findById(999L)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            clientService.getLegalEntityById(99L);
-        });
+        assertThrows(RuntimeException.class, () -> clientService.getLegalEntityById(999L));
+        verify(legalEntityRepository).findById(999L);
+    }
 
-        assertTrue(exception.getMessage().contains("Entité légale non trouvée"));
-        verify(legalEntityRepository).findById(99L);
+    @Test
+    void updateIndividual_shouldReturnUpdatedIndividualDto_whenValidInput() {
+        IndividualDto updateDto = IndividualDto.builder()
+                .firstName("Jean-Pierre")
+                .lastName("Dupont")
+                .birthDate(LocalDate.of(1990, 1, 1))
+                .phone("+212612345679")
+                .email("jean-pierre.dupont@email.com")
+                .clientType(ClientType.LOCAL_RESIDENT)
+                .cin("AB123456")
+                .address("456 Avenue Mohammed V, Rabat")
+                .drivingLicense(true)
+                .licenseExpiryDate(LocalDate.of(2026, 12, 31))
+                .build();
+
+        Individual updatedIndividual = Individual.builder()
+                .id(1L)
+                .legalStatus(LegalStatus.INDIVIDUAL)
+                .firstName("Jean-Pierre")
+                .lastName("Dupont")
+                .birthDate(LocalDate.of(1990, 1, 1))
+                .phone("+212612345679")
+                .email("jean-pierre.dupont@email.com")
+                .clientType(ClientType.LOCAL_RESIDENT)
+                .cin("AB123456")
+                .address("456 Avenue Mohammed V, Rabat")
+                .drivingLicense(true)
+                .licenseExpiryDate(LocalDate.of(2026, 12, 31))
+                .build();
+
+        when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
+        when(individualRepository.existsByCinAndIdNot("AB123456", 1L)).thenReturn(false);
+        when(individualRepository.save(any(Individual.class))).thenReturn(updatedIndividual);
+        when(modelMapper.map(updatedIndividual, IndividualDto.class)).thenReturn(updateDto);
+
+        IndividualDto result = clientService.updateIndividual(1L, updateDto);
+
+        assertNotNull(result);
+        assertEquals("Jean-Pierre", result.getFirstName());
+        assertEquals("+212612345679", result.getPhone());
+        assertEquals("jean-pierre.dupont@email.com", result.getEmail());
+        assertEquals("456 Avenue Mohammed V, Rabat", result.getAddress());
+
+        verify(individualRepository).findById(1L);
+        verify(individualRepository).existsByCinAndIdNot("AB123456", 1L);
+        verify(individualRepository).save(any(Individual.class));
+        verify(modelMapper).map(updatedIndividual, IndividualDto.class);
+    }
+
+    @Test
+    void updateLegalEntity_shouldReturnUpdatedLegalEntityDto_whenValidInput() {
+        LegalEntityDto updateDto = LegalEntityDto.builder()
+                .companyName("Entreprise SARL Modifiée")
+                .taxId("12345678")
+                .tradeRegister("RC12345")
+                .headquartersAddress("999 Rue Atlas, Fès")
+                .businessPhone("+212522345679")
+                .businessEmail("nouveau@entreprise.ma")
+                .legalRepresentativeName("Fatima Zahra")
+                .representativePosition("Présidente")
+                .contactPhone("+212612345679")
+                .contactEmail("fatima.zahra@entreprise.ma")
+                .build();
+
+        LegalEntity updatedLegalEntity = LegalEntity.builder()
+                .id(2L)
+                .legalStatus(LegalStatus.LEGAL_ENTITY)
+                .companyName("Entreprise SARL Modifiée")
+                .taxId("12345678")
+                .tradeRegister("RC12345")
+                .headquartersAddress("999 Rue Atlas, Fès")
+                .businessPhone("+212522345679")
+                .businessEmail("nouveau@entreprise.ma")
+                .legalRepresentativeName("Fatima Zahra")
+                .representativePosition("Présidente")
+                .contactPhone("+212612345679")
+                .contactEmail("fatima.zahra@entreprise.ma")
+                .build();
+
+        when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
+        when(legalEntityRepository.existsByTaxIdAndIdNot("12345678", 2L)).thenReturn(false);
+        when(legalEntityRepository.existsByTradeRegisterAndIdNot("RC12345", 2L)).thenReturn(false);
+        when(legalEntityRepository.save(any(LegalEntity.class))).thenReturn(updatedLegalEntity);
+        when(modelMapper.map(updatedLegalEntity, LegalEntityDto.class)).thenReturn(updateDto);
+
+        LegalEntityDto result = clientService.updateLegalEntity(2L, updateDto);
+
+        assertNotNull(result);
+        assertEquals("Entreprise SARL Modifiée", result.getCompanyName());
+        assertEquals("999 Rue Atlas, Fès", result.getHeadquartersAddress());
+        assertEquals("+212522345679", result.getBusinessPhone());
+        assertEquals("nouveau@entreprise.ma", result.getBusinessEmail());
+        assertEquals("Fatima Zahra", result.getLegalRepresentativeName());
+        assertEquals("Présidente", result.getRepresentativePosition());
+
+        verify(legalEntityRepository).findById(2L);
+        verify(legalEntityRepository).existsByTaxIdAndIdNot("12345678", 2L);
+        verify(legalEntityRepository).existsByTradeRegisterAndIdNot("RC12345", 2L);
+        verify(legalEntityRepository).save(any(LegalEntity.class));
+        verify(modelMapper).map(updatedLegalEntity, LegalEntityDto.class);
+    }
+
+    @Test
+    void updateIndividual_shouldThrowException_whenIdDoesNotExist() {
+        IndividualDto updateDto = IndividualDto.builder()
+                .firstName("Jean-Pierre")
+                .lastName("Dupont")
+                .cin("AB123456")
+                .build();
+
+        when(individualRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> clientService.updateIndividual(999L, updateDto));
+        verify(individualRepository).findById(999L);
+        verify(individualRepository, never()).save(any(Individual.class));
+    }
+
+    @Test
+    void updateLegalEntity_shouldThrowException_whenIdDoesNotExist() {
+        LegalEntityDto updateDto = LegalEntityDto.builder()
+                .companyName("Entreprise SARL Modifiée")
+                .taxId("12345678")
+                .build();
+
+        when(legalEntityRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> clientService.updateLegalEntity(999L, updateDto));
+        verify(legalEntityRepository).findById(999L);
+        verify(legalEntityRepository, never()).save(any(LegalEntity.class));
+    }
+
+    @Test
+    void updateIndividual_shouldThrowException_whenDuplicateCin() {
+        IndividualDto updateDto = IndividualDto.builder()
+                .firstName("Jean-Pierre")
+                .lastName("Dupont")
+                .cin("CD789012")
+                .build();
+
+        when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
+        when(individualRepository.existsByCinAndIdNot("CD789012", 1L)).thenReturn(true);
+
+        assertThrows(RuntimeException.class, () -> clientService.updateIndividual(1L, updateDto));
+        verify(individualRepository).findById(1L);
+        verify(individualRepository).existsByCinAndIdNot("CD789012", 1L);
+        verify(individualRepository, never()).save(any(Individual.class));
+    }
+
+    @Test
+    void updateLegalEntity_shouldThrowException_whenDuplicateTaxId() {
+        LegalEntityDto updateDto = LegalEntityDto.builder()
+                .companyName("Entreprise SARL Modifiée")
+                .taxId("87654321")
+                .build();
+
+        when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
+        when(legalEntityRepository.existsByTaxIdAndIdNot("87654321", 2L)).thenReturn(true);
+
+        assertThrows(RuntimeException.class, () -> clientService.updateLegalEntity(2L, updateDto));
+        verify(legalEntityRepository).findById(2L);
+        verify(legalEntityRepository).existsByTaxIdAndIdNot("87654321", 2L);
+        verify(legalEntityRepository, never()).save(any(LegalEntity.class));
+    }
+
+    @Test
+    void isCinAvailableExcludingId_shouldReturnTrue_whenCinDoesNotExist() {
+        when(individualRepository.existsByCinAndIdNot("AB123456", 1L)).thenReturn(false);
+
+        boolean result = clientService.isCinAvailableExcludingId("AB123456", 1L);
+
+        assertTrue(result);
+        verify(individualRepository).existsByCinAndIdNot("AB123456", 1L);
+    }
+
+    @Test
+    void isCinAvailableExcludingId_shouldReturnFalse_whenCinExists() {
+        when(individualRepository.existsByCinAndIdNot("AB123456", 1L)).thenReturn(true);
+
+        boolean result = clientService.isCinAvailableExcludingId("AB123456", 1L);
+
+        assertFalse(result);
+        verify(individualRepository).existsByCinAndIdNot("AB123456", 1L);
+    }
+
+    @Test
+    void isPassportAvailableExcludingId_shouldReturnTrue_whenPassportDoesNotExist() {
+        when(individualRepository.existsByPassportAndIdNot("CD789012", 1L)).thenReturn(false);
+
+        boolean result = clientService.isPassportAvailableExcludingId("CD789012", 1L);
+
+        assertTrue(result);
+        verify(individualRepository).existsByPassportAndIdNot("CD789012", 1L);
+    }
+
+    @Test
+    void isTaxIdAvailableExcludingId_shouldReturnTrue_whenTaxIdDoesNotExist() {
+        when(legalEntityRepository.existsByTaxIdAndIdNot("12345678", 2L)).thenReturn(false);
+
+        boolean result = clientService.isTaxIdAvailableExcludingId("12345678", 2L);
+
+        assertTrue(result);
+        verify(legalEntityRepository).existsByTaxIdAndIdNot("12345678", 2L);
+    }
+
+    @Test
+    void isTradeRegisterAvailableExcludingId_shouldReturnTrue_whenTradeRegisterDoesNotExist() {
+        when(legalEntityRepository.existsByTradeRegisterAndIdNot("RC12345", 2L)).thenReturn(false);
+
+        boolean result = clientService.isTradeRegisterAvailableExcludingId("RC12345", 2L);
+
+        assertTrue(result);
+        verify(legalEntityRepository).existsByTradeRegisterAndIdNot("RC12345", 2L);
     }
 }

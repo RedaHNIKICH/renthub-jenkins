@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
@@ -37,9 +38,31 @@ public class ClientController {
         return ResponseEntity.status(HttpStatus.CREATED).body(savedClient);
     }
 
+    @PutMapping("/individual/update/{id}")
+    public ResponseEntity<IndividualDto> updateIndividual(@PathVariable Long id, @RequestBody IndividualDto individualDto) {
+        IndividualDto updatedClient = clientService.updateIndividual(id, individualDto);
+        return ResponseEntity.ok(updatedClient);
+    }
+
+    @PutMapping("/legal-entity/update/{id}")
+    public ResponseEntity<LegalEntityDto> updateLegalEntity(@PathVariable Long id, @RequestBody LegalEntityDto legalEntityDto) {
+        LegalEntityDto updatedClient = clientService.updateLegalEntity(id, legalEntityDto);
+        return ResponseEntity.ok(updatedClient);
+    }
+
     @GetMapping("/individual/check-cin/{cin}")
     public ResponseEntity<Map<String, Object>> checkCinAvailability(@PathVariable String cin) {
         boolean isAvailable = clientService.isCinAvailable(cin);
+        return ResponseEntity.ok(Map.of(
+                "available", isAvailable,
+                "cin", cin,
+                "message", isAvailable ? "CIN is available" : "CIN already exists"
+        ));
+    }
+
+    @GetMapping("/individual/check-cin/{cin}/exclude/{excludeId}")
+    public ResponseEntity<Map<String, Object>> checkCinAvailabilityExcludingId(@PathVariable String cin, @PathVariable Long excludeId) {
+        boolean isAvailable = clientService.isCinAvailableExcludingId(cin, excludeId);
         return ResponseEntity.ok(Map.of(
                 "available", isAvailable,
                 "cin", cin,
@@ -57,6 +80,16 @@ public class ClientController {
         ));
     }
 
+    @GetMapping("/individual/check-passport/{passport}/exclude/{excludeId}")
+    public ResponseEntity<Map<String, Object>> checkPassportAvailabilityExcludingId(@PathVariable String passport, @PathVariable Long excludeId) {
+        boolean isAvailable = clientService.isPassportAvailableExcludingId(passport, excludeId);
+        return ResponseEntity.ok(Map.of(
+                "available", isAvailable,
+                "passport", passport,
+                "message", isAvailable ? "Passport is available" : "Passport already exists"
+        ));
+    }
+
     @GetMapping("/legal-entity/check-tax-id/{taxId}")
     public ResponseEntity<Map<String, Object>> checkTaxIdAvailability(@PathVariable String taxId) {
         boolean isAvailable = clientService.isTaxIdAvailable(taxId);
@@ -67,9 +100,29 @@ public class ClientController {
         ));
     }
 
+    @GetMapping("/legal-entity/check-tax-id/{taxId}/exclude/{excludeId}")
+    public ResponseEntity<Map<String, Object>> checkTaxIdAvailabilityExcludingId(@PathVariable String taxId, @PathVariable Long excludeId) {
+        boolean isAvailable = clientService.isTaxIdAvailableExcludingId(taxId, excludeId);
+        return ResponseEntity.ok(Map.of(
+                "available", isAvailable,
+                "taxId", taxId,
+                "message", isAvailable ? "Tax ID is available" : "Tax ID already exists"
+        ));
+    }
+
     @GetMapping("/legal-entity/check-trade-register/{tradeRegister}")
     public ResponseEntity<Map<String, Object>> checkTradeRegisterAvailability(@PathVariable String tradeRegister) {
         boolean isAvailable = clientService.isTradeRegisterAvailable(tradeRegister);
+        return ResponseEntity.ok(Map.of(
+                "available", isAvailable,
+                "tradeRegister", tradeRegister,
+                "message", isAvailable ? "Trade Register is available" : "Trade Register already exists"
+        ));
+    }
+
+    @GetMapping("/legal-entity/check-trade-register/{tradeRegister}/exclude/{excludeId}")
+    public ResponseEntity<Map<String, Object>> checkTradeRegisterAvailabilityExcludingId(@PathVariable String tradeRegister, @PathVariable Long excludeId) {
+        boolean isAvailable = clientService.isTradeRegisterAvailableExcludingId(tradeRegister, excludeId);
         return ResponseEntity.ok(Map.of(
                 "available", isAvailable,
                 "tradeRegister", tradeRegister,
