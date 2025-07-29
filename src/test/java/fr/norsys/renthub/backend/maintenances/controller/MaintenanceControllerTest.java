@@ -349,4 +349,76 @@ class MaintenanceControllerTest {
 
         verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
     }
+
+    @Test
+    @DisplayName("Should return maintenances for existing vehicle - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnMaintenancesForExistingVehicle() throws Exception {
+        Long vehicleId = 1L;
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto);
+
+        when(maintenanceService.getMaintenancesByVehicleId(vehicleId)).thenReturn(maintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/vehicle/{vehicleId}", vehicleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Annual revision"))
+                .andExpect(jsonPath("$[0].description").value("Complete fleet vehicle revision"))
+                .andExpect(jsonPath("$[0].totalAmount").value(2500.50))
+                .andExpect(jsonPath("$[0].status").value("SCHEDULED"))
+                .andExpect(jsonPath("$[0].vehicles[0].id").value(1L))
+                .andExpect(jsonPath("$[0].vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$[0].providers[0].id").value(1L))
+                .andExpect(jsonPath("$[0].providers[0].name").value("Atlas Garage"));
+
+        verify(maintenanceService, times(1)).getMaintenancesByVehicleId(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should return maintenances for existing vehicle - USER")
+    @WithMockUser(roles = "USER")
+    void shouldReturnMaintenancesForExistingVehicleAsUser() throws Exception {
+        Long vehicleId = 1L;
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto);
+
+        when(maintenanceService.getMaintenancesByVehicleId(vehicleId)).thenReturn(maintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/vehicle/{vehicleId}", vehicleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Annual revision"));
+
+        verify(maintenanceService, times(1)).getMaintenancesByVehicleId(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when vehicle has no maintenances")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnEmptyListWhenVehicleHasNoMaintenances() throws Exception {
+        Long vehicleId = 1L;
+        List<MaintenanceDto> emptyMaintenances = Arrays.asList();
+
+        when(maintenanceService.getMaintenancesByVehicleId(vehicleId)).thenReturn(emptyMaintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/vehicle/{vehicleId}", vehicleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verify(maintenanceService, times(1)).getMaintenancesByVehicleId(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when vehicle does not exist")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenVehicleDoesNotExist() throws Exception {
+        Long vehicleId = 999L;
+
+        when(maintenanceService.getMaintenancesByVehicleId(vehicleId))
+                .thenThrow(new VehicleNotFoundException("Vehicle with id 999 not found"));
+
+        mockMvc.perform(get("/v1/api/maintenance/vehicle/{vehicleId}", vehicleId))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).getMaintenancesByVehicleId(vehicleId);
+    }
 }
