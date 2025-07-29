@@ -83,4 +83,15 @@ public class MaintenanceService {
         }
         return maintenanceDto;
     }
+
+    public List<MaintenanceDto> getMaintenancesByVehicleId(Long vehicleId) {
+        if (!vehicleRepository.existsById(vehicleId)) {
+            throw new VehicleNotFoundException("Vehicle with id " + vehicleId + " not found");
+        }
+        
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+        return maintenances.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
 }
