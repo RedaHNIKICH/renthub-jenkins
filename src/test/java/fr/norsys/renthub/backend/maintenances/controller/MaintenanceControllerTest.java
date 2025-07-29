@@ -1,0 +1,233 @@
+package fr.norsys.renthub.backend.maintenances.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
+import fr.norsys.renthub.backend.providers.dto.ProviderDto;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("Maintenance Controller Tests")
+class MaintenanceControllerTest {
+
+    private MockMvc mockMvc;
+
+    @Mock
+    private MaintenanceService maintenanceService;
+
+    @InjectMocks
+    private MaintenanceController maintenanceController;
+
+    private ObjectMapper objectMapper;
+    private MaintenanceDto maintenanceDto;
+    private VehicleDto vehicleDto1, vehicleDto2;
+    private ProviderDto providerDto1, providerDto2;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(maintenanceController).build();
+        objectMapper = new ObjectMapper();
+        objectMapper.findAndRegisterModules();
+
+        vehicleDto1 = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("A-123-B")
+                .brand("Toyota")
+                .build();
+
+        vehicleDto2 = VehicleDto.builder()
+                .id(2L)
+                .plateNumber("C-456-D")
+                .brand("Honda")
+                .build();
+
+        providerDto1 = ProviderDto.builder()
+                .id(1L)
+                .name("Atlas Garage")
+                .email("contact@atlasgarage.ma")
+                .phone("+212661234567")
+                .build();
+
+        providerDto2 = ProviderDto.builder()
+                .id(2L)
+                .name("Auto Service")
+                .email("info@autoservice.ma")
+                .phone("+212662345678")
+                .build();
+
+        maintenanceDto = MaintenanceDto.builder()
+                .id(1L)
+                .name("Annual revision")
+                .description("Complete fleet vehicle revision")
+                .totalAmount(new BigDecimal("2500.50"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1, providerDto2))
+                .build();
+    }
+
+    @Test
+    @DisplayName("Should create maintenance successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldCreateMaintenanceSuccessfully() throws Exception {
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(maintenanceDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(maintenanceDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.name").value("Annual revision"))
+                .andExpect(jsonPath("$.description").value("Complete fleet vehicle revision"))
+                .andExpect(jsonPath("$.totalAmount").value(2500.50))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.vehicles[0].id").value(1L))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.vehicles[1].id").value(2L))
+                .andExpect(jsonPath("$.vehicles[1].plateNumber").value("C-456-D"))
+                .andExpect(jsonPath("$.providers[0].id").value(1L))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$.providers[1].id").value(2L))
+                .andExpect(jsonPath("$.providers[1].name").value("Auto Service"));
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should create maintenance with minimal vehicle and provider info")
+    @WithMockUser(roles = "ADMIN")
+    void shouldCreateMaintenanceWithMinimalInfo() throws Exception {
+        VehicleDto minimalVehicle1 = VehicleDto.builder().id(1L).build();
+        VehicleDto minimalVehicle2 = VehicleDto.builder().id(2L).build();
+        ProviderDto minimalProvider = ProviderDto.builder().id(1L).build();
+
+        MaintenanceDto inputDto = MaintenanceDto.builder()
+                .name("Simple maintenance")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList(minimalVehicle1, minimalVehicle2))
+                .providers(Arrays.asList(minimalProvider))
+                .build();
+
+        MaintenanceDto responseDto = MaintenanceDto.builder()
+                .id(1L)
+                .name("Simple maintenance")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1))
+                .build();
+
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(responseDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(inputDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Simple maintenance"))
+                .andExpect(jsonPath("$.totalAmount").value(1000.00))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"));
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should create simple maintenance without relations")
+    @WithMockUser(roles = "ADMIN")
+    void shouldCreateSimpleMaintenanceWithoutRelations() throws Exception {
+        MaintenanceDto simpleDto = MaintenanceDto.builder()
+                .name("Simple maintenance")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(simpleDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(simpleDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Simple maintenance"))
+                .andExpect(jsonPath("$.totalAmount").value(1000.00))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should return error when vehicle not found")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnErrorWhenVehicleNotFound() throws Exception {
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class)))
+                .thenThrow(new VehicleNotFoundException("One or more specified vehicles do not exist"));
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(maintenanceDto)))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should handle empty vehicles and providers lists")
+    @WithMockUser(roles = "ADMIN")
+    void shouldHandleEmptyLists() throws Exception {
+        MaintenanceDto emptyListsDto = MaintenanceDto.builder()
+                .name("Maintenance without relations")
+                .description("Test maintenance")
+                .totalAmount(new BigDecimal("500.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Arrays.asList())
+                .providers(Arrays.asList())
+                .build();
+
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(emptyListsDto);
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(emptyListsDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Maintenance without relations"))
+                .andExpect(jsonPath("$.vehicles").isEmpty())
+                .andExpect(jsonPath("$.providers").isEmpty());
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+}
