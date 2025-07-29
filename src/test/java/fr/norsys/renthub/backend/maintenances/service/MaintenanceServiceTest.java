@@ -437,6 +437,62 @@ class MaintenanceServiceTest {
     }
 
     @Test
+    @DisplayName("Should return maintenances for existing vehicle")
+    void shouldReturnMaintenancesForExistingVehicle() {
+        Long vehicleId = 1L;
+        List<Maintenance> maintenances = Arrays.asList(maintenance);
+        List<MaintenanceDto> expectedDtos = Arrays.asList(maintenanceDto);
+
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
+        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(maintenances);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        List<MaintenanceDto> result = maintenanceService.getMaintenancesByVehicleId(vehicleId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getName()).isEqualTo("Annual revision");
+        verify(vehicleRepository, times(1)).existsById(vehicleId);
+        verify(maintenanceRepository, times(1)).findByVehicleId(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when vehicle has no maintenances")
+    void shouldReturnEmptyListWhenVehicleHasNoMaintenances() {
+        Long vehicleId = 1L;
+        List<Maintenance> emptyMaintenances = Collections.emptyList();
+
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
+        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(emptyMaintenances);
+
+        List<MaintenanceDto> result = maintenanceService.getMaintenancesByVehicleId(vehicleId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).isEmpty();
+        verify(vehicleRepository, times(1)).existsById(vehicleId);
+        verify(maintenanceRepository, times(1)).findByVehicleId(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should throw VehicleNotFoundException when vehicle does not exist")
+    void shouldThrowVehicleNotFoundExceptionWhenVehicleDoesNotExist() {
+        Long vehicleId = 999L;
+
+        when(vehicleRepository.existsById(vehicleId)).thenReturn(false);
+
+        assertThatThrownBy(() -> maintenanceService.getMaintenancesByVehicleId(vehicleId))
+                .isInstanceOf(VehicleNotFoundException.class)
+                .hasMessage("Vehicle with id 999 not found");
+
+        verify(vehicleRepository, times(1)).existsById(vehicleId);
+        verify(maintenanceRepository, never()).findByVehicleId(any());
+    }
+
+    @Test
     void getVehiclesByMaintenanceId_shouldReturnVehicles_whenMaintenanceExists() {
         Long maintenanceId = 1L;
         Maintenance maintenance = new Maintenance();
