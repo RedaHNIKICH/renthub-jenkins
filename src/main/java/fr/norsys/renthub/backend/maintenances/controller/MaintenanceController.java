@@ -2,6 +2,7 @@ package fr.norsys.renthub.backend.maintenances.controller;
 
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
+import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
 @RestController
@@ -28,6 +28,13 @@ public class MaintenanceController {
     public ResponseEntity<MaintenanceDto> saveMaintenance(@Valid @RequestBody MaintenanceDto maintenanceDto) {
         MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
+    }
+
+    @GetMapping("/{maintenanceId}/providers")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<ProviderDto>> getMaintenanceProviders(@PathVariable Long maintenanceId) {
+        List<ProviderDto> providers = maintenanceService.getMaintenanceProviders(maintenanceId);
+        return ResponseEntity.ok(providers);
     }
 
     @GetMapping("/vehicle/{vehicleId}")

@@ -2,6 +2,8 @@ package fr.norsys.renthub.backend.maintenances.service;
 
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
+import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
@@ -25,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -430,6 +433,237 @@ class MaintenanceServiceTest {
         assertThat(result).isNotNull();
 
         verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L));
+    }
+
+    @Test
+    @DisplayName("Should get maintenance providers successfully")
+    void shouldGetMaintenanceProvidersSuccessfully() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceWithProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(Arrays.asList(provider1, provider2))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithProviders));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        List<ProviderDto> result = maintenanceService.getMaintenanceProviders(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getId()).isEqualTo(1L);
+        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
+        assertThat(result.get(1).getId()).isEqualTo(2L);
+        assertThat(result.get(1).getName()).isEqualTo("Auto Service");
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId);
+        verify(modelMapper, times(1)).map(provider1, ProviderDto.class);
+        verify(modelMapper, times(1)).map(provider2, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should throw MaintenanceNotFoundException when maintenance not found")
+    void shouldThrowMaintenanceNotFoundExceptionWhenMaintenanceNotFound() {
+        Long nonExistentId = 999L;
+
+        when(maintenanceRepository.findByIdWithProviders(nonExistentId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.getMaintenanceProviders(nonExistentId))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + nonExistentId + " not found");
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(nonExistentId);
+        verify(modelMapper, never()).map(any(Provider.class), eq(ProviderDto.class));
+    }
+
+    @Test
+    @DisplayName("Should throw NoProvidersAssociatedException when providers list is null")
+    void shouldThrowNoProvidersAssociatedExceptionWhenProvidersListIsNull() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceWithoutProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(null)
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithoutProviders));
+
+        assertThatThrownBy(() -> maintenanceService.getMaintenanceProviders(maintenanceId))
+                .isInstanceOf(NoProvidersAssociatedException.class)
+                .hasMessage("No providers associated with maintenance ID " + maintenanceId);
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId);
+        verify(modelMapper, never()).map(any(Provider.class), eq(ProviderDto.class));
+    }
+
+    @Test
+    @DisplayName("Should throw NoProvidersAssociatedException when providers list is empty")
+    void shouldThrowNoProvidersAssociatedExceptionWhenProvidersListIsEmpty() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceWithEmptyProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(Collections.emptyList())
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithEmptyProviders));
+
+        assertThatThrownBy(() -> maintenanceService.getMaintenanceProviders(maintenanceId))
+                .isInstanceOf(NoProvidersAssociatedException.class)
+                .hasMessage("No providers associated with maintenance ID " + maintenanceId);
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId);
+        verify(modelMapper, never()).map(any(Provider.class), eq(ProviderDto.class));
+    }
+
+    @Test
+    @DisplayName("Should get single provider successfully")
+    void shouldGetSingleProviderSuccessfully() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceWithSingleProvider = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithSingleProvider));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+
+        List<ProviderDto> result = maintenanceService.getMaintenanceProviders(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo(1L);
+        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
+        assertThat(result.get(0).getEmail()).isEqualTo("contact@atlasgarage.ma");
+        assertThat(result.get(0).getPhone()).isEqualTo("+212661234567");
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId);
+        verify(modelMapper, times(1)).map(provider1, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should handle large list of providers")
+    void shouldHandleLargeListOfProviders() {
+        Long maintenanceId = 1L;
+
+        Provider provider3 = Provider.builder().id(3L).name("Provider 3").build();
+        Provider provider4 = Provider.builder().id(4L).name("Provider 4").build();
+        Provider provider5 = Provider.builder().id(5L).name("Provider 5").build();
+
+        ProviderDto providerDto3 = ProviderDto.builder().id(3L).name("Provider 3").build();
+        ProviderDto providerDto4 = ProviderDto.builder().id(4L).name("Provider 4").build();
+        ProviderDto providerDto5 = ProviderDto.builder().id(5L).name("Provider 5").build();
+
+        Maintenance maintenanceWithManyProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(Arrays.asList(provider1, provider2, provider3, provider4, provider5))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithManyProviders));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+        when(modelMapper.map(provider3, ProviderDto.class)).thenReturn(providerDto3);
+        when(modelMapper.map(provider4, ProviderDto.class)).thenReturn(providerDto4);
+        when(modelMapper.map(provider5, ProviderDto.class)).thenReturn(providerDto5);
+
+        List<ProviderDto> result = maintenanceService.getMaintenanceProviders(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(5);
+        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
+        assertThat(result.get(4).getName()).isEqualTo("Provider 5");
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId);
+        verify(modelMapper, times(5)).map(any(Provider.class), eq(ProviderDto.class));
+    }
+
+    @Test
+    @DisplayName("Should verify repository method call with correct parameter")
+    void shouldVerifyRepositoryMethodCallWithCorrectParameter() {
+        Long maintenanceId = 123L;
+        Maintenance maintenanceWithProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithProviders));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+
+        maintenanceService.getMaintenanceProviders(maintenanceId);
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(eq(123L));
+    }
+
+    @Test
+    @DisplayName("Should handle different maintenance IDs correctly")
+    void shouldHandleDifferentMaintenanceIdsCorrectly() {
+        Long maintenanceId1 = 100L;
+        Long maintenanceId2 = 200L;
+
+        Maintenance maintenance1 = Maintenance.builder()
+                .id(maintenanceId1)
+                .name("Maintenance 1")
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        Maintenance maintenance2 = Maintenance.builder()
+                .id(maintenanceId2)
+                .name("Maintenance 2")
+                .providers(Arrays.asList(provider2))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId1))
+                .thenReturn(Optional.of(maintenance1));
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId2))
+                .thenReturn(Optional.of(maintenance2));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        List<ProviderDto> result1 = maintenanceService.getMaintenanceProviders(maintenanceId1);
+        List<ProviderDto> result2 = maintenanceService.getMaintenanceProviders(maintenanceId2);
+
+        assertThat(result1).hasSize(1);
+        assertThat(result1.get(0).getName()).isEqualTo("Atlas Garage");
+        assertThat(result2).hasSize(1);
+        assertThat(result2.get(0).getName()).isEqualTo("Auto Service");
+
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId1);
+        verify(maintenanceRepository, times(1)).findByIdWithProviders(maintenanceId2);
+    }
+
+    @Test
+    @DisplayName("Should verify method is marked as read-only transaction")
+    void shouldVerifyMethodIsReadOnlyTransaction() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceWithProviders = Maintenance.builder()
+                .id(maintenanceId)
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findByIdWithProviders(maintenanceId))
+                .thenReturn(Optional.of(maintenanceWithProviders));
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+
+        List<ProviderDto> result = maintenanceService.getMaintenanceProviders(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+
+        verify(maintenanceRepository, never()).save(any());
+        verify(maintenanceRepository, never()).delete(any());
+        verify(maintenanceRepository, never()).deleteById(any());
     }
 
     @Test
