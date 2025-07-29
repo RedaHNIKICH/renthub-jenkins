@@ -1,6 +1,8 @@
 package fr.norsys.renthub.backend.maintenances.service;
 
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
+import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
@@ -16,6 +18,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -69,6 +72,25 @@ public class MaintenanceService {
         Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
             .orElseThrow(() -> new RuntimeException("Maintenance with ID " + maintenanceId + " not found"));
         return maintenance.getVehicles();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProviderDto> getMaintenanceProviders(Long maintenanceId) {
+        Optional<Maintenance> maintenanceOptional = maintenanceRepository.findByIdWithProviders(maintenanceId);
+
+        if (maintenanceOptional.isEmpty()) {
+            throw new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found");
+        }
+
+        Maintenance maintenance = maintenanceOptional.get();
+
+        if (maintenance.getProviders() == null || maintenance.getProviders().isEmpty()) {
+            throw new NoProvidersAssociatedException("No providers associated with maintenance ID " + maintenanceId);
+        }
+
+        return maintenance.getProviders().stream()
+                .map(provider -> modelMapper.map(provider, ProviderDto.class))
+                .collect(Collectors.toList());
     }
 
     private MaintenanceDto convertToDto(Maintenance maintenance) {

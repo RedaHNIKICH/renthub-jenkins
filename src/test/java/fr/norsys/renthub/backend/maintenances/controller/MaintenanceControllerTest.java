@@ -3,6 +3,8 @@ package fr.norsys.renthub.backend.maintenances.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
+import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
@@ -239,6 +241,121 @@ class MaintenanceControllerTest {
                 .andExpect(jsonPath("$.providers").isEmpty());
 
         verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+
+    @Test
+    @DisplayName("Should get maintenance providers successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetMaintenanceProvidersSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+        List<ProviderDto> providers = Arrays.asList(providerDto1, providerDto2);
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId)).thenReturn(providers);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$[0].email").value("contact@atlasgarage.ma"))
+                .andExpect(jsonPath("$[0].phone").value("+212661234567"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].name").value("Auto Service"))
+                .andExpect(jsonPath("$[1].email").value("info@autoservice.ma"))
+                .andExpect(jsonPath("$[1].phone").value("+212662345678"));
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance providers successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetMaintenanceProvidersSuccessfullyAsAdmin() throws Exception {
+        Long maintenanceId = 1L;
+        List<ProviderDto> providers = Arrays.asList(providerDto1);
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId)).thenReturn(providers);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"));
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
+    }
+
+
+    @Test
+    @DisplayName("Should handle different maintenance IDs correctly")
+    @WithMockUser(roles = "USER")
+    void shouldHandleDifferentMaintenanceIds() throws Exception {
+        Long maintenanceId1 = 100L;
+        Long maintenanceId2 = 200L;
+
+        List<ProviderDto> providers1 = Arrays.asList(providerDto1);
+        List<ProviderDto> providers2 = Arrays.asList(providerDto2);
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId1)).thenReturn(providers1);
+        when(maintenanceService.getMaintenanceProviders(maintenanceId2)).thenReturn(providers2);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"));
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Auto Service"));
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId1);
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId2);
+    }
+
+    @Test
+    @DisplayName("Should return empty array when maintenance has no providers (alternative behavior)")
+    @WithMockUser(roles = "USER")
+    void shouldReturnEmptyArrayWhenNoProviders() throws Exception {
+        Long maintenanceId = 1L;
+        List<ProviderDto> emptyProviders = Arrays.asList();
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId)).thenReturn(emptyProviders);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should handle large provider lists")
+    @WithMockUser(roles = "ADMIN")
+    void shouldHandleLargeProviderLists() throws Exception {
+        Long maintenanceId = 1L;
+
+        List<ProviderDto> largeProviderList = Arrays.asList(
+                providerDto1, providerDto2,
+                ProviderDto.builder().id(3L).name("Provider 3").email("provider3@test.ma").phone("+212663333333").build(),
+                ProviderDto.builder().id(4L).name("Provider 4").email("provider4@test.ma").phone("+212664444444").build(),
+                ProviderDto.builder().id(5L).name("Provider 5").email("provider5@test.ma").phone("+212665555555").build()
+        );
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId)).thenReturn(largeProviderList);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$[4].name").value("Provider 5"));
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
     }
 
     @Test
