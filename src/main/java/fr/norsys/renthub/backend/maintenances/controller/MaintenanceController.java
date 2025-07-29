@@ -7,10 +7,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.model.Vehicle;
+import org.modelmapper.ModelMapper;
 
 
 @RestController
@@ -19,11 +28,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class MaintenanceController {
 
     private final MaintenanceService maintenanceService;
+    private final ModelMapper modelMapper;
 
     @PostMapping("/save")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MaintenanceDto> saveMaintenance(@Valid @RequestBody MaintenanceDto maintenanceDto) {
         MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
+    }
+
+    @GetMapping("/{maintenanceId}/vehicles")
+    public ResponseEntity<List<VehicleDto>> getVehiclesByMaintenance(@PathVariable Long maintenanceId) {
+        List<Vehicle> vehicles = maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
+        List<VehicleDto> vehicleDtos = vehicles.stream()
+            .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(vehicleDtos);
     }
 }
