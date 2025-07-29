@@ -2,8 +2,15 @@ package fr.norsys.renthub.backend.maintenances.repository;
 
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 @Repository
 public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> {
+    
+    @Query("SELECT m FROM Maintenance m JOIN m.vehicles v WHERE v.id = :vehicleId")
+    List<Maintenance> findByVehicleId(@Param("vehicleId") Long vehicleId);
 }
