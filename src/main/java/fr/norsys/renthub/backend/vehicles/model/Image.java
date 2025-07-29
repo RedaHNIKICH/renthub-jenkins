@@ -25,6 +25,8 @@ public class Image {
     private Long id;
 
     private String filePath;
+    
+    private String type;
 
     @ManyToOne
     @JoinColumn(name = "vehicle_id")
