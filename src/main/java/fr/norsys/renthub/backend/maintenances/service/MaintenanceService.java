@@ -68,6 +68,12 @@ public class MaintenanceService {
         return convertToDto(savedMaintenance);
     }
 
+    public List<Vehicle> getVehiclesByMaintenanceId(Long maintenanceId) {
+        Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
+            .orElseThrow(() -> new RuntimeException("Maintenance with ID " + maintenanceId + " not found"));
+        return maintenance.getVehicles();
+    }
+
     @Transactional(readOnly = true)
     public List<ProviderDto> getMaintenanceProviders(Long maintenanceId) {
         Optional<Maintenance> maintenanceOptional = maintenanceRepository.findByIdWithProviders(maintenanceId);

@@ -37,6 +37,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.argThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Service Tests")
@@ -720,5 +723,37 @@ class MaintenanceServiceTest {
 
         verify(vehicleRepository, times(1)).existsById(vehicleId);
         verify(maintenanceRepository, never()).findByVehicleId(any());
+    }
+
+    @Test
+    void getVehiclesByMaintenanceId_shouldReturnVehicles_whenMaintenanceExists() {
+        Long maintenanceId = 1L;
+        Maintenance maintenance = new Maintenance();
+        Vehicle vehicle1 = new Vehicle();
+        vehicle1.setId(10L);
+        Vehicle vehicle2 = new Vehicle();
+        vehicle2.setId(20L);
+        maintenance.setVehicles(List.of(vehicle1, vehicle2));
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenance));
+
+        List<Vehicle> result = maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals(10L, result.get(0).getId());
+        assertEquals(20L, result.get(1).getId());
+        verify(maintenanceRepository).findById(maintenanceId);
+    }
+
+    @Test
+    void getVehiclesByMaintenanceId_shouldThrowException_whenMaintenanceNotFound() {
+        Long maintenanceId = 99L;
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> {
+            maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
+        });
+        verify(maintenanceRepository).findById(maintenanceId);
     }
 }

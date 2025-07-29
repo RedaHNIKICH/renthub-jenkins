@@ -33,6 +33,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import fr.norsys.renthub.backend.vehicles.model.Vehicle;
+import java.util.List;
+import org.modelmapper.ModelMapper;
+import static org.mockito.ArgumentMatchers.eq;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Controller Tests")
@@ -42,6 +47,9 @@ class MaintenanceControllerTest {
 
     @Mock
     private MaintenanceService maintenanceService;
+
+    @Mock
+    private ModelMapper modelMapper;
 
     @InjectMocks
     private MaintenanceController maintenanceController;
@@ -420,5 +428,25 @@ class MaintenanceControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(maintenanceService, times(1)).getMaintenancesByVehicleId(vehicleId);
+    }
+
+    @Test
+    void should_get_vehicles_by_maintenance() throws Exception {
+        Long maintenanceId = 1L;
+        Vehicle vehicle1 = new Vehicle();
+        vehicle1.setId(10L);
+        Vehicle vehicle2 = new Vehicle();
+        vehicle2.setId(20L);
+
+        when(maintenanceService.getVehiclesByMaintenanceId(maintenanceId)).thenReturn(List.of(vehicle1, vehicle2));
+        when(modelMapper.map(any(Vehicle.class), eq(VehicleDto.class)))
+            .thenReturn(VehicleDto.builder().id(10L).build(), VehicleDto.builder().id(20L).build());
+
+        mockMvc.perform(get("/v1/api/maintenance/1/vehicles"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(10L))
+            .andExpect(jsonPath("$[1].id").value(20L));
+
+        verify(maintenanceService).getVehiclesByMaintenanceId(maintenanceId);
     }
 }

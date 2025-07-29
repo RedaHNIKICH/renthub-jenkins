@@ -15,6 +15,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
+import java.util.stream.Collectors;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.model.Vehicle;
+import org.modelmapper.ModelMapper;
 
 @RestController
 @RequestMapping("/v1/api/maintenance")
@@ -22,12 +26,21 @@ import java.util.List;
 public class MaintenanceController {
 
     private final MaintenanceService maintenanceService;
+    private final ModelMapper modelMapper;
 
     @PostMapping("/save")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MaintenanceDto> saveMaintenance(@Valid @RequestBody MaintenanceDto maintenanceDto) {
         MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
+    }
+    @GetMapping("/{maintenanceId}/vehicles")
+    public ResponseEntity<List<VehicleDto>> getVehiclesByMaintenance(@PathVariable Long maintenanceId) {
+        List<Vehicle> vehicles = maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
+        List<VehicleDto> vehicleDtos = vehicles.stream()
+            .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(vehicleDtos);
     }
 
     @GetMapping("/{maintenanceId}/providers")
@@ -42,5 +55,6 @@ public class MaintenanceController {
     public ResponseEntity<List<MaintenanceDto>> getMaintenancesByVehicleId(@PathVariable Long vehicleId) {
         List<MaintenanceDto> maintenances = maintenanceService.getMaintenancesByVehicleId(vehicleId);
         return ResponseEntity.ok(maintenances);
+
     }
 }
