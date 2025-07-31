@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.time.LocalDateTime;
 
 @Data
 @AllArgsConstructor
@@ -11,7 +12,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class ClientListDto {
     private Long id;
-    private String legalStatus; 
+    private String legalStatus;
     private String cin;
     private String passport;
     private String firstName;
@@ -23,4 +24,6 @@ public class ClientListDto {
     private String companyName;
     private String businessPhone;
     private String businessEmail;
-} 
+    private Boolean archived;
+    private LocalDateTime archivedAt;
+}

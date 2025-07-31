@@ -18,6 +18,8 @@ public class LegalEntityDto {
     private LegalStatus legalStatus;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Boolean archived;
+    private LocalDateTime archivedAt;
 
     private String companyName;
     private String taxId;

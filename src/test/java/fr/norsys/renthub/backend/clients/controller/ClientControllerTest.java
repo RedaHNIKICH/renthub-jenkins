@@ -27,10 +27,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import fr.norsys.renthub.backend.clients.exceptions.ClientNotFoundException;
+import fr.norsys.renthub.backend.clients.exceptions.ClientAlreadyArchivedException;
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
+import java.util.Collections;
 
 @ExtendWith(MockitoExtension.class)
 class ClientControllerTest {
@@ -70,6 +75,7 @@ class ClientControllerTest {
                 .address("789 Rue Hassan II, Rabat 10000, Maroc")
                 .drivingLicense(true)
                 .licenseExpiryDate(LocalDate.of(2027, 8, 30))
+                .archived(false)
                 .build();
 
         legalEntityDto = LegalEntityDto.builder()
@@ -87,6 +93,7 @@ class ClientControllerTest {
                 .representativePosition("PDG")
                 .contactPhone("+212661122334")
                 .contactEmail("f.elalami@atlastech.ma")
+                .archived(false)
                 .build();
     }
 
@@ -137,6 +144,7 @@ class ClientControllerTest {
                 .lastName("Alami")
                 .cin("AB123456")
                 .email("mohamed.alami@gmail.com")
+                .archived(false)
                 .build();
 
         IndividualDto individual2 = IndividualDto.builder()
@@ -146,6 +154,7 @@ class ClientControllerTest {
                 .lastName("Benali")
                 .cin("CD789012")
                 .email("ahmed.benali@gmail.com")
+                .archived(false)
                 .build();
 
         List<IndividualDto> individuals = Arrays.asList(individual1, individual2);
@@ -174,6 +183,7 @@ class ClientControllerTest {
                 .companyName("Atlas Tech SARL")
                 .taxId("98765432")
                 .tradeRegister("RC987654")
+                .archived(false)
                 .build();
 
         LegalEntityDto entity2 = LegalEntityDto.builder()
@@ -182,6 +192,7 @@ class ClientControllerTest {
                 .companyName("Norsys Maroc")
                 .taxId("12345678")
                 .tradeRegister("RC123456")
+                .archived(false)
                 .build();
 
         List<LegalEntityDto> legalEntities = Arrays.asList(entity1, entity2);
@@ -200,6 +211,230 @@ class ClientControllerTest {
         verify(clientService).getAllLegalEntities();
     }
 
+
+    @Test
+    void should_archive_client_successfully() throws Exception {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Client archived successfully");
+        response.put("clientId", 1L);
+        response.put("archivedAt", testDateTime);
+
+        when(clientService.archiveClient(1L)).thenReturn(response);
+
+        mockMvc.perform(put("/v1/api/client/archive/1"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Client archived successfully"))
+                .andExpect(jsonPath("$.clientId").value(1L))
+                .andExpect(jsonPath("$.archivedAt").exists());
+
+        verify(clientService).archiveClient(1L);
+    }
+
+    @Test
+    void should_unarchive_client_successfully() throws Exception {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Client unarchived successfully");
+        response.put("clientId", 1L);
+
+        when(clientService.unarchiveClient(1L)).thenReturn(response);
+
+        mockMvc.perform(put("/v1/api/client/unarchive/1"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Client unarchived successfully"))
+                .andExpect(jsonPath("$.clientId").value(1L));
+
+        verify(clientService).unarchiveClient(1L);
+    }
+
+    @Test
+    void should_return_client_not_found_when_archiving_non_existing_client() throws Exception {
+        when(clientService.archiveClient(999L))
+                .thenThrow(new ClientNotFoundException("Client not found with ID: 999"));
+
+        mockMvc.perform(put("/v1/api/client/archive/999"))
+                .andDo(print())
+                .andExpect(status().isNotFound());
+
+        verify(clientService).archiveClient(999L);
+    }
+
+    @Test
+    void should_return_conflict_when_archiving_already_archived_client() throws Exception {
+        when(clientService.archiveClient(1L))
+                .thenThrow(new ClientAlreadyArchivedException(1L));
+
+        mockMvc.perform(put("/v1/api/client/archive/1"))
+                .andDo(print())
+                .andExpect(status().isConflict());
+
+        verify(clientService).archiveClient(1L);
+    }
+
+    @Test
+    void should_return_error_when_unarchiving_non_existing_client() throws Exception {
+        when(clientService.unarchiveClient(999L))
+                .thenThrow(new ClientNotFoundException("Client not found with ID: 999"));
+
+        mockMvc.perform(put("/v1/api/client/unarchive/999"))
+                .andDo(print())
+                .andExpect(status().isNotFound());
+
+        verify(clientService).unarchiveClient(999L);
+    }
+
+    @Test
+    void should_get_archived_individuals_successfully() throws Exception {
+        IndividualDto archivedIndividual = IndividualDto.builder()
+                .id(1L)
+                .legalStatus(LegalStatus.INDIVIDUAL)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .archived(true)
+                .archivedAt(testDateTime)
+                .build();
+
+        List<IndividualDto> archivedIndividuals = Arrays.asList(archivedIndividual);
+        when(clientService.getArchivedIndividuals()).thenReturn(archivedIndividuals);
+
+        mockMvc.perform(get("/v1/api/client/archived/individuals"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].firstName").value("Mohamed"))
+                .andExpect(jsonPath("$[0].archived").value(true))
+                .andExpect(jsonPath("$[0].archivedAt").exists());
+
+        verify(clientService).getArchivedIndividuals();
+    }
+
+    @Test
+    void should_get_archived_legal_entities_successfully() throws Exception {
+        LegalEntityDto archivedEntity = LegalEntityDto.builder()
+                .id(2L)
+                .legalStatus(LegalStatus.LEGAL_ENTITY)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .archived(true)
+                .archivedAt(testDateTime)
+                .build();
+
+        List<LegalEntityDto> archivedEntities = Arrays.asList(archivedEntity);
+        when(clientService.getArchivedLegalEntities()).thenReturn(archivedEntities);
+
+        mockMvc.perform(get("/v1/api/client/archived/legal-entities"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(1))
+                .andExpect(jsonPath("$[0].id").value(2L))
+                .andExpect(jsonPath("$[0].companyName").value("Atlas Tech SARL"))
+                .andExpect(jsonPath("$[0].archived").value(true))
+                .andExpect(jsonPath("$[0].archivedAt").exists());
+
+        verify(clientService).getArchivedLegalEntities();
+    }
+
+    @Test
+    void should_get_all_archived_clients_successfully() throws Exception {
+        ClientListDto archivedIndividual = ClientListDto.builder()
+                .id(1L)
+                .legalStatus("INDIVIDUAL")
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .archived(true)
+                .archivedAt(testDateTime)
+                .build();
+
+        ClientListDto archivedEntity = ClientListDto.builder()
+                .id(2L)
+                .legalStatus("LEGAL_ENTITY")
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .archived(true)
+                .archivedAt(testDateTime)
+                .build();
+
+        List<ClientListDto> archivedClients = Arrays.asList(archivedIndividual, archivedEntity);
+        when(clientService.getArchivedClients()).thenReturn(archivedClients);
+
+        mockMvc.perform(get("/v1/api/client/archived/all"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(2))
+                .andExpect(jsonPath("$[0].legalStatus").value("INDIVIDUAL"))
+                .andExpect(jsonPath("$[0].archived").value(true))
+                .andExpect(jsonPath("$[1].legalStatus").value("LEGAL_ENTITY"))
+                .andExpect(jsonPath("$[1].archived").value(true));
+
+        verify(clientService).getArchivedClients();
+    }
+
+    @Test
+    void should_return_empty_list_when_no_archived_individuals_found() throws Exception {
+        when(clientService.getArchivedIndividuals()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/v1/api/client/archived/individuals"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(0));
+
+        verify(clientService).getArchivedIndividuals();
+    }
+
+    @Test
+    void should_return_empty_list_when_no_archived_legal_entities_found() throws Exception {
+        when(clientService.getArchivedLegalEntities()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/v1/api/client/archived/legal-entities"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(0));
+
+        verify(clientService).getArchivedLegalEntities();
+    }
+
+    @Test
+    void should_return_empty_list_when_no_archived_clients_found() throws Exception {
+        when(clientService.getArchivedClients()).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/v1/api/client/archived/all"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size()").value(0));
+
+        verify(clientService).getArchivedClients();
+    }
+
+    @Test
+    void should_handle_archive_client_with_invalid_id_format() throws Exception {
+        mockMvc.perform(put("/v1/api/client/archive/invalid"))
+                .andDo(print())
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void should_handle_unarchive_client_with_invalid_id_format() throws Exception {
+        mockMvc.perform(put("/v1/api/client/unarchive/invalid"))
+                .andDo(print())
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void should_get_clients_by_individual_legal_status() throws Exception {
         List<IndividualDto> individuals = Arrays.asList(
@@ -208,6 +443,7 @@ class ClientControllerTest {
                         .firstName("Mohamed")
                         .lastName("Alami")
                         .cin("AB123456")
+                        .archived(false)
                         .build()
         );
 
@@ -234,6 +470,7 @@ class ClientControllerTest {
                         .id(1L)
                         .companyName("Atlas Tech SARL")
                         .taxId("98765432")
+                        .archived(false)
                         .build()
         );
 
@@ -287,6 +524,7 @@ class ClientControllerTest {
                 .firstName("Ahmed")
                 .lastName("Benali")
                 .email("ahmed.benali@email.com")
+                .archived(false)
                 .build();
 
         when(clientService.saveIndividual(any(IndividualDto.class))).thenReturn(minimalIndividualDto);
@@ -438,6 +676,7 @@ class ClientControllerTest {
                 .passport("FR1234567")
                 .address("123 Avenue des FAR, Casablanca 20000, Maroc")
                 .drivingLicense(false)
+                .archived(false)
                 .build();
 
         when(clientService.saveIndividual(any(IndividualDto.class))).thenReturn(foreignIndividualDto);

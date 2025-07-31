@@ -5,8 +5,11 @@ import fr.norsys.renthub.backend.clients.dtos.LegalEntityDto;
 import fr.norsys.renthub.backend.clients.enums.LegalStatus;
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
 import fr.norsys.renthub.backend.clients.exceptions.InvalidLegalStatusException;
+import fr.norsys.renthub.backend.clients.exceptions.ClientNotFoundException;
+import fr.norsys.renthub.backend.clients.exceptions.ClientAlreadyArchivedException;
 import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.model.LegalEntity;
+import fr.norsys.renthub.backend.clients.model.Client;
 import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
 import fr.norsys.renthub.backend.clients.repositories.IndividualRepository;
 import fr.norsys.renthub.backend.clients.repositories.LegalEntityRepository;
@@ -20,8 +23,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.stream.Collectors;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +59,7 @@ public class ClientService {
                 .address(individualDto.getAddress())
                 .drivingLicense(individualDto.getDrivingLicense())
                 .licenseExpiryDate(individualDto.getLicenseExpiryDate())
+                .archived(false)
                 .build();
 
         Individual savedIndividual = individualRepository.save(individual);
@@ -78,6 +82,7 @@ public class ClientService {
                 .representativePosition(legalEntityDto.getRepresentativePosition())
                 .contactPhone(legalEntityDto.getContactPhone())
                 .contactEmail(legalEntityDto.getContactEmail())
+                .archived(false)
                 .build();
 
         LegalEntity savedLegalEntity = legalEntityRepository.save(legalEntity);
@@ -85,14 +90,28 @@ public class ClientService {
     }
 
     public List<IndividualDto> getAllIndividuals() {
-        List<Individual> individuals = individualRepository.findAll();
+        List<Individual> individuals = individualRepository.findByArchivedFalse();
         return individuals.stream()
                 .map(individual -> modelMapper.map(individual, IndividualDto.class))
                 .collect(Collectors.toList());
     }
 
     public List<LegalEntityDto> getAllLegalEntities() {
-        List<LegalEntity> legalEntities = legalEntityRepository.findAll();
+        List<LegalEntity> legalEntities = legalEntityRepository.findByArchivedFalse();
+        return legalEntities.stream()
+                .map(legalEntity -> modelMapper.map(legalEntity, LegalEntityDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public List<IndividualDto> getArchivedIndividuals() {
+        List<Individual> individuals = individualRepository.findByArchivedTrue();
+        return individuals.stream()
+                .map(individual -> modelMapper.map(individual, IndividualDto.class))
+                .collect(Collectors.toList());
+    }
+
+    public List<LegalEntityDto> getArchivedLegalEntities() {
+        List<LegalEntity> legalEntities = legalEntityRepository.findByArchivedTrue();
         return legalEntities.stream()
                 .map(legalEntity -> modelMapper.map(legalEntity, LegalEntityDto.class))
                 .collect(Collectors.toList());
@@ -116,6 +135,47 @@ public class ClientService {
                 throw new InvalidLegalStatusException(legalStatus.name());
         }
         return result;
+    }
+
+    public Map<String, Object> archiveClient(Long clientId) {
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() -> new ClientNotFoundException("Client not found with ID: " + clientId));
+
+        if (client.getArchived()) {
+            throw new ClientAlreadyArchivedException(clientId);
+        }
+
+        client.setArchived(true);
+        client.setArchivedAt(LocalDateTime.now());
+        clientRepository.save(client);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Client archived successfully");
+        response.put("clientId", clientId);
+        response.put("archivedAt", client.getArchivedAt());
+
+        return response;
+    }
+
+    public Map<String, Object> unarchiveClient(Long clientId) {
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() -> new ClientNotFoundException("Client not found with ID: " + clientId));
+
+        if (!client.getArchived()) {
+            throw new RuntimeException("Client is not archived");
+        }
+
+        client.setArchived(false);
+        client.setArchivedAt(null);
+        clientRepository.save(client);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Client unarchived successfully");
+        response.put("clientId", clientId);
+
+        return response;
     }
 
     public boolean isCinAvailable(String cin) {
@@ -148,43 +208,85 @@ public class ClientService {
 
     public IndividualDto getIndividualById(Long id) {
         Individual individual = individualRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Client individuel non trouvé avec l'ID: " + id));
+                .orElseThrow(() -> new ClientNotFoundException("Individual client not found with ID: " + id));
         return modelMapper.map(individual, IndividualDto.class);
     }
 
     public LegalEntityDto getLegalEntityById(Long id) {
         LegalEntity legalEntity = legalEntityRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Entité légale non trouvée avec l'ID: " + id));
+                .orElseThrow(() -> new ClientNotFoundException("Legal entity not found with ID: " + id));
         return modelMapper.map(legalEntity, LegalEntityDto.class);
     }
 
     public List<ClientListDto> getAllClients() {
         List<ClientListDto> clients = new ArrayList<>();
 
-        List<ClientListDto> individuals = individualRepository.findAll().stream()
-            .map(ind -> ClientListDto.builder()
-                .id(ind.getId())
-                .legalStatus("INDIVIDUAL")
-                .cin(ind.getCin())
-                .passport(ind.getPassport())
-                .firstName(ind.getFirstName())
-                .lastName(ind.getLastName())
-                .phone(ind.getPhone())
-                .email(ind.getEmail())
-                .build())
-            .collect(java.util.stream.Collectors.toList());
+        List<ClientListDto> individuals = individualRepository.findByArchivedFalse().stream()
+                .map(ind -> ClientListDto.builder()
+                        .id(ind.getId())
+                        .legalStatus("INDIVIDUAL")
+                        .cin(ind.getCin())
+                        .passport(ind.getPassport())
+                        .firstName(ind.getFirstName())
+                        .lastName(ind.getLastName())
+                        .phone(ind.getPhone())
+                        .email(ind.getEmail())
+                        .archived(ind.getArchived())
+                        .archivedAt(ind.getArchivedAt())
+                        .build())
+                .collect(Collectors.toList());
 
-        List<ClientListDto> legalEntities = legalEntityRepository.findAll().stream()
-            .map(le -> ClientListDto.builder()
-                .id(le.getId())
-                .legalStatus("LEGAL_ENTITY")
-                .taxId(le.getTaxId())
-                .tradeRegister(le.getTradeRegister())
-                .companyName(le.getCompanyName())
-                .businessPhone(le.getBusinessPhone())
-                .businessEmail(le.getBusinessEmail())
-                .build())
-            .collect(java.util.stream.Collectors.toList());
+        List<ClientListDto> legalEntities = legalEntityRepository.findByArchivedFalse().stream()
+                .map(le -> ClientListDto.builder()
+                        .id(le.getId())
+                        .legalStatus("LEGAL_ENTITY")
+                        .taxId(le.getTaxId())
+                        .tradeRegister(le.getTradeRegister())
+                        .companyName(le.getCompanyName())
+                        .businessPhone(le.getBusinessPhone())
+                        .businessEmail(le.getBusinessEmail())
+                        .archived(le.getArchived())
+                        .archivedAt(le.getArchivedAt())
+                        .build())
+                .collect(Collectors.toList());
+
+        clients.addAll(individuals);
+        clients.addAll(legalEntities);
+
+        return clients;
+    }
+
+    public List<ClientListDto> getArchivedClients() {
+        List<ClientListDto> clients = new ArrayList<>();
+
+        List<ClientListDto> individuals = individualRepository.findByArchivedTrue().stream()
+                .map(ind -> ClientListDto.builder()
+                        .id(ind.getId())
+                        .legalStatus("INDIVIDUAL")
+                        .cin(ind.getCin())
+                        .passport(ind.getPassport())
+                        .firstName(ind.getFirstName())
+                        .lastName(ind.getLastName())
+                        .phone(ind.getPhone())
+                        .email(ind.getEmail())
+                        .archived(ind.getArchived())
+                        .archivedAt(ind.getArchivedAt())
+                        .build())
+                .collect(Collectors.toList());
+
+        List<ClientListDto> legalEntities = legalEntityRepository.findByArchivedTrue().stream()
+                .map(le -> ClientListDto.builder()
+                        .id(le.getId())
+                        .legalStatus("LEGAL_ENTITY")
+                        .taxId(le.getTaxId())
+                        .tradeRegister(le.getTradeRegister())
+                        .companyName(le.getCompanyName())
+                        .businessPhone(le.getBusinessPhone())
+                        .businessEmail(le.getBusinessEmail())
+                        .archived(le.getArchived())
+                        .archivedAt(le.getArchivedAt())
+                        .build())
+                .collect(Collectors.toList());
 
         clients.addAll(individuals);
         clients.addAll(legalEntities);
@@ -194,7 +296,7 @@ public class ClientService {
 
     public IndividualDto updateIndividual(Long id, IndividualDto individualDto) {
         Individual existingIndividual = individualRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Client individuel non trouvé avec l'ID: " + id));
+                .orElseThrow(() -> new ClientNotFoundException("Individual client not found with ID: " + id));
 
         validateCinUniquenessExcludingId(individualDto.getCin(), id);
         validatePassportUniquenessExcludingId(individualDto.getPassport(), id);
@@ -217,7 +319,7 @@ public class ClientService {
 
     public LegalEntityDto updateLegalEntity(Long id, LegalEntityDto legalEntityDto) {
         LegalEntity existingLegalEntity = legalEntityRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Entité légale non trouvée avec l'ID: " + id));
+                .orElseThrow(() -> new ClientNotFoundException("Legal entity not found with ID: " + id));
 
         validateTaxIdUniquenessExcludingId(legalEntityDto.getTaxId(), id);
         validateTradeRegisterUniquenessExcludingId(legalEntityDto.getTradeRegister(), id);
