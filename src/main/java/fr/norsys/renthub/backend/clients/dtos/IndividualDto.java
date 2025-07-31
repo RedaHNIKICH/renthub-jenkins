@@ -20,6 +20,8 @@ public class IndividualDto {
     private LegalStatus legalStatus;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Boolean archived;
+    private LocalDateTime archivedAt;
 
     private String firstName;
     private String lastName;

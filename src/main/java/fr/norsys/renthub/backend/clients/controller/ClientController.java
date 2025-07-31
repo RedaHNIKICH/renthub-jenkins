@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 import java.util.Map;
-import java.util.List;
 import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 
 @RestController
@@ -49,6 +48,37 @@ public class ClientController {
         LegalEntityDto updatedClient = clientService.updateLegalEntity(id, legalEntityDto);
         return ResponseEntity.ok(updatedClient);
     }
+
+    @PutMapping("/archive/{id}")
+    public ResponseEntity<Map<String, Object>> archiveClient(@PathVariable Long id) {
+        Map<String, Object> response = clientService.archiveClient(id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/unarchive/{id}")
+    public ResponseEntity<Map<String, Object>> unarchiveClient(@PathVariable Long id) {
+        Map<String, Object> response = clientService.unarchiveClient(id);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/archived/individuals")
+    public ResponseEntity<List<IndividualDto>> getArchivedIndividuals() {
+        List<IndividualDto> archivedIndividuals = clientService.getArchivedIndividuals();
+        return ResponseEntity.ok(archivedIndividuals);
+    }
+
+    @GetMapping("/archived/legal-entities")
+    public ResponseEntity<List<LegalEntityDto>> getArchivedLegalEntities() {
+        List<LegalEntityDto> archivedLegalEntities = clientService.getArchivedLegalEntities();
+        return ResponseEntity.ok(archivedLegalEntities);
+    }
+
+    @GetMapping("/archived/all")
+    public ResponseEntity<List<ClientListDto>> getArchivedClients() {
+        List<ClientListDto> archivedClients = clientService.getArchivedClients();
+        return ResponseEntity.ok(archivedClients);
+    }
+
 
     @GetMapping("/individual/check-cin/{cin}")
     public ResponseEntity<Map<String, Object>> checkCinAvailability(@PathVariable String cin) {

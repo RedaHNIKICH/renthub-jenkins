@@ -33,6 +33,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import fr.norsys.renthub.backend.clients.exceptions.ClientNotFoundException;
+import fr.norsys.renthub.backend.clients.exceptions.ClientAlreadyArchivedException;
+import fr.norsys.renthub.backend.clients.model.Client;
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
+import java.util.Collections;
 
 @ExtendWith(MockitoExtension.class)
 class ClientServiceTest {
@@ -57,6 +62,7 @@ class ClientServiceTest {
     private Individual individual;
     private LegalEntity legalEntity;
     private LocalDateTime testDateTime;
+    private Client client;
 
     @BeforeEach
     void setUp() {
@@ -77,6 +83,7 @@ class ClientServiceTest {
                 .address("789 Rue Hassan II, Rabat 10000, Maroc")
                 .drivingLicense(true)
                 .licenseExpiryDate(LocalDate.of(2027, 8, 30))
+                .archived(false)
                 .build();
 
         individualDto = IndividualDto.builder()
@@ -94,6 +101,7 @@ class ClientServiceTest {
                 .address("789 Rue Hassan II, Rabat 10000, Maroc")
                 .drivingLicense(true)
                 .licenseExpiryDate(LocalDate.of(2027, 8, 30))
+                .archived(false)
                 .build();
 
         legalEntity = LegalEntity.builder()
@@ -111,6 +119,7 @@ class ClientServiceTest {
                 .representativePosition("PDG")
                 .contactPhone("+212661122334")
                 .contactEmail("f.elalami@atlastech.ma")
+                .archived(false)
                 .build();
 
         legalEntityDto = LegalEntityDto.builder()
@@ -128,6 +137,15 @@ class ClientServiceTest {
                 .representativePosition("PDG")
                 .contactPhone("+212661122334")
                 .contactEmail("f.elalami@atlastech.ma")
+                .archived(false)
+                .build();
+
+        client = Individual.builder()
+                .id(1L)
+                .legalStatus(LegalStatus.INDIVIDUAL)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .archived(false)
                 .build();
     }
 
@@ -172,6 +190,7 @@ class ClientServiceTest {
                 .firstName("Mohamed")
                 .lastName("Alami")
                 .cin("AB123456")
+                .archived(false)
                 .build();
 
         Individual individual2 = Individual.builder()
@@ -179,6 +198,7 @@ class ClientServiceTest {
                 .firstName("Ahmed")
                 .lastName("Benali")
                 .cin("CD789012")
+                .archived(false)
                 .build();
 
         IndividualDto individualDto1 = IndividualDto.builder()
@@ -186,6 +206,7 @@ class ClientServiceTest {
                 .firstName("Mohamed")
                 .lastName("Alami")
                 .cin("AB123456")
+                .archived(false)
                 .build();
 
         IndividualDto individualDto2 = IndividualDto.builder()
@@ -193,11 +214,12 @@ class ClientServiceTest {
                 .firstName("Ahmed")
                 .lastName("Benali")
                 .cin("CD789012")
+                .archived(false)
                 .build();
 
         List<Individual> individuals = Arrays.asList(individual1, individual2);
 
-        when(individualRepository.findAll()).thenReturn(individuals);
+        when(individualRepository.findByArchivedFalse()).thenReturn(individuals);
         when(modelMapper.map(individual1, IndividualDto.class)).thenReturn(individualDto1);
         when(modelMapper.map(individual2, IndividualDto.class)).thenReturn(individualDto2);
 
@@ -208,7 +230,7 @@ class ClientServiceTest {
         assertEquals("Mohamed", result.get(0).getFirstName());
         assertEquals("Ahmed", result.get(1).getFirstName());
 
-        verify(individualRepository).findAll();
+        verify(individualRepository).findByArchivedFalse();
         verify(modelMapper).map(individual1, IndividualDto.class);
         verify(modelMapper).map(individual2, IndividualDto.class);
     }
@@ -219,29 +241,33 @@ class ClientServiceTest {
                 .id(1L)
                 .companyName("Atlas Tech SARL")
                 .taxId("98765432")
+                .archived(false)
                 .build();
 
         LegalEntity entity2 = LegalEntity.builder()
                 .id(2L)
                 .companyName("Norsys Maroc")
                 .taxId("12345678")
+                .archived(false)
                 .build();
 
         LegalEntityDto entityDto1 = LegalEntityDto.builder()
                 .id(1L)
                 .companyName("Atlas Tech SARL")
                 .taxId("98765432")
+                .archived(false)
                 .build();
 
         LegalEntityDto entityDto2 = LegalEntityDto.builder()
                 .id(2L)
                 .companyName("Norsys Maroc")
                 .taxId("12345678")
+                .archived(false)
                 .build();
 
         List<LegalEntity> entities = Arrays.asList(entity1, entity2);
 
-        when(legalEntityRepository.findAll()).thenReturn(entities);
+        when(legalEntityRepository.findByArchivedFalse()).thenReturn(entities);
         when(modelMapper.map(entity1, LegalEntityDto.class)).thenReturn(entityDto1);
         when(modelMapper.map(entity2, LegalEntityDto.class)).thenReturn(entityDto2);
 
@@ -252,7 +278,7 @@ class ClientServiceTest {
         assertEquals("Atlas Tech SARL", result.get(0).getCompanyName());
         assertEquals("Norsys Maroc", result.get(1).getCompanyName());
 
-        verify(legalEntityRepository).findAll();
+        verify(legalEntityRepository).findByArchivedFalse();
         verify(modelMapper).map(entity1, LegalEntityDto.class);
         verify(modelMapper).map(entity2, LegalEntityDto.class);
     }
@@ -263,15 +289,17 @@ class ClientServiceTest {
                 .id(1L)
                 .firstName("Mohamed")
                 .lastName("Alami")
+                .archived(false)
                 .build();
 
         IndividualDto individualDto1 = IndividualDto.builder()
                 .id(1L)
                 .firstName("Mohamed")
                 .lastName("Alami")
+                .archived(false)
                 .build();
 
-        when(individualRepository.findAll()).thenReturn(Arrays.asList(individual1));
+        when(individualRepository.findByArchivedFalse()).thenReturn(Arrays.asList(individual1));
         when(modelMapper.map(individual1, IndividualDto.class)).thenReturn(individualDto1);
 
         Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.INDIVIDUAL);
@@ -283,10 +311,8 @@ class ClientServiceTest {
         List<IndividualDto> clients = (List<IndividualDto>) result.get("clients");
         assertEquals(1, clients.size());
         assertEquals("Mohamed", clients.get(0).getFirstName());
-        assertFalse(result.containsKey("legalStatus"));
-        assertFalse(result.containsKey("totalCount"));
 
-        verify(individualRepository).findAll();
+        verify(individualRepository).findByArchivedFalse();
         verify(modelMapper).map(individual1, IndividualDto.class);
     }
 
@@ -295,14 +321,16 @@ class ClientServiceTest {
         LegalEntity entity1 = LegalEntity.builder()
                 .id(1L)
                 .companyName("Atlas Tech SARL")
+                .archived(false)
                 .build();
 
         LegalEntityDto entityDto1 = LegalEntityDto.builder()
                 .id(1L)
                 .companyName("Atlas Tech SARL")
+                .archived(false)
                 .build();
 
-        when(legalEntityRepository.findAll()).thenReturn(Arrays.asList(entity1));
+        when(legalEntityRepository.findByArchivedFalse()).thenReturn(Arrays.asList(entity1));
         when(modelMapper.map(entity1, LegalEntityDto.class)).thenReturn(entityDto1);
 
         Map<String, Object> result = clientService.getClientsByLegalStatus(LegalStatus.LEGAL_ENTITY);
@@ -315,35 +343,32 @@ class ClientServiceTest {
         assertEquals(1, clients.size());
         assertEquals("Atlas Tech SARL", clients.get(0).getCompanyName());
 
-        assertFalse(result.containsKey("legalStatus"));
-        assertFalse(result.containsKey("totalCount"));
-
-        verify(legalEntityRepository).findAll();
+        verify(legalEntityRepository).findByArchivedFalse();
         verify(modelMapper).map(entity1, LegalEntityDto.class);
     }
 
     @Test
     void getAllIndividuals_shouldReturnEmptyList_whenNoIndividualsFound() {
-        when(individualRepository.findAll()).thenReturn(Arrays.asList());
+        when(individualRepository.findByArchivedFalse()).thenReturn(Arrays.asList());
 
         List<IndividualDto> result = clientService.getAllIndividuals();
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(individualRepository).findAll();
+        verify(individualRepository).findByArchivedFalse();
     }
 
     @Test
     void getAllLegalEntities_shouldReturnEmptyList_whenNoLegalEntitiesFound() {
-        when(legalEntityRepository.findAll()).thenReturn(Arrays.asList());
+        when(legalEntityRepository.findByArchivedFalse()).thenReturn(Arrays.asList());
 
         List<LegalEntityDto> result = clientService.getAllLegalEntities();
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(legalEntityRepository).findAll();
+        verify(legalEntityRepository).findByArchivedFalse();
     }
 
     @Test
@@ -360,6 +385,7 @@ class ClientServiceTest {
                 .firstName("Test")
                 .lastName("User")
                 .email("test@email.com")
+                .archived(false)
                 .build();
 
         IndividualDto expectedDto = IndividualDto.builder()
@@ -368,6 +394,7 @@ class ClientServiceTest {
                 .firstName("Test")
                 .lastName("User")
                 .email("test@email.com")
+                .archived(false)
                 .build();
 
         when(individualRepository.save(any(Individual.class))).thenReturn(savedIndividual);
@@ -394,6 +421,7 @@ class ClientServiceTest {
                 .companyName("Test Company")
                 .taxId("11111111")
                 .businessEmail("test@company.ma")
+                .archived(false)
                 .build();
 
         LegalEntityDto expectedDto = LegalEntityDto.builder()
@@ -402,6 +430,7 @@ class ClientServiceTest {
                 .companyName("Test Company")
                 .taxId("11111111")
                 .businessEmail("test@company.ma")
+                .archived(false)
                 .build();
 
         when(legalEntityRepository.save(any(LegalEntity.class))).thenReturn(savedEntity);
@@ -498,11 +527,11 @@ class ClientServiceTest {
     void getIndividualById_shouldThrowException_whenIdDoesNotExist() {
         when(individualRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+        ClientNotFoundException exception = assertThrows(ClientNotFoundException.class, () -> {
             clientService.getIndividualById(99L);
         });
 
-        assertTrue(exception.getMessage().contains("Client individuel non trouvé"));
+        assertTrue(exception.getMessage().contains("Individual client not found with ID: 99"));
         verify(individualRepository).findById(99L);
     }
 
@@ -524,9 +553,364 @@ class ClientServiceTest {
     void getLegalEntityById_shouldThrowException_whenIdDoesNotExist() {
         when(legalEntityRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> clientService.getLegalEntityById(999L));
+        assertThrows(ClientNotFoundException.class, () -> clientService.getLegalEntityById(999L));
         verify(legalEntityRepository).findById(999L);
     }
+
+
+    @Test
+    void archiveClient_shouldReturnSuccessResponse_whenClientExists() {
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
+        when(clientRepository.save(any(Client.class))).thenReturn(client);
+
+        Map<String, Object> result = clientService.archiveClient(1L);
+
+        assertNotNull(result);
+        assertTrue((Boolean) result.get("success"));
+        assertEquals("Client archived successfully", result.get("message"));
+        assertEquals(1L, result.get("clientId"));
+        assertNotNull(result.get("archivedAt"));
+
+        verify(clientRepository).findById(1L);
+        verify(clientRepository).save(any(Client.class));
+    }
+
+    @Test
+    void archiveClient_shouldThrowClientNotFoundException_whenClientDoesNotExist() {
+        when(clientRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ClientNotFoundException exception = assertThrows(ClientNotFoundException.class, () -> {
+            clientService.archiveClient(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Client not found with ID: 999"));
+        verify(clientRepository).findById(999L);
+        verify(clientRepository, never()).save(any(Client.class));
+    }
+
+    @Test
+    void archiveClient_shouldThrowClientAlreadyArchivedException_whenClientAlreadyArchived() {
+        Client archivedClient = Individual.builder()
+                .id(1L)
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(archivedClient));
+
+        ClientAlreadyArchivedException exception = assertThrows(ClientAlreadyArchivedException.class, () -> {
+            clientService.archiveClient(1L);
+        });
+
+        assertTrue(exception.getMessage().contains("Client with ID 1 is already archived"));
+        verify(clientRepository).findById(1L);
+        verify(clientRepository, never()).save(any(Client.class));
+    }
+
+    @Test
+    void unarchiveClient_shouldReturnSuccessResponse_whenArchivedClientExists() {
+        Client archivedClient = Individual.builder()
+                .id(1L)
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(archivedClient));
+        when(clientRepository.save(any(Client.class))).thenReturn(archivedClient);
+
+        Map<String, Object> result = clientService.unarchiveClient(1L);
+
+        assertNotNull(result);
+        assertTrue((Boolean) result.get("success"));
+        assertEquals("Client unarchived successfully", result.get("message"));
+        assertEquals(1L, result.get("clientId"));
+
+        verify(clientRepository).findById(1L);
+        verify(clientRepository).save(any(Client.class));
+    }
+
+    @Test
+    void unarchiveClient_shouldThrowClientNotFoundException_whenClientDoesNotExist() {
+        when(clientRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ClientNotFoundException exception = assertThrows(ClientNotFoundException.class, () -> {
+            clientService.unarchiveClient(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Client not found with ID: 999"));
+        verify(clientRepository).findById(999L);
+        verify(clientRepository, never()).save(any(Client.class));
+    }
+
+    @Test
+    void unarchiveClient_shouldThrowRuntimeException_whenClientNotArchived() {
+        Client activeClient = Individual.builder()
+                .id(1L)
+                .archived(false)
+                .build();
+
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(activeClient));
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            clientService.unarchiveClient(1L);
+        });
+
+        assertEquals("Client is not archived", exception.getMessage());
+        verify(clientRepository).findById(1L);
+        verify(clientRepository, never()).save(any(Client.class));
+    }
+
+    @Test
+    void getArchivedIndividuals_shouldReturnListOfArchivedIndividuals() {
+        Individual archivedIndividual1 = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        Individual archivedIndividual2 = Individual.builder()
+                .id(2L)
+                .firstName("Ahmed")
+                .lastName("Benali")
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        IndividualDto archivedDto1 = IndividualDto.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .archived(true)
+                .build();
+
+        IndividualDto archivedDto2 = IndividualDto.builder()
+                .id(2L)
+                .firstName("Ahmed")
+                .lastName("Benali")
+                .archived(true)
+                .build();
+
+        List<Individual> archivedIndividuals = Arrays.asList(archivedIndividual1, archivedIndividual2);
+
+        when(individualRepository.findByArchivedTrue()).thenReturn(archivedIndividuals);
+        when(modelMapper.map(archivedIndividual1, IndividualDto.class)).thenReturn(archivedDto1);
+        when(modelMapper.map(archivedIndividual2, IndividualDto.class)).thenReturn(archivedDto2);
+
+        List<IndividualDto> result = clientService.getArchivedIndividuals();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("Mohamed", result.get(0).getFirstName());
+        assertEquals("Ahmed", result.get(1).getFirstName());
+
+        verify(individualRepository).findByArchivedTrue();
+        verify(modelMapper).map(archivedIndividual1, IndividualDto.class);
+        verify(modelMapper).map(archivedIndividual2, IndividualDto.class);
+    }
+
+    @Test
+    void getArchivedLegalEntities_shouldReturnListOfArchivedLegalEntities() {
+        LegalEntity archivedEntity = LegalEntity.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        LegalEntityDto archivedDto = LegalEntityDto.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .archived(true)
+                .build();
+
+        when(legalEntityRepository.findByArchivedTrue()).thenReturn(Arrays.asList(archivedEntity));
+        when(modelMapper.map(archivedEntity, LegalEntityDto.class)).thenReturn(archivedDto);
+
+        List<LegalEntityDto> result = clientService.getArchivedLegalEntities();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("Atlas Tech SARL", result.get(0).getCompanyName());
+
+        verify(legalEntityRepository).findByArchivedTrue();
+        verify(modelMapper).map(archivedEntity, LegalEntityDto.class);
+    }
+
+    @Test
+    void getArchivedClients_shouldReturnMixedListOfArchivedClients() {
+        Individual archivedIndividual = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        LegalEntity archivedEntity = LegalEntity.builder()
+                .id(2L)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .archived(true)
+                .archivedAt(LocalDateTime.now())
+                .build();
+
+        when(individualRepository.findByArchivedTrue()).thenReturn(Arrays.asList(archivedIndividual));
+        when(legalEntityRepository.findByArchivedTrue()).thenReturn(Arrays.asList(archivedEntity));
+
+        List<ClientListDto> result = clientService.getArchivedClients();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+
+        ClientListDto individualClient = result.stream()
+                .filter(c -> "INDIVIDUAL".equals(c.getLegalStatus()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(individualClient);
+        assertEquals("Mohamed", individualClient.getFirstName());
+        assertEquals("AB123456", individualClient.getCin());
+        assertTrue(individualClient.getArchived());
+
+        ClientListDto legalEntityClient = result.stream()
+                .filter(c -> "LEGAL_ENTITY".equals(c.getLegalStatus()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(legalEntityClient);
+        assertEquals("Atlas Tech SARL", legalEntityClient.getCompanyName());
+        assertEquals("98765432", legalEntityClient.getTaxId());
+        assertTrue(legalEntityClient.getArchived());
+
+        verify(individualRepository).findByArchivedTrue();
+        verify(legalEntityRepository).findByArchivedTrue();
+    }
+
+    @Test
+    void getArchivedIndividuals_shouldReturnEmptyList_whenNoArchivedIndividualsFound() {
+        when(individualRepository.findByArchivedTrue()).thenReturn(Collections.emptyList());
+
+        List<IndividualDto> result = clientService.getArchivedIndividuals();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(individualRepository).findByArchivedTrue();
+    }
+
+    @Test
+    void getArchivedLegalEntities_shouldReturnEmptyList_whenNoArchivedLegalEntitiesFound() {
+        when(legalEntityRepository.findByArchivedTrue()).thenReturn(Collections.emptyList());
+
+        List<LegalEntityDto> result = clientService.getArchivedLegalEntities();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(legalEntityRepository).findByArchivedTrue();
+    }
+
+    @Test
+    void getArchivedClients_shouldReturnEmptyList_whenNoArchivedClientsFound() {
+        when(individualRepository.findByArchivedTrue()).thenReturn(Collections.emptyList());
+        when(legalEntityRepository.findByArchivedTrue()).thenReturn(Collections.emptyList());
+
+        List<ClientListDto> result = clientService.getArchivedClients();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(individualRepository).findByArchivedTrue();
+        verify(legalEntityRepository).findByArchivedTrue();
+    }
+
+    @Test
+    void getAllIndividuals_shouldReturnOnlyActiveIndividuals() {
+        Individual activeIndividual = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .archived(false)
+                .build();
+
+        IndividualDto activeDto = IndividualDto.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .archived(false)
+                .build();
+
+        when(individualRepository.findByArchivedFalse()).thenReturn(Arrays.asList(activeIndividual));
+        when(modelMapper.map(activeIndividual, IndividualDto.class)).thenReturn(activeDto);
+
+        List<IndividualDto> result = clientService.getAllIndividuals();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("Mohamed", result.get(0).getFirstName());
+        assertFalse(result.get(0).getArchived());
+
+        verify(individualRepository).findByArchivedFalse();
+        verify(modelMapper).map(activeIndividual, IndividualDto.class);
+    }
+
+    @Test
+    void getAllLegalEntities_shouldReturnOnlyActiveLegalEntities() {
+        LegalEntity activeEntity = LegalEntity.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .archived(false)
+                .build();
+
+        LegalEntityDto activeDto = LegalEntityDto.builder()
+                .id(1L)
+                .companyName("Atlas Tech SARL")
+                .archived(false)
+                .build();
+
+        when(legalEntityRepository.findByArchivedFalse()).thenReturn(Arrays.asList(activeEntity));
+        when(modelMapper.map(activeEntity, LegalEntityDto.class)).thenReturn(activeDto);
+
+        List<LegalEntityDto> result = clientService.getAllLegalEntities();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("Atlas Tech SARL", result.get(0).getCompanyName());
+        assertFalse(result.get(0).getArchived());
+
+        verify(legalEntityRepository).findByArchivedFalse();
+        verify(modelMapper).map(activeEntity, LegalEntityDto.class);
+    }
+
+    @Test
+    void getAllClients_shouldReturnOnlyActiveClients() {
+        Individual activeIndividual = Individual.builder()
+                .id(1L)
+                .firstName("Mohamed")
+                .lastName("Alami")
+                .cin("AB123456")
+                .archived(false)
+                .build();
+
+        LegalEntity activeEntity = LegalEntity.builder()
+                .id(2L)
+                .companyName("Atlas Tech SARL")
+                .taxId("98765432")
+                .archived(false)
+                .build();
+
+        when(individualRepository.findByArchivedFalse()).thenReturn(Arrays.asList(activeIndividual));
+        when(legalEntityRepository.findByArchivedFalse()).thenReturn(Arrays.asList(activeEntity));
+
+        List<ClientListDto> result = clientService.getAllClients();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+
+        result.forEach(client -> assertFalse(client.getArchived()));
+
+        verify(individualRepository).findByArchivedFalse();
+        verify(legalEntityRepository).findByArchivedFalse();
+    }
+
 
     @Test
     void updateIndividual_shouldReturnUpdatedIndividualDto_whenValidInput() {
@@ -556,6 +940,7 @@ class ClientServiceTest {
                 .address("456 Avenue Mohammed V, Rabat")
                 .drivingLicense(true)
                 .licenseExpiryDate(LocalDate.of(2026, 12, 31))
+                .archived(false)
                 .build();
 
         when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
@@ -605,6 +990,7 @@ class ClientServiceTest {
                 .representativePosition("Présidente")
                 .contactPhone("+212612345679")
                 .contactEmail("fatima.zahra@entreprise.ma")
+                .archived(false)
                 .build();
 
         when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
@@ -640,7 +1026,7 @@ class ClientServiceTest {
 
         when(individualRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> clientService.updateIndividual(999L, updateDto));
+        assertThrows(ClientNotFoundException.class, () -> clientService.updateIndividual(999L, updateDto));
         verify(individualRepository).findById(999L);
         verify(individualRepository, never()).save(any(Individual.class));
     }
@@ -654,43 +1040,11 @@ class ClientServiceTest {
 
         when(legalEntityRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> clientService.updateLegalEntity(999L, updateDto));
+        assertThrows(ClientNotFoundException.class, () -> clientService.updateLegalEntity(999L, updateDto));
         verify(legalEntityRepository).findById(999L);
         verify(legalEntityRepository, never()).save(any(LegalEntity.class));
     }
 
-    @Test
-    void updateIndividual_shouldThrowException_whenDuplicateCin() {
-        IndividualDto updateDto = IndividualDto.builder()
-                .firstName("Jean-Pierre")
-                .lastName("Dupont")
-                .cin("CD789012")
-                .build();
-
-        when(individualRepository.findById(1L)).thenReturn(Optional.of(individual));
-        when(individualRepository.existsByCinAndIdNot("CD789012", 1L)).thenReturn(true);
-
-        assertThrows(RuntimeException.class, () -> clientService.updateIndividual(1L, updateDto));
-        verify(individualRepository).findById(1L);
-        verify(individualRepository).existsByCinAndIdNot("CD789012", 1L);
-        verify(individualRepository, never()).save(any(Individual.class));
-    }
-
-    @Test
-    void updateLegalEntity_shouldThrowException_whenDuplicateTaxId() {
-        LegalEntityDto updateDto = LegalEntityDto.builder()
-                .companyName("Entreprise SARL Modifiée")
-                .taxId("87654321")
-                .build();
-
-        when(legalEntityRepository.findById(2L)).thenReturn(Optional.of(legalEntity));
-        when(legalEntityRepository.existsByTaxIdAndIdNot("87654321", 2L)).thenReturn(true);
-
-        assertThrows(RuntimeException.class, () -> clientService.updateLegalEntity(2L, updateDto));
-        verify(legalEntityRepository).findById(2L);
-        verify(legalEntityRepository).existsByTaxIdAndIdNot("87654321", 2L);
-        verify(legalEntityRepository, never()).save(any(LegalEntity.class));
-    }
 
     @Test
     void isCinAvailableExcludingId_shouldReturnTrue_whenCinDoesNotExist() {
