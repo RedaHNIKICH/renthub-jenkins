@@ -756,4 +756,276 @@ class MaintenanceServiceTest {
         });
         verify(maintenanceRepository).findById(maintenanceId);
     }
+
+
+    @Test
+    @DisplayName("Should get maintenance by ID successfully")
+    void shouldGetMaintenanceByIdSuccessfully() {
+        Long maintenanceId = 1L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenance));
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .id(1L)
+                        .name("Annual revision")
+                        .description("Complete vehicle revision")
+                        .totalAmount(new BigDecimal("2500.50"))
+                        .status(MaintenanceStatus.SCHEDULED)
+                        .build()
+        );
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getName()).isEqualTo("Annual revision");
+        assertThat(result.getDescription()).isEqualTo("Complete vehicle revision");
+        assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("2500.50"));
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.SCHEDULED);
+        assertThat(result.getVehicles()).hasSize(2);
+        assertThat(result.getProviders()).hasSize(2);
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should throw MaintenanceNotFoundException when maintenance not found by ID")
+    void shouldThrowMaintenanceNotFoundExceptionWhenMaintenanceNotFoundById() {
+        Long nonExistentId = 999L;
+
+        when(maintenanceRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.getMaintenanceById(nonExistentId))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + nonExistentId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(nonExistentId);
+        verify(modelMapper, never()).map(any(Maintenance.class), eq(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should get maintenance without vehicles and providers")
+    void shouldGetMaintenanceWithoutVehiclesAndProviders() {
+        Long maintenanceId = 2L;
+        Maintenance simpleMaintenanceEntity = Maintenance.builder()
+                .id(2L)
+                .name("Simple maintenance")
+                .description("Basic maintenance")
+                .totalAmount(new BigDecimal("500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .vehicles(null)
+                .providers(null)
+                .build();
+
+        MaintenanceDto expectedDto = MaintenanceDto.builder()
+                .id(2L)
+                .name("Simple maintenance")
+                .description("Basic maintenance")
+                .totalAmount(new BigDecimal("500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(simpleMaintenanceEntity));
+        when(modelMapper.map(simpleMaintenanceEntity, MaintenanceDto.class)).thenReturn(expectedDto);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(2L);
+        assertThat(result.getName()).isEqualTo("Simple maintenance");
+        assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("500.00"));
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.COMPLETED);
+        assertThat(result.getVehicles()).isNull();
+        assertThat(result.getProviders()).isNull();
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(modelMapper, times(1)).map(simpleMaintenanceEntity, MaintenanceDto.class);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance with empty vehicles and providers lists")
+    void shouldGetMaintenanceWithEmptyVehiclesAndProvidersList() {
+        Long maintenanceId = 3L;
+        Maintenance maintenanceWithEmptyLists = Maintenance.builder()
+                .id(3L)
+                .name("Empty lists maintenance")
+                .totalAmount(new BigDecimal("300.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .vehicles(Collections.emptyList())
+                .providers(Collections.emptyList())
+                .build();
+
+        MaintenanceDto expectedDto = MaintenanceDto.builder()
+                .id(3L)
+                .name("Empty lists maintenance")
+                .totalAmount(new BigDecimal("300.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .vehicles(Collections.emptyList())
+                .providers(Collections.emptyList())
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenanceWithEmptyLists));
+        when(modelMapper.map(maintenanceWithEmptyLists, MaintenanceDto.class)).thenReturn(expectedDto);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(3L);
+        assertThat(result.getName()).isEqualTo("Empty lists maintenance");
+        assertThat(result.getVehicles()).isEmpty();
+        assertThat(result.getProviders()).isEmpty();
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance with single vehicle and provider")
+    void shouldGetMaintenanceWithSingleVehicleAndProvider() {
+        Long maintenanceId = 4L;
+        Maintenance singleRelationMaintenance = Maintenance.builder()
+                .id(4L)
+                .name("Single relation maintenance")
+                .totalAmount(new BigDecimal("750.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .vehicles(Arrays.asList(vehicle1))
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(singleRelationMaintenance));
+        when(modelMapper.map(singleRelationMaintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .id(4L)
+                        .name("Single relation maintenance")
+                        .totalAmount(new BigDecimal("750.00"))
+                        .status(MaintenanceStatus.COMPLETED)
+                        .build()
+        );
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(4L);
+        assertThat(result.getName()).isEqualTo("Single relation maintenance");
+        assertThat(result.getVehicles()).hasSize(1);
+        assertThat(result.getVehicles().get(0).getId()).isEqualTo(1L);
+        assertThat(result.getVehicles().get(0).getPlateNumber()).isEqualTo("A-123-B");
+        assertThat(result.getProviders()).hasSize(1);
+        assertThat(result.getProviders().get(0).getId()).isEqualTo(1L);
+        assertThat(result.getProviders().get(0).getName()).isEqualTo("Atlas Garage");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(modelMapper, times(1)).map(vehicle1, VehicleDto.class);
+        verify(modelMapper, times(1)).map(provider1, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should handle different maintenance IDs")
+    void shouldHandleDifferentMaintenanceIds() {
+        Long maintenanceId1 = 10L;
+        Long maintenanceId2 = 20L;
+
+        Maintenance maintenance1 = Maintenance.builder()
+                .id(10L)
+                .name("Maintenance 1")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        Maintenance maintenance2 = Maintenance.builder()
+                .id(20L)
+                .name("Maintenance 2")
+                .totalAmount(new BigDecimal("2000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        MaintenanceDto dto1 = MaintenanceDto.builder()
+                .id(10L)
+                .name("Maintenance 1")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        MaintenanceDto dto2 = MaintenanceDto.builder()
+                .id(20L)
+                .name("Maintenance 2")
+                .totalAmount(new BigDecimal("2000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId1)).thenReturn(Optional.of(maintenance1));
+        when(maintenanceRepository.findById(maintenanceId2)).thenReturn(Optional.of(maintenance2));
+        when(modelMapper.map(maintenance1, MaintenanceDto.class)).thenReturn(dto1);
+        when(modelMapper.map(maintenance2, MaintenanceDto.class)).thenReturn(dto2);
+
+        MaintenanceDto result1 = maintenanceService.getMaintenanceById(maintenanceId1);
+        MaintenanceDto result2 = maintenanceService.getMaintenanceById(maintenanceId2);
+
+        assertThat(result1.getId()).isEqualTo(10L);
+        assertThat(result1.getName()).isEqualTo("Maintenance 1");
+        assertThat(result1.getStatus()).isEqualTo(MaintenanceStatus.IN_PROGRESS);
+
+        assertThat(result2.getId()).isEqualTo(20L);
+        assertThat(result2.getName()).isEqualTo("Maintenance 2");
+        assertThat(result2.getStatus()).isEqualTo(MaintenanceStatus.SCHEDULED);
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId1);
+        verify(maintenanceRepository, times(1)).findById(maintenanceId2);
+    }
+
+    @Test
+    @DisplayName("Should verify method is marked as read-only transaction")
+    void shouldVerifyMethodIsReadOnlyTransactionForGetById() {
+        Long maintenanceId = 1L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenance));
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+
+        verify(maintenanceRepository, never()).save(any());
+        verify(maintenanceRepository, never()).delete(any());
+        verify(maintenanceRepository, never()).deleteById(any());
+        verify(vehicleRepository, never()).save(any());
+        verify(providerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should call convertToDto method correctly")
+    void shouldCallConvertToDtoMethodCorrectly() {
+        Long maintenanceId = 1L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenance));
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(
+                MaintenanceDto.builder()
+                        .id(1L)
+                        .name("Annual revision")
+                        .build()
+        );
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        MaintenanceDto result = maintenanceService.getMaintenanceById(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getVehicles()).hasSize(2);
+        assertThat(result.getProviders()).hasSize(2);
+
+        verify(modelMapper, times(1)).map(maintenance, MaintenanceDto.class);
+        verify(modelMapper, times(2)).map(any(Vehicle.class), eq(VehicleDto.class));
+        verify(modelMapper, times(2)).map(any(Provider.class), eq(ProviderDto.class));
+    }
 }

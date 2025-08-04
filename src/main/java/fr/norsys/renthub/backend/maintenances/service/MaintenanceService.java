@@ -122,4 +122,11 @@ public class MaintenanceService {
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
+
+    @Transactional(readOnly = true)
+    public MaintenanceDto getMaintenanceById(Long id) {
+        Maintenance maintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+        return convertToDto(maintenance);
+    }
 }
