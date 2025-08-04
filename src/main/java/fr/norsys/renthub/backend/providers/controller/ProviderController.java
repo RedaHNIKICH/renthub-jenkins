@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
+import java.util.List;
 
 @RestController
 @RequestMapping("/v1/api/provider")
@@ -26,6 +27,13 @@ public class ProviderController {
     public ResponseEntity<ProviderDto> saveProvider(@Valid @RequestBody ProviderDto providerDto) {
         ProviderDto savedProvider = providerService.saveProvider(providerDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedProvider);
+    }
+
+    @GetMapping("/list")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<List<ProviderDto>> getAllProviders() {
+        List<ProviderDto> providers = providerService.getAllProviders();
+        return ResponseEntity.ok(providers);
     }
 
     @GetMapping("/check-email")

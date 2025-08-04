@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -46,7 +47,11 @@ public class MaintenanceService {
                     throw new VehicleNotFoundException("One or more specified vehicles do not exist");
                 }
                 maintenance.setVehicles(vehicles);
+            } else {
+                maintenance.setVehicles(Collections.emptyList());
             }
+        } else {
+            maintenance.setVehicles(Collections.emptyList());
         }
 
         if (maintenanceDto.getProviders() != null && !maintenanceDto.getProviders().isEmpty()) {
@@ -61,7 +66,11 @@ public class MaintenanceService {
                     throw new ProviderNotFoundException("One or more specified providers do not exist");
                 }
                 maintenance.setProviders(providers);
+            } else {
+                maintenance.setProviders(Collections.emptyList());
             }
+        } else {
+            maintenance.setProviders(Collections.emptyList());
         }
 
         Maintenance savedMaintenance = maintenanceRepository.save(maintenance);
@@ -70,7 +79,7 @@ public class MaintenanceService {
 
     public List<Vehicle> getVehiclesByMaintenanceId(Long maintenanceId) {
         Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
-            .orElseThrow(() -> new RuntimeException("Maintenance with ID " + maintenanceId + " not found"));
+            .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
         return maintenance.getVehicles();
     }
 
@@ -101,6 +110,8 @@ public class MaintenanceService {
                     .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
                     .collect(Collectors.toList());
             maintenanceDto.setVehicles(vehicleDtos);
+        } else {
+            maintenanceDto.setVehicles(Collections.emptyList());
         }
 
         if (maintenance.getProviders() != null && !maintenance.getProviders().isEmpty()) {
@@ -108,6 +119,8 @@ public class MaintenanceService {
                     .map(provider -> modelMapper.map(provider, ProviderDto.class))
                     .collect(Collectors.toList());
             maintenanceDto.setProviders(providerDtos);
+        } else {
+            maintenanceDto.setProviders(Collections.emptyList());
         }
         return maintenanceDto;
     }
@@ -118,6 +131,14 @@ public class MaintenanceService {
         }
         
         List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+        return maintenances.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceDto> getAllMaintenances() {
+        List<Maintenance> maintenances = maintenanceRepository.findAll();
         return maintenances.stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());

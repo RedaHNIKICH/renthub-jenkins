@@ -21,6 +21,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
+import java.util.Arrays;
+import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Provider Service Tests")
@@ -166,6 +168,38 @@ class ProviderServiceTest {
 
         verify(providerRepository, times(1)).existsByEmail(null);
         verify(providerRepository, times(1)).existsByEmail("");
+    }
+
+    @Test
+    @DisplayName("Should get all providers successfully")
+    void shouldGetAllProvidersSuccessfully() {
+        List<Provider> providers = Arrays.asList(provider);
+        when(providerRepository.findAll()).thenReturn(providers);
+        when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
+
+        List<ProviderDto> result = providerService.getAllProviders();
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
+        assertThat(result.get(0).getEmail()).isEqualTo("contact@atlasgarage.ma");
+
+        verify(providerRepository, times(1)).findAll();
+        verify(modelMapper, times(1)).map(provider, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no providers exist")
+    void shouldReturnEmptyListWhenNoProvidersExist() {
+        when(providerRepository.findAll()).thenReturn(Arrays.asList());
+
+        List<ProviderDto> result = providerService.getAllProviders();
+
+        assertThat(result).isNotNull();
+        assertThat(result).isEmpty();
+
+        verify(providerRepository, times(1)).findAll();
+        verify(modelMapper, never()).map(any(), any());
     }
 
     @Test
