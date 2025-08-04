@@ -1,0 +1,301 @@
+package fr.norsys.renthub.backend.rentals.service;
+
+import fr.norsys.renthub.backend.rentals.dto.RentalDto;
+import fr.norsys.renthub.backend.rentals.model.Rental;
+import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
+import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
+import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
+import fr.norsys.renthub.backend.clients.model.Individual;
+import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
+import fr.norsys.renthub.backend.vehicles.model.Vehicle;
+import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import fr.norsys.renthub.backend.auth.models.User;
+import fr.norsys.renthub.backend.auth.repositories.UserRepository;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
+import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
+import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class RentalServiceTest {
+
+    @Mock
+    private RentalRepository rentalRepository;
+
+    @Mock
+    private ClientRepository clientRepository;
+
+    @Mock
+    private VehicleRepository vehicleRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @InjectMocks
+    private RentalService rentalService;
+
+    private RentalDto rentalDto;
+    private Rental rental;
+    private Individual client;
+    private Vehicle vehicle;
+    private User user;
+    private LocalDateTime startDate;
+    private LocalDateTime endDate;
+
+    @BeforeEach
+    void setUp() {
+        startDate = LocalDateTime.now().plusDays(1);
+        endDate = LocalDateTime.now().plusDays(5);
+
+        client = new Individual();
+        client.setId(1L);
+
+        vehicle = new Vehicle();
+        vehicle.setId(1);
+        vehicle.setDailyRentalPrice(100L);
+
+        user = new User();
+        user.setId(1);
+        user.setEmail("test@example.com");
+
+        rentalDto = new RentalDto();
+        rentalDto.setId(1L);
+        rentalDto.setClientId(1L);
+        rentalDto.setVehicleId(1L);
+        rentalDto.setStartDate(startDate);
+        rentalDto.setEndDate(endDate);
+        rentalDto.setResponsibleId(1L);
+        rentalDto.setRentalStatus("CONFIRMED");
+        rentalDto.setPaymentStatus("UNPAID");
+        rentalDto.setTotalAmount(new BigDecimal("400.00"));
+
+        rental = new Rental();
+        rental.setId(1L);
+        rental.setClient(client);
+        rental.setVehicle(vehicle);
+        rental.setStartDate(startDate);
+        rental.setEndDate(endDate);
+        rental.setResponsible(user);
+        rental.setRentalStatus(RentalStatus.CONFIRMED);
+        rental.setPaymentStatus(PaymentStatus.UNPAID);
+        rental.setTotalAmount(new BigDecimal("400.00"));
+    }
+
+    @Test
+    void getAllRentals_shouldReturnListOfRentals() {
+        List<Rental> rentals = Arrays.asList(rental);
+        when(rentalRepository.findAll()).thenReturn(rentals);
+
+        List<RentalDto> result = rentalService.getAllRentals();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(rentalRepository).findAll();
+    }
+
+    @Test
+    void getRentalById_shouldReturnRentalDto_whenIdExists() {
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+
+        RentalDto result = rentalService.getRentalById(1L);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(rentalRepository).findById(1L);
+    }
+
+    @Test
+    void getRentalById_shouldThrowException_whenIdDoesNotExist() {
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
+
+        RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
+            rentalService.getRentalById(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
+        verify(rentalRepository).findById(999L);
+    }
+
+    @Test
+    void createRental_shouldReturnRentalDto_whenValidInput() {
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList());
+        when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+
+        RentalDto result = rentalService.createRental(rentalDto);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(clientRepository).findById(1L);
+        verify(vehicleRepository).findById(1L);
+        verify(userRepository).findById(1L);
+        verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+        verify(rentalRepository).save(any(Rental.class));
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenClientNotFound() {
+        when(clientRepository.findById(999L)).thenReturn(Optional.empty());
+        rentalDto.setClientId(999L);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertEquals("Client non trouvé", exception.getMessage());
+        verify(clientRepository).findById(999L);
+        verify(vehicleRepository, never()).findById(any());
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenVehicleNotFound() {
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
+        when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+        rentalDto.setVehicleId(999L);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertEquals("Véhicule non trouvé", exception.getMessage());
+        verify(clientRepository).findById(1L);
+        verify(vehicleRepository).findById(999L);
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenVehicleNotAvailable() {
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
+
+        VehicleNotAvailableException exception = assertThrows(VehicleNotAvailableException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertEquals("Le véhicule n'est pas disponible pour cette période", exception.getMessage());
+        verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenStartDateAfterEndDate() {
+        rentalDto.setStartDate(endDate);
+        rentalDto.setEndDate(startDate);
+
+        InvalidRentalDatesException exception = assertThrows(InvalidRentalDatesException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertEquals("La date de début doit être antérieure à la date de fin", exception.getMessage());
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenStartDateInPast() {
+        rentalDto.setStartDate(LocalDateTime.now().minusDays(1));
+
+        InvalidRentalDatesException exception = assertThrows(InvalidRentalDatesException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertEquals("La date de début ne peut pas être dans le passé", exception.getMessage());
+    }
+
+    @Test
+    void updateRental_shouldReturnUpdatedRentalDto_whenValidInput() {
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+
+        RentalDto result = rentalService.updateRental(1L, rentalDto);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(rentalRepository).findById(1L);
+        verify(rentalRepository).save(any(Rental.class));
+    }
+
+    @Test
+    void updateRental_shouldThrowException_whenRentalNotFound() {
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
+
+        RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
+            rentalService.updateRental(999L, rentalDto);
+        });
+
+        assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
+        verify(rentalRepository).findById(999L);
+    }
+
+    @Test
+    void deleteRental_shouldDeleteRental_whenIdExists() {
+        when(rentalRepository.existsById(1L)).thenReturn(true);
+
+        rentalService.deleteRental(1L);
+
+        verify(rentalRepository).existsById(1L);
+        verify(rentalRepository).deleteById(1L);
+    }
+
+    @Test
+    void deleteRental_shouldThrowException_whenIdDoesNotExist() {
+        when(rentalRepository.existsById(999L)).thenReturn(false);
+
+        RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
+            rentalService.deleteRental(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
+        verify(rentalRepository).existsById(999L);
+        verify(rentalRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void getRentalsByClientId_shouldReturnListOfRentals() {
+        List<Rental> rentals = Arrays.asList(rental);
+        when(rentalRepository.findByClientId(1L)).thenReturn(rentals);
+
+        List<RentalDto> result = rentalService.getRentalsByClientId(1L);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(rentalRepository).findByClientId(1L);
+    }
+
+    @Test
+    void getRentalsByVehicleId_shouldReturnListOfRentals() {
+        List<Rental> rentals = Arrays.asList(rental);
+        when(rentalRepository.findByVehicleId(1L)).thenReturn(rentals);
+
+        List<RentalDto> result = rentalService.getRentalsByVehicleId(1L);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(rentalRepository).findByVehicleId(1L);
+    }
+
+    @Test
+    void getRentalsByStatus_shouldReturnListOfRentals() {
+        List<Rental> rentals = Arrays.asList(rental);
+        when(rentalRepository.findByRentalStatus(RentalStatus.CONFIRMED)).thenReturn(rentals);
+
+        List<RentalDto> result = rentalService.getRentalsByStatus("CONFIRMED");
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(rentalRepository).findByRentalStatus(RentalStatus.CONFIRMED);
+    }
+} 

@@ -194,4 +194,9 @@ public class ClientController {
     public ResponseEntity<List<ClientListDto>> getAllClients() {
         return ResponseEntity.ok(clientService.getAllClients());
     }
+
+    @GetMapping("/test")
+    public ResponseEntity<String> testEndpoint() {
+        return ResponseEntity.ok("Client endpoint is working!");
+    }
 }

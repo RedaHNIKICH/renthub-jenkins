@@ -89,7 +89,6 @@ public class VehicleService {
                         Files.deleteIfExists(imagePath);
                     }
                 } catch (IOException e) {
-                    System.err.println("Error deleting image file: " + e.getMessage());
                 }
             }
             imageRepository.deleteAll(vehicle.getImages());

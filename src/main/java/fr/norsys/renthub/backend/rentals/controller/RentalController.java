@@ -1,0 +1,95 @@
+package fr.norsys.renthub.backend.rentals.controller;
+
+import fr.norsys.renthub.backend.rentals.dto.RentalDto;
+import fr.norsys.renthub.backend.rentals.service.RentalService;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
+import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
+import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/v1/api/rental")
+@CrossOrigin(origins = "*")
+public class RentalController {
+
+    @Autowired
+    private RentalService rentalService;
+
+    @GetMapping
+    public ResponseEntity<List<RentalDto>> getAllRentals() {
+        List<RentalDto> rentals = rentalService.getAllRentals();
+        return ResponseEntity.ok(rentals);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<RentalDto> getRentalById(@PathVariable Long id) {
+        try {
+            RentalDto rental = rentalService.getRentalById(id);
+            return ResponseEntity.ok(rental);
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping
+    public ResponseEntity<?> createRental(@RequestBody RentalDto rentalDto) {
+        try {
+            RentalDto createdRental = rentalService.createRental(rentalDto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(createdRental);
+        } catch (VehicleNotAvailableException e) {
+            return ResponseEntity.badRequest().body("Véhicule non disponible: " + e.getMessage());
+        } catch (InvalidRentalDatesException e) {
+            return ResponseEntity.badRequest().body("Dates invalides: " + e.getMessage());
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body("Erreur: " + e.getMessage());
+        }
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateRental(@PathVariable Long id, @RequestBody RentalDto rentalDto) {
+        try {
+            RentalDto updatedRental = rentalService.updateRental(id, rentalDto);
+            return ResponseEntity.ok(updatedRental);
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (VehicleNotAvailableException e) {
+            return ResponseEntity.badRequest().body("Véhicule non disponible: " + e.getMessage());
+        } catch (InvalidRentalDatesException e) {
+            return ResponseEntity.badRequest().body("Dates invalides: " + e.getMessage());
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body("Erreur: " + e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteRental(@PathVariable Long id) {
+        try {
+            rentalService.deleteRental(id);
+            return ResponseEntity.noContent().build();
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/client/{clientId}")
+    public ResponseEntity<List<RentalDto>> getRentalsByClientId(@PathVariable Long clientId) {
+        List<RentalDto> rentals = rentalService.getRentalsByClientId(clientId);
+        return ResponseEntity.ok(rentals);
+    }
+
+    @GetMapping("/vehicle/{vehicleId}")
+    public ResponseEntity<List<RentalDto>> getRentalsByVehicleId(@PathVariable Long vehicleId) {
+        List<RentalDto> rentals = rentalService.getRentalsByVehicleId(vehicleId);
+        return ResponseEntity.ok(rentals);
+    }
+
+    @GetMapping("/status/{status}")
+    public ResponseEntity<List<RentalDto>> getRentalsByStatus(@PathVariable String status) {
+        List<RentalDto> rentals = rentalService.getRentalsByStatus(status);
+        return ResponseEntity.ok(rentals);
+    }
+} 
