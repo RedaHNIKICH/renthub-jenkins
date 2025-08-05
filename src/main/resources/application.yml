@@ -18,7 +18,14 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8081/realms/renthub
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: /
 
+logging:
   level:
     fr.norsys.renthub.backend: DEBUG
     org.springframework.web: DEBUG

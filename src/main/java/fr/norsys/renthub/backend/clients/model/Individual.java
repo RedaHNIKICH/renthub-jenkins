@@ -24,7 +24,6 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-
 public class Individual extends Client {
 
     private String firstName;
