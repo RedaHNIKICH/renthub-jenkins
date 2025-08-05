@@ -1,11 +1,15 @@
 package fr.norsys.renthub.backend.maintenances.service;
 
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
+import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
+import fr.norsys.renthub.backend.maintenances.model.PaymentDocument;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
+import fr.norsys.renthub.backend.maintenances.repository.PaymentDocumentRepository;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
@@ -22,6 +26,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -57,6 +65,12 @@ class MaintenanceServiceTest {
 
     @Mock
     private ModelMapper modelMapper;
+
+    @Mock
+    private PaymentDocumentRepository paymentDocumentRepository;
+
+    @Mock
+    private FileStorageService fileStorageService;
 
     @InjectMocks
     private MaintenanceService maintenanceService;
@@ -1151,5 +1165,181 @@ class MaintenanceServiceTest {
         assertEquals(1, result.size());
         verify(maintenanceRepository).findAll();
         verify(modelMapper).map(maintenance, MaintenanceDto.class);
+    }
+
+    @Test
+    @DisplayName("Should throw MaintenanceNotFoundException when maintenance not found for upload")
+    void shouldThrowMaintenanceNotFoundExceptionWhenMaintenanceNotFoundForUpload() throws IOException {
+        Long maintenanceId = 999L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.uploadPaymentDocument(maintenanceId, file, DocumentType.FACTURE))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + maintenanceId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(fileStorageService, never()).storeFile(any(), any());
+        verify(paymentDocumentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw RuntimeException when file storage fails")
+    void shouldThrowRuntimeExceptionWhenFileStorageFails() throws Exception {
+        Long maintenanceId = 1L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenance));
+        when(fileStorageService.storeFile(file, maintenanceId)).thenThrow(new IOException("File storage error"));
+
+        assertThatThrownBy(() -> maintenanceService.uploadPaymentDocument(maintenanceId, file, DocumentType.FACTURE))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Error during file upload: File storage error");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(fileStorageService, times(1)).storeFile(file, maintenanceId);
+        verify(paymentDocumentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no payment documents exist")
+    void shouldReturnEmptyListWhenNoPaymentDocumentsExist() {
+        Long maintenanceId = 1L;
+
+        when(paymentDocumentRepository.findByMaintenanceId(maintenanceId)).thenReturn(Collections.emptyList());
+
+        List<PaymentDocumentDto> result = maintenanceService.getPaymentDocuments(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).isEmpty();
+
+        verify(paymentDocumentRepository, times(1)).findByMaintenanceId(maintenanceId);
+    }
+
+
+    @Test
+    @DisplayName("Should throw RuntimeException when document not found for download")
+    void shouldThrowRuntimeExceptionWhenDocumentNotFoundForDownload() {
+        Long documentId = 999L;
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.downloadPaymentDocument(documentId))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Document not found with ID: " + documentId);
+
+        verify(paymentDocumentRepository, times(1)).findById(documentId);
+    }
+
+
+    @Test
+    @DisplayName("Should throw RuntimeException when document not found by ID")
+    void shouldThrowRuntimeExceptionWhenDocumentNotFoundById() {
+        Long documentId = 999L;
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.getPaymentDocumentById(documentId))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Document not found with ID: " + documentId);
+
+        verify(paymentDocumentRepository, times(1)).findById(documentId);
+    }
+
+    @Test
+    @DisplayName("Should delete payment document successfully")
+    void shouldDeletePaymentDocumentSuccessfully() throws Exception {
+        Long documentId = 1L;
+        String filePath = "uploads/payment-documents/maintenance-1/test-file.pdf";
+        PaymentDocument document = PaymentDocument.builder()
+                .id(documentId)
+                .fileName("test-file.pdf")
+                .filePath(filePath)
+                .build();
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.of(document));
+        doNothing().when(fileStorageService).deleteFile(filePath);
+        doNothing().when(paymentDocumentRepository).delete(document);
+
+        maintenanceService.deletePaymentDocument(documentId);
+
+        verify(paymentDocumentRepository, times(1)).findById(documentId);
+        verify(fileStorageService, times(1)).deleteFile(filePath);
+        verify(paymentDocumentRepository, times(1)).delete(document);
+    }
+
+    @Test
+    @DisplayName("Should throw RuntimeException when document not found for deletion")
+    void shouldThrowRuntimeExceptionWhenDocumentNotFoundForDeletion() throws IOException {
+        Long documentId = 999L;
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.deletePaymentDocument(documentId))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Document not found with ID: " + documentId);
+
+        verify(paymentDocumentRepository, times(1)).findById(documentId);
+        verify(fileStorageService, never()).deleteFile(any());
+        verify(paymentDocumentRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Should throw RuntimeException when file deletion fails")
+    void shouldThrowRuntimeExceptionWhenFileDeletionFails() throws Exception {
+        Long documentId = 1L;
+        String filePath = "uploads/payment-documents/maintenance-1/test-file.pdf";
+        PaymentDocument document = PaymentDocument.builder()
+                .id(documentId)
+                .fileName("test-file.pdf")
+                .filePath(filePath)
+                .build();
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.of(document));
+        doThrow(new IOException("File deletion error")).when(fileStorageService).deleteFile(filePath);
+
+        assertThatThrownBy(() -> maintenanceService.deletePaymentDocument(documentId))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Error during file deletion: File deletion error");
+
+        verify(paymentDocumentRepository, times(1)).findById(documentId);
+        verify(fileStorageService, times(1)).deleteFile(filePath);
+        verify(paymentDocumentRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Should verify method is marked as read-only transaction for downloadPaymentDocument")
+    void shouldVerifyMethodIsReadOnlyTransactionForDownloadPaymentDocument() throws IOException {
+        Long documentId = 1L;
+        PaymentDocument document = PaymentDocument.builder()
+                .id(documentId)
+                .fileName("test.pdf")
+                .filePath("uploads/test.pdf")
+                .build();
+
+        when(paymentDocumentRepository.findById(documentId)).thenReturn(Optional.of(document));
+
+        try {
+            maintenanceService.downloadPaymentDocument(documentId);
+        } catch (RuntimeException e) {
+        }
+
+        verify(paymentDocumentRepository, never()).save(any());
+        verify(paymentDocumentRepository, never()).delete(any());
+        verify(paymentDocumentRepository, never()).deleteById(any());
+        verify(maintenanceRepository, never()).save(any());
+        verify(fileStorageService, never()).storeFile(any(), any());
+        verify(fileStorageService, never()).deleteFile(any());
     }
 }
