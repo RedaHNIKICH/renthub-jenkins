@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,5 +63,19 @@ public class MaintenanceController {
     public ResponseEntity<List<MaintenanceDto>> getAllMaintenances() {
         List<MaintenanceDto> maintenances = maintenanceService.getAllMaintenances();
         return ResponseEntity.ok(maintenances);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<MaintenanceDto> getMaintenanceById(@PathVariable Long id) {
+        MaintenanceDto maintenance = maintenanceService.getMaintenanceById(id);
+        return ResponseEntity.ok(maintenance);
+    }
+
+    @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MaintenanceDto> updateMaintenance(@PathVariable Long id, @Valid @RequestBody MaintenanceDto maintenanceDto) {
+        MaintenanceDto updatedMaintenance = maintenanceService.updateMaintenance(id, maintenanceDto);
+        return ResponseEntity.ok(updatedMaintenance);
     }
 }
