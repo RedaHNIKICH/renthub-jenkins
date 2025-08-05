@@ -6,6 +6,7 @@ import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
@@ -33,11 +34,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
-import java.util.List;
 import org.modelmapper.ModelMapper;
 import static org.mockito.ArgumentMatchers.eq;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Controller Tests")
@@ -56,12 +61,17 @@ class MaintenanceControllerTest {
 
     private ObjectMapper objectMapper;
     private MaintenanceDto maintenanceDto;
+    private MaintenanceDto maintenanceDto1, maintenanceDto2;
     private VehicleDto vehicleDto1, vehicleDto2;
     private ProviderDto providerDto1, providerDto2;
+    private Vehicle vehicle;
+    private VehicleDto vehicleDto;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(maintenanceController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(maintenanceController)
+                .setControllerAdvice(new fr.norsys.renthub.backend.auth.exceptions.GlobalExceptionHandler())
+                .build();
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
 
@@ -101,6 +111,34 @@ class MaintenanceControllerTest {
                 .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
                 .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
                 .providers(Arrays.asList(providerDto1, providerDto2))
+                .build();
+
+        maintenanceDto1 = MaintenanceDto.builder()
+                .id(1L)
+                .name("Maintenance 1")
+                .description("First maintenance")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        maintenanceDto2 = MaintenanceDto.builder()
+                .id(2L)
+                .name("Maintenance 2")
+                .description("Second maintenance")
+                .totalAmount(new BigDecimal("2000.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        vehicle = Vehicle.builder()
+                .id(1L)
+                .plateNumber("TEST-001")
+                .brand("Test Brand")
+                .build();
+
+        vehicleDto = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("TEST-001")
+                .brand("Test Brand")
                 .build();
     }
 
@@ -448,5 +486,199 @@ class MaintenanceControllerTest {
             .andExpect(jsonPath("$[1].id").value(20L));
 
         verify(maintenanceService).getVehiclesByMaintenanceId(maintenanceId);
+    }
+
+    @Test
+    void testSaveMaintenance() {
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class))).thenReturn(maintenanceDto1);
+
+        ResponseEntity<MaintenanceDto> response = maintenanceController.saveMaintenance(maintenanceDto1);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals(maintenanceDto1, response.getBody());
+        verify(maintenanceService).saveMaintenance(maintenanceDto1);
+    }
+
+    @Test
+    void testGetVehiclesByMaintenance() {
+        List<Vehicle> vehicles = Arrays.asList(vehicle);
+        when(maintenanceService.getVehiclesByMaintenanceId(1L)).thenReturn(vehicles);
+        when(modelMapper.map(vehicle, VehicleDto.class)).thenReturn(vehicleDto);
+
+        ResponseEntity<List<VehicleDto>> response = maintenanceController.getVehiclesByMaintenance(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().size());
+        assertEquals(vehicleDto, response.getBody().get(0));
+        verify(maintenanceService).getVehiclesByMaintenanceId(1L);
+    }
+
+    @Test
+    void testGetMaintenanceProviders() {
+        List<ProviderDto> providers = Arrays.asList(
+                ProviderDto.builder().id(1L).name("Garage Atlas").build()
+        );
+        when(maintenanceService.getMaintenanceProviders(1L)).thenReturn(providers);
+
+        ResponseEntity<List<ProviderDto>> response = maintenanceController.getMaintenanceProviders(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1, response.getBody().size());
+        verify(maintenanceService).getMaintenanceProviders(1L);
+    }
+
+    @Test
+    void testGetMaintenancesByVehicleId() {
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto1, maintenanceDto2);
+        when(maintenanceService.getMaintenancesByVehicleId(1L)).thenReturn(maintenances);
+
+        ResponseEntity<List<MaintenanceDto>> response = maintenanceController.getMaintenancesByVehicleId(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().size());
+        verify(maintenanceService).getMaintenancesByVehicleId(1L);
+    }
+
+    @Test
+    void testGetAllMaintenances() {
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto1, maintenanceDto2);
+        when(maintenanceService.getAllMaintenances()).thenReturn(maintenances);
+
+        ResponseEntity<List<MaintenanceDto>> response = maintenanceController.getAllMaintenances();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().size());
+        assertTrue(response.getBody().contains(maintenanceDto1));
+        assertTrue(response.getBody().contains(maintenanceDto2));
+        verify(maintenanceService).getAllMaintenances();
+    }
+
+    @Test
+    void testGetAllMaintenances_EmptyList() {
+        when(maintenanceService.getAllMaintenances()).thenReturn(Arrays.asList());
+
+        ResponseEntity<List<MaintenanceDto>> response = maintenanceController.getAllMaintenances();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().isEmpty());
+        verify(maintenanceService).getAllMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should return 404 when maintenance not found for providers")
+    @WithMockUser(roles = "USER")
+    void shouldReturn404WhenMaintenanceNotFoundForProviders() throws Exception {
+        Long maintenanceId = 999L;
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId))
+                .thenThrow(new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when no providers associated")
+    @WithMockUser(roles = "USER")
+    void shouldReturn404WhenNoProvidersAssociated() throws Exception {
+        Long maintenanceId = 1L;
+
+        when(maintenanceService.getMaintenanceProviders(maintenanceId))
+                .thenThrow(new NoProvidersAssociatedException("No providers associated with maintenance ID " + maintenanceId));
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/providers", maintenanceId))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).getMaintenanceProviders(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when maintenance not found for vehicles")
+    @WithMockUser(roles = "USER")
+    void shouldReturn404WhenMaintenanceNotFoundForVehicles() throws Exception {
+        Long maintenanceId = 999L;
+
+        when(maintenanceService.getVehiclesByMaintenanceId(maintenanceId))
+                .thenThrow(new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/vehicles", maintenanceId))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).getVehiclesByMaintenanceId(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when provider not found during save")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenProviderNotFoundDuringSave() throws Exception {
+        when(maintenanceService.saveMaintenance(any(MaintenanceDto.class)))
+                .thenThrow(new ProviderNotFoundException("One or more specified providers do not exist"));
+
+        mockMvc.perform(post("/v1/api/maintenance/save")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(maintenanceDto)))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).saveMaintenance(any(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should get all maintenances successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetAllMaintenancesSuccessfully() throws Exception {
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto1, maintenanceDto2);
+
+        when(maintenanceService.getAllMaintenances()).thenReturn(maintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Maintenance 1"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].name").value("Maintenance 2"));
+
+        verify(maintenanceService, times(1)).getAllMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should get all maintenances successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetAllMaintenancesSuccessfullyAsUser() throws Exception {
+        List<MaintenanceDto> maintenances = Arrays.asList(maintenanceDto1);
+
+        when(maintenanceService.getAllMaintenances()).thenReturn(maintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Maintenance 1"));
+
+        verify(maintenanceService, times(1)).getAllMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no maintenances exist")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnEmptyListWhenNoMaintenancesExist() throws Exception {
+        when(maintenanceService.getAllMaintenances()).thenReturn(Arrays.asList());
+
+        mockMvc.perform(get("/v1/api/maintenance/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(maintenanceService, times(1)).getAllMaintenances();
     }
 }

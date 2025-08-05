@@ -8,6 +8,8 @@ import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,5 +36,12 @@ public class ProviderService {
 
     public boolean existsByPhone(String phone) {
         return providerRepository.existsByPhone(phone);
+    }
+
+    public List<ProviderDto> getAllProviders() {
+        List<Provider> providers = providerRepository.findAll();
+        return providers.stream()
+                .map(provider -> modelMapper.map(provider, ProviderDto.class))
+                .collect(Collectors.toList());
     }
 }
