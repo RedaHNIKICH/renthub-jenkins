@@ -1,6 +1,10 @@
 package fr.norsys.renthub.backend.auth.exceptions;
 
 import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictException;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
+import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -74,6 +78,62 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         body.put(TIMESTAMP, System.currentTimeMillis());
 
         return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(MaintenanceNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleMaintenanceNotFoundException(MaintenanceNotFoundException ex, WebRequest request) {
+        log.error("Maintenance not found error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.NOT_FOUND.value());
+        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(NoProvidersAssociatedException.class)
+    public ResponseEntity<Map<String, Object>> handleNoProvidersAssociatedException(NoProvidersAssociatedException ex, WebRequest request) {
+        log.error("No providers associated error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.NOT_FOUND.value());
+        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ProviderNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleProviderNotFoundException(ProviderNotFoundException ex, WebRequest request) {
+        log.error("Provider not found error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.NOT_FOUND.value());
+        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(VehicleNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleVehicleNotFoundException(VehicleNotFoundException ex, WebRequest request) {
+        log.error("Vehicle not found error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.NOT_FOUND.value());
+        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
     }
 
     @ExceptionHandler(RuntimeException.class)
