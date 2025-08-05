@@ -32,7 +32,6 @@ public class RentalDto {
     private List<AuthorizedDriverDto> authorizedDrivers;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    
     private String clientName;
     private String clientEmail;
     private String clientPhone;
