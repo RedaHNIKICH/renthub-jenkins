@@ -40,6 +40,7 @@ import static org.mockito.Mockito.argThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Service Tests")
@@ -439,6 +440,55 @@ class MaintenanceServiceTest {
     }
 
     @Test
+    @DisplayName("Should handle DTOs with all null IDs")
+    void shouldHandleDtosWithAllNullIds() {
+        VehicleDto vehicleWithNullId1 = VehicleDto.builder()
+                .id(null)
+                .plateNumber("NULL-ID-1")
+                .build();
+
+        VehicleDto vehicleWithNullId2 = VehicleDto.builder()
+                .id(null)
+                .plateNumber("NULL-ID-2")
+                .build();
+
+        ProviderDto providerWithNullId = ProviderDto.builder()
+                .id(null)
+                .name("NULL-PROVIDER")
+                .build();
+
+        MaintenanceDto testDto = MaintenanceDto.builder()
+                .name("All Null IDs Test")
+                .totalAmount(new BigDecimal("300.00"))
+                .vehicles(Arrays.asList(vehicleWithNullId1, vehicleWithNullId2))
+                .providers(Arrays.asList(providerWithNullId))
+                .build();
+
+        Maintenance maintenanceWithEmptyLists = Maintenance.builder()
+                .name("All Null IDs Test")
+                .totalAmount(new BigDecimal("300.00"))
+                .vehicles(Collections.emptyList())
+                .providers(Collections.emptyList())
+                .build();
+
+        when(modelMapper.map(testDto, Maintenance.class)).thenReturn(maintenanceWithEmptyLists);
+        when(maintenanceRepository.save(maintenanceWithEmptyLists)).thenReturn(maintenanceWithEmptyLists);
+        when(modelMapper.map(maintenanceWithEmptyLists, MaintenanceDto.class)).thenReturn(testDto);
+
+        MaintenanceDto result = maintenanceService.saveMaintenance(testDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getName()).isEqualTo("All Null IDs Test");
+
+        verify(vehicleRepository, never()).findAllById(any());
+        verify(providerRepository, never()).findAllById(any());
+        verify(maintenanceRepository, times(1)).save(argThat(m ->
+                m.getVehicles() != null && m.getVehicles().isEmpty() &&
+                m.getProviders() != null && m.getProviders().isEmpty()
+        ));
+    }
+
+    @Test
     @DisplayName("Should get maintenance providers successfully")
     void shouldGetMaintenanceProvidersSuccessfully() {
         Long maintenanceId = 1L;
@@ -751,7 +801,7 @@ class MaintenanceServiceTest {
         Long maintenanceId = 99L;
         when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> {
+        assertThrows(MaintenanceNotFoundException.class, () -> {
             maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
         });
         verify(maintenanceRepository).findById(maintenanceId);
@@ -1027,5 +1077,79 @@ class MaintenanceServiceTest {
         verify(modelMapper, times(1)).map(maintenance, MaintenanceDto.class);
         verify(modelMapper, times(2)).map(any(Vehicle.class), eq(VehicleDto.class));
         verify(modelMapper, times(2)).map(any(Provider.class), eq(ProviderDto.class));
+    }
+
+    @Test
+    void testGetAllMaintenances() {
+        List<Maintenance> maintenances = Arrays.asList(maintenance);
+        when(maintenanceRepository.findAll()).thenReturn(maintenances);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+
+        List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals(maintenanceDto, result.get(0));
+        verify(maintenanceRepository).findAll();
+        verify(modelMapper).map(maintenance, MaintenanceDto.class);
+    }
+
+    @Test
+    void testGetAllMaintenances_EmptyList() {
+        when(maintenanceRepository.findAll()).thenReturn(Arrays.asList());
+
+        List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(maintenanceRepository).findAll();
+        verify(modelMapper, never()).map(any(), eq(MaintenanceDto.class));
+    }
+
+    @Test
+    @DisplayName("Should handle maintenance with null vehicles and providers in convertToDto")
+    void shouldHandleMaintenanceWithNullVehiclesAndProviders() {
+        Maintenance maintenanceWithNullLists = Maintenance.builder()
+                .id(1L)
+                .name("Test Maintenance")
+                .vehicles(null)
+                .providers(null)
+                .build();
+
+        MaintenanceDto expectedDto = MaintenanceDto.builder()
+                .id(1L)
+                .name("Test Maintenance")
+                .vehicles(Collections.emptyList())
+                .providers(Collections.emptyList())
+                .build();
+
+        when(maintenanceRepository.findAll()).thenReturn(Arrays.asList(maintenanceWithNullLists));
+        when(modelMapper.map(maintenanceWithNullLists, MaintenanceDto.class)).thenReturn(expectedDto);
+
+        List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getVehicles()).isEmpty();
+        assertThat(result.get(0).getProviders()).isEmpty();
+    }
+
+    @Test
+    void testGetAllMaintenances_WithVehiclesAndProviders() {
+        maintenance.setVehicles(Arrays.asList(vehicle1));
+        maintenance.setProviders(Arrays.asList(provider1));
+
+        List<Maintenance> maintenances = Arrays.asList(maintenance);
+        when(maintenanceRepository.findAll()).thenReturn(maintenances);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+
+        List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(maintenanceRepository).findAll();
+        verify(modelMapper).map(maintenance, MaintenanceDto.class);
     }
 }

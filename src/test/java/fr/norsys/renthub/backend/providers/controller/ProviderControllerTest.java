@@ -25,6 +25,8 @@ import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import java.util.Arrays;
+import java.util.List;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -150,6 +152,51 @@ class ProviderControllerTest {
 
         verify(providerService, never()).existsByEmail(anyString());
         verify(providerService, never()).existsByPhone(anyString());
+    }
+
+    @Test
+    @DisplayName("Should get all providers - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetAllProvidersAsUser() throws Exception {
+        List<ProviderDto> providers = Arrays.asList(providerDto);
+        when(providerService.getAllProviders()).thenReturn(providers);
+
+        mockMvc.perform(get("/v1/api/provider/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$[0].email").value("contact@atlasgarage.ma"));
+
+        verify(providerService, times(1)).getAllProviders();
+    }
+
+    @Test
+    @DisplayName("Should get all providers - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetAllProvidersAsAdmin() throws Exception {
+        List<ProviderDto> providers = Arrays.asList(providerDto);
+        when(providerService.getAllProviders()).thenReturn(providers);
+
+        mockMvc.perform(get("/v1/api/provider/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Atlas Garage"));
+
+        verify(providerService, times(1)).getAllProviders();
+    }
+
+    @Test
+    @DisplayName("Should get empty providers list")
+    @WithMockUser(roles = "USER")
+    void shouldGetEmptyProvidersList() throws Exception {
+        when(providerService.getAllProviders()).thenReturn(Arrays.asList());
+
+        mockMvc.perform(get("/v1/api/provider/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verify(providerService, times(1)).getAllProviders();
     }
 
     @Test
