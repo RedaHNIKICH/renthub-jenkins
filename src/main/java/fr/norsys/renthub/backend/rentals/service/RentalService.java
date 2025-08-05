@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.rentals.service;
 
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
+import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.AuthorizedDriverDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.model.AuthorizedDriver;
@@ -168,6 +169,12 @@ public class RentalService {
                 .collect(Collectors.toList());
     }
 
+    public RentalDetailDto getRentalDetailById(Long id) {
+        Rental rental = rentalRepository.findById(id)
+                .orElseThrow(() -> new RentalNotFoundException("Location non trouvée avec l'ID: " + id));
+        return convertToDetailDto(rental);
+    }
+
     private void validateRentalDates(RentalDto rentalDto) {
         if (rentalDto.getStartDate() == null || rentalDto.getEndDate() == null) {
             throw new InvalidRentalDatesException("Les dates de début et de fin sont obligatoires");
@@ -275,5 +282,104 @@ public class RentalService {
         driver.setDriverPhone(driverDto.getDriverPhone());
         driver.setDriverEmail(driverDto.getDriverEmail());
         return driver;
+    }
+
+    private RentalDetailDto convertToDetailDto(Rental rental) {
+        RentalDetailDto dto = RentalDetailDto.builder()
+                .id(rental.getId())
+                .startDate(rental.getStartDate())
+                .endDate(rental.getEndDate())
+                .actualEndDate(rental.getActualEndDate())
+                .rentalStatus(rental.getRentalStatus().name())
+                .paymentStatus(rental.getPaymentStatus().name())
+                .totalAmount(rental.getTotalAmount())
+                .remainingAmount(rental.getRemainingAmount())
+                .paymentMethod(rental.getPaymentMethod())
+                .paymentProof(rental.getPaymentProof())
+                .depositAmount(rental.getDepositAmount())
+                .depositReturned(rental.getDepositReturned())
+                .internalNotes(rental.getInternalNotes())
+                .customerRating(rental.getCustomerRating())
+                .customerComment(rental.getCustomerComment())
+                .createdAt(rental.getCreatedAt())
+                .updatedAt(rental.getUpdatedAt())
+                .build();
+
+        if (rental.getClient() instanceof Individual) {
+            Individual individual = (Individual) rental.getClient();
+            dto.setClientId(individual.getId());
+            dto.setClientName(individual.getFirstName() + " " + individual.getLastName());
+            dto.setClientEmail(individual.getEmail());
+            dto.setClientPhone(individual.getPhone());
+            dto.setClientAddress(individual.getAddress());
+            dto.setClientType("INDIVIDUAL");
+            dto.setClientIdentityNumber(individual.getCin());
+        } else if (rental.getClient() instanceof LegalEntity) {
+            LegalEntity legalEntity = (LegalEntity) rental.getClient();
+            dto.setClientId(legalEntity.getId());
+            dto.setClientName(legalEntity.getCompanyName());
+            dto.setClientEmail(legalEntity.getBusinessEmail());
+            dto.setClientPhone(legalEntity.getBusinessPhone());
+            dto.setClientAddress(legalEntity.getHeadquartersAddress());
+            dto.setClientType("LEGAL_ENTITY");
+            dto.setClientIdentityNumber(legalEntity.getTradeRegister());
+        }
+
+        Vehicle vehicle = rental.getVehicle();
+        dto.setVehicleId(vehicle.getId());
+        dto.setVehiclePlateNumber(vehicle.getPlateNumber());
+        dto.setVehicleBrand(vehicle.getBrand());
+        dto.setVehicleModel(String.valueOf(vehicle.getModel()));
+        dto.setVehicleType(vehicle.getType());
+        dto.setVehicleColor(vehicle.getColor());
+        dto.setVehicleSeatsNumber(vehicle.getSeatsNumber());
+        dto.setVehicleDoorsNumber(vehicle.getDoorsNumber());
+        dto.setVehicleEngineType(vehicle.getEngineType() != null ? vehicle.getEngineType().name() : null);
+        dto.setVehicleBodyType(vehicle.getBodyType() != null ? vehicle.getBodyType().name() : null);
+        dto.setVehicleFiscalHorsePower(vehicle.getFiscalHorsePower());
+        dto.setVehicleTransmissionType(vehicle.getTransmissionType() != null ? vehicle.getTransmissionType().name() : null);
+        dto.setVehicleConsumption(vehicle.getConsumption());
+        dto.setVehicleDailyRentalPrice(vehicle.getDailyRentalPrice());
+        dto.setVehicleWeeklyRentalPrice(vehicle.getWeeklyRentalPrice());
+        dto.setVehicleMonthlyRentalPrice(vehicle.getMonthlyRentalPrice());
+        dto.setVehicleStatus(vehicle.getStatus() != null ? vehicle.getStatus().name() : null);
+
+        if (rental.getResponsible() != null) {
+            User responsible = rental.getResponsible();
+            dto.setResponsibleId((long) responsible.getId());
+            dto.setResponsibleName(responsible.getFirstName() + " " + responsible.getLastName());
+            dto.setResponsibleEmail(responsible.getEmail());
+            dto.setResponsiblePhone(responsible.getPhoneNumber());
+        }
+
+        if (rental.getAuthorizedDrivers() != null) {
+            List<AuthorizedDriverDto> driverDtos = rental.getAuthorizedDrivers().stream()
+                    .map(this::convertToDriverDto)
+                    .collect(Collectors.toList());
+            dto.setAuthorizedDrivers(driverDtos);
+        }
+
+        long durationDays = ChronoUnit.DAYS.between(rental.getStartDate(), rental.getEndDate());
+        dto.setRentalDurationDays(durationDays);
+        dto.setDailyRate(rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP));
+        dto.setTotalDeposit(rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO);
+        dto.setDepositBalance(rental.getDepositAmount() != null && rental.getDepositReturned() != null ? 
+            rental.getDepositAmount().subtract(rental.getDepositReturned()) : 
+            (rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO));
+
+        LocalDateTime now = LocalDateTime.now();
+        boolean isOverdue = rental.getEndDate().isBefore(now) && 
+                           (rental.getActualEndDate() == null || rental.getActualEndDate().isAfter(rental.getEndDate()));
+        dto.setIsOverdue(isOverdue);
+        
+        if (isOverdue) {
+            long overdueDays = ChronoUnit.DAYS.between(rental.getEndDate(), 
+                rental.getActualEndDate() != null ? rental.getActualEndDate() : now);
+            dto.setOverdueDays(overdueDays);
+            BigDecimal dailyRate = rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP);
+            dto.setOverduePenalty(dailyRate.multiply(BigDecimal.valueOf(0.2)).multiply(BigDecimal.valueOf(overdueDays)));
+        }
+
+        return dto;
     }
 } 
