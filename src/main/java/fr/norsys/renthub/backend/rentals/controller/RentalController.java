@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/v1/api/rental")
@@ -99,5 +100,53 @@ public class RentalController {
     public ResponseEntity<List<RentalDto>> getRentalsByStatus(@PathVariable String status) {
         List<RentalDto> rentals = rentalService.getRentalsByStatus(status);
         return ResponseEntity.ok(rentals);
+    }
+
+    @PutMapping("/{id}/archive")
+    public ResponseEntity<?> archiveRental(@PathVariable Long id) {
+        try {
+            rentalService.archiveRental(id);
+            return ResponseEntity.ok().body(Map.of("message", "Location archivée avec succès", "success", true));
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Erreur lors de l'archivage: " + e.getMessage(), "success", false));
+        }
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<?> restoreRental(@PathVariable Long id) {
+        try {
+            RentalDto restoredRental = rentalService.restoreRental(id);
+            return ResponseEntity.ok().body(Map.of("message", "Location restaurée avec succès", "success", true, "rental", restoredRental));
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Erreur lors de la restauration: " + e.getMessage(), "success", false));
+        }
+    }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<RentalDto>> getArchivedRentals() {
+        List<RentalDto> archivedRentals = rentalService.getArchivedRentals();
+        return ResponseEntity.ok(archivedRentals);
+    }
+
+    @GetMapping("/current")
+    public ResponseEntity<List<RentalDto>> getCurrentRentals() {
+        List<RentalDto> currentRentals = rentalService.getCurrentRentals();
+        return ResponseEntity.ok(currentRentals);
+    }
+
+    @GetMapping("/archived/count")
+    public ResponseEntity<Long> getArchivedRentalsCount() {
+        Long count = rentalService.getArchivedRentalsCount();
+        return ResponseEntity.ok(count);
+    }
+
+    @GetMapping("/current/count")
+    public ResponseEntity<Long> getCurrentRentalsCount() {
+        Long count = rentalService.getCurrentRentalsCount();
+        return ResponseEntity.ok(count);
     }
 } 
