@@ -26,7 +26,7 @@ public class MaintenanceReminderScheduler {
     private final MaintenanceRepository maintenanceRepository;
     private final MaintenanceReminderPublisher reminderPublisher;
 
-    @Scheduled(fixedRate = 3600000)
+    @Scheduled(fixedRate = 60000)
     @Transactional
     public void checkUpcomingMaintenances() {
         log.info("Starting maintenance reminder check...");
