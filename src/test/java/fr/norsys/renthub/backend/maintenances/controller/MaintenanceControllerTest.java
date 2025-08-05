@@ -39,7 +39,6 @@ import org.modelmapper.ModelMapper;
 import static org.mockito.ArgumentMatchers.eq;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -486,6 +485,154 @@ class MaintenanceControllerTest {
             .andExpect(jsonPath("$[1].id").value(20L));
 
         verify(maintenanceService).getVehiclesByMaintenanceId(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance by ID successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetMaintenanceByIdSuccessfullyAsAdmin() throws Exception {
+        Long maintenanceId = 1L;
+
+        when(maintenanceService.getMaintenanceById(maintenanceId)).thenReturn(maintenanceDto);
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.name").value("Annual revision"))
+                .andExpect(jsonPath("$.description").value("Complete fleet vehicle revision"))
+                .andExpect(jsonPath("$.totalAmount").value(2500.50))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.vehicles[0].id").value(1L))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.vehicles[1].id").value(2L))
+                .andExpect(jsonPath("$.vehicles[1].plateNumber").value("C-456-D"))
+                .andExpect(jsonPath("$.providers[0].id").value(1L))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"))
+                .andExpect(jsonPath("$.providers[1].id").value(2L))
+                .andExpect(jsonPath("$.providers[1].name").value("Auto Service"));
+
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance by ID successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetMaintenanceByIdSuccessfullyAsUser() throws Exception {
+        Long maintenanceId = 1L;
+
+        when(maintenanceService.getMaintenanceById(maintenanceId)).thenReturn(maintenanceDto);
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.name").value("Annual revision"))
+                .andExpect(jsonPath("$.description").value("Complete fleet vehicle revision"))
+                .andExpect(jsonPath("$.totalAmount").value(2500.50))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance without vehicles and providers")
+    @WithMockUser(roles = "USER")
+    void shouldGetMaintenanceWithoutVehiclesAndProviders() throws Exception {
+        Long maintenanceId = 2L;
+        MaintenanceDto simpleMaintenanceDto = MaintenanceDto.builder()
+                .id(2L)
+                .name("Simple maintenance")
+                .description("Basic maintenance without relations")
+                .totalAmount(new BigDecimal("500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .build();
+
+        when(maintenanceService.getMaintenanceById(maintenanceId)).thenReturn(simpleMaintenanceDto);
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(2L))
+                .andExpect(jsonPath("$.name").value("Simple maintenance"))
+                .andExpect(jsonPath("$.description").value("Basic maintenance without relations"))
+                .andExpect(jsonPath("$.totalAmount").value(500.00))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.vehicles").doesNotExist())
+                .andExpect(jsonPath("$.providers").doesNotExist());
+
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should handle different maintenance IDs correctly")
+    @WithMockUser(roles = "ADMIN")
+    void shouldHandleDifferentMaintenanceIdsCorrectly() throws Exception {
+        Long maintenanceId1 = 10L;
+        Long maintenanceId2 = 20L;
+
+        MaintenanceDto maintenance1 = MaintenanceDto.builder()
+                .id(10L)
+                .name("Maintenance 1")
+                .totalAmount(new BigDecimal("1000.00"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        MaintenanceDto maintenance2 = MaintenanceDto.builder()
+                .id(20L)
+                .name("Maintenance 2")
+                .totalAmount(new BigDecimal("2000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceService.getMaintenanceById(maintenanceId1)).thenReturn(maintenance1);
+        when(maintenanceService.getMaintenanceById(maintenanceId2)).thenReturn(maintenance2);
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10L))
+                .andExpect(jsonPath("$.name").value("Maintenance 1"))
+                .andExpect(jsonPath("$.totalAmount").value(1000.00))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(20L))
+                .andExpect(jsonPath("$.name").value("Maintenance 2"))
+                .andExpect(jsonPath("$.totalAmount").value(2000.00))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId1);
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId2);
+    }
+
+    @Test
+    @DisplayName("Should get maintenance with single vehicle and provider")
+    @WithMockUser(roles = "USER")
+    void shouldGetMaintenanceWithSingleVehicleAndProvider() throws Exception {
+        Long maintenanceId = 3L;
+        MaintenanceDto singleRelationDto = MaintenanceDto.builder()
+                .id(3L)
+                .name("Single relation maintenance")
+                .totalAmount(new BigDecimal("750.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .vehicles(Arrays.asList(vehicleDto1))
+                .providers(Arrays.asList(providerDto1))
+                .build();
+
+        when(maintenanceService.getMaintenanceById(maintenanceId)).thenReturn(singleRelationDto);
+
+        mockMvc.perform(get("/v1/api/maintenance/{id}", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3L))
+                .andExpect(jsonPath("$.name").value("Single relation maintenance"))
+                .andExpect(jsonPath("$.vehicles").isArray())
+                .andExpect(jsonPath("$.vehicles.length()").value(1))
+                .andExpect(jsonPath("$.vehicles[0].id").value(1L))
+                .andExpect(jsonPath("$.vehicles[0].plateNumber").value("A-123-B"))
+                .andExpect(jsonPath("$.providers").isArray())
+                .andExpect(jsonPath("$.providers.length()").value(1))
+                .andExpect(jsonPath("$.providers[0].id").value(1L))
+                .andExpect(jsonPath("$.providers[0].name").value("Atlas Garage"));
+
+        verify(maintenanceService, times(1)).getMaintenanceById(maintenanceId);
     }
 
     @Test

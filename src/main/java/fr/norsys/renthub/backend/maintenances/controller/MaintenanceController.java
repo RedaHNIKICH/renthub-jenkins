@@ -63,4 +63,11 @@ public class MaintenanceController {
         List<MaintenanceDto> maintenances = maintenanceService.getAllMaintenances();
         return ResponseEntity.ok(maintenances);
     }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<MaintenanceDto> getMaintenanceById(@PathVariable Long id) {
+        MaintenanceDto maintenance = maintenanceService.getMaintenanceById(id);
+        return ResponseEntity.ok(maintenance);
+    }
 }

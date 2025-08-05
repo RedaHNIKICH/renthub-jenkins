@@ -79,7 +79,7 @@ public class MaintenanceService {
 
     public List<Vehicle> getVehiclesByMaintenanceId(Long maintenanceId) {
         Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
-            .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
         return maintenance.getVehicles();
     }
 
@@ -110,8 +110,6 @@ public class MaintenanceService {
                     .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
                     .collect(Collectors.toList());
             maintenanceDto.setVehicles(vehicleDtos);
-        } else {
-            maintenanceDto.setVehicles(Collections.emptyList());
         }
 
         if (maintenance.getProviders() != null && !maintenance.getProviders().isEmpty()) {
@@ -119,9 +117,8 @@ public class MaintenanceService {
                     .map(provider -> modelMapper.map(provider, ProviderDto.class))
                     .collect(Collectors.toList());
             maintenanceDto.setProviders(providerDtos);
-        } else {
-            maintenanceDto.setProviders(Collections.emptyList());
         }
+
         return maintenanceDto;
     }
 
@@ -129,7 +126,7 @@ public class MaintenanceService {
         if (!vehicleRepository.existsById(vehicleId)) {
             throw new VehicleNotFoundException("Vehicle with id " + vehicleId + " not found");
         }
-        
+
         List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
         return maintenances.stream()
                 .map(this::convertToDto)
@@ -142,5 +139,12 @@ public class MaintenanceService {
         return maintenances.stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public MaintenanceDto getMaintenanceById(Long id) {
+        Maintenance maintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+        return convertToDto(maintenance);
     }
 }
