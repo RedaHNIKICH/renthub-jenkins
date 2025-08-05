@@ -157,12 +157,9 @@ public class MaintenanceService {
         
         existingMaintenance.setName(maintenanceDto.getName());
         existingMaintenance.setDescription(maintenanceDto.getDescription());
-        existingMaintenance.setTotalAmount(maintenanceDto.getTotalAmount());
-        
-        // Handle status change first to set default dates if needed
+        existingMaintenance.setTotalAmount(maintenanceDto.getTotalAmount());  
         handleStatusChange(existingMaintenance, maintenanceDto);
         
-        // Validate after status change has been handled
         validateMaintenanceUpdate(existingMaintenance, maintenanceDto);
         if (maintenanceDto.getVehicles() != null && !maintenanceDto.getVehicles().isEmpty()) {
             List<Long> vehicleIds = maintenanceDto.getVehicles().stream()
