@@ -4,6 +4,9 @@ import fr.norsys.renthub.backend.clients.exceptions.ClientDocumentConflictExcept
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailExistsException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneExistsException;
+import fr.norsys.renthub.backend.providers.exceptions.InvalidProviderDataException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -134,6 +137,48 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         body.put(TIMESTAMP, System.currentTimeMillis());
 
         return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ProviderEmailExistsException.class)
+    public ResponseEntity<Map<String, Object>> handleProviderEmailExistsException(ProviderEmailExistsException ex, WebRequest request) {
+        log.error("Provider email exists error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.CONFLICT.value());
+        body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(ProviderPhoneExistsException.class)
+    public ResponseEntity<Map<String, Object>> handleProviderPhoneExistsException(ProviderPhoneExistsException ex, WebRequest request) {
+        log.error("Provider phone exists error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.CONFLICT.value());
+        body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(InvalidProviderDataException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidProviderDataException(InvalidProviderDataException ex, WebRequest request) {
+        log.error("Invalid provider data error", ex);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.BAD_REQUEST.value());
+        body.put("error", HttpStatus.BAD_REQUEST.getReasonPhrase());
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(RuntimeException.class)

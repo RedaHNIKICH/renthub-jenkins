@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -48,5 +50,19 @@ public class ProviderController {
     public ResponseEntity<Boolean> checkPhoneExists(@RequestParam String phone) {
         boolean exists = providerService.existsByPhone(phone);
         return ResponseEntity.ok(exists);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
+        ProviderDto provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
+    }
+
+    @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {
+        ProviderDto updatedProvider = providerService.updateProvider(id, providerDto);
+        return ResponseEntity.ok(updatedProvider);
     }
 }

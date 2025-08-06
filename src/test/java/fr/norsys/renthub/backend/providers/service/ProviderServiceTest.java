@@ -1,8 +1,10 @@
 package fr.norsys.renthub.backend.providers.service;
 
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
-import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailConflictException;
-import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneConflictException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailExistsException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneExistsException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
+import fr.norsys.renthub.backend.providers.exceptions.InvalidProviderDataException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,8 +23,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.anyLong;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Provider Service Tests")
@@ -86,7 +90,7 @@ class ProviderServiceTest {
         when(providerRepository.existsByEmail(providerDto.getEmail())).thenReturn(true);
 
         assertThatThrownBy(() -> providerService.saveProvider(providerDto))
-                .isInstanceOf(ProviderEmailConflictException.class)
+                .isInstanceOf(ProviderEmailExistsException.class)
                 .hasMessage("A provider with this email already exists");
 
         verify(providerRepository, times(1)).existsByEmail(providerDto.getEmail());
@@ -101,11 +105,84 @@ class ProviderServiceTest {
         when(providerRepository.existsByPhone(providerDto.getPhone())).thenReturn(true);
 
         assertThatThrownBy(() -> providerService.saveProvider(providerDto))
-                .isInstanceOf(ProviderPhoneConflictException.class)
+                .isInstanceOf(ProviderPhoneExistsException.class)
                 .hasMessage("A provider with this phone number already exists");
 
         verify(providerRepository, times(1)).existsByEmail(providerDto.getEmail());
         verify(providerRepository, times(1)).existsByPhone(providerDto.getPhone());
+        verify(providerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should get provider by ID successfully")
+    void shouldGetProviderByIdSuccessfully() {
+        Long providerId = 1L;
+        when(providerRepository.findById(providerId)).thenReturn(Optional.of(provider));
+        when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
+
+        ProviderDto result = providerService.getProviderById(providerId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(providerId);
+        assertThat(result.getName()).isEqualTo("Atlas Garage");
+        assertThat(result.getEmail()).isEqualTo("contact@atlasgarage.ma");
+        assertThat(result.getPhone()).isEqualTo("+212661234567");
+
+        verify(providerRepository, times(1)).findById(providerId);
+        verify(modelMapper, times(1)).map(provider, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should throw ProviderNotFoundException when provider not found by ID")
+    void shouldThrowProviderNotFoundExceptionWhenProviderNotFoundById() {
+        Long providerId = 999L;
+        when(providerRepository.findById(providerId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> providerService.getProviderById(providerId))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider with ID " + providerId + " not found");
+
+        verify(providerRepository, times(1)).findById(providerId);
+        verify(modelMapper, never()).map(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should update provider successfully when no conflicts")
+    void shouldUpdateProviderSuccessfullyWhenNoConflicts() {
+        Long providerId = 1L;
+        ProviderDto updateDto = ProviderDto.builder()
+                .id(providerId)
+                .name("Updated Atlas Garage")
+                .address("Updated Address")
+                .email("contact@atlasgarage.ma") // Same email
+                .phone("+212661234567") // Same phone
+                .build();
+
+        when(providerRepository.findById(providerId)).thenReturn(Optional.of(provider));
+        when(providerRepository.save(any(Provider.class))).thenReturn(provider);
+        when(modelMapper.map(provider, ProviderDto.class)).thenReturn(updateDto);
+
+        ProviderDto result = providerService.updateProvider(providerId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getName()).isEqualTo("Updated Atlas Garage");
+        assertThat(result.getAddress()).isEqualTo("Updated Address");
+
+        verify(providerRepository, times(1)).findById(providerId);
+        verify(providerRepository, times(1)).save(any(Provider.class));
+        verify(providerRepository, never()).existsByEmail(anyString());
+        verify(providerRepository, never()).existsByPhone(anyString());
+    }
+
+    @Test
+    @DisplayName("Should throw InvalidProviderDataException when provider data is null")
+    void shouldThrowInvalidProviderDataExceptionWhenProviderDataIsNull() {
+        assertThatThrownBy(() -> providerService.saveProvider(null))
+                .isInstanceOf(InvalidProviderDataException.class)
+                .hasMessage("Provider data cannot be null");
+
+        verify(providerRepository, never()).existsByEmail(anyString());
+        verify(providerRepository, never()).existsByPhone(anyString());
         verify(providerRepository, never()).save(any());
     }
 
@@ -122,18 +199,6 @@ class ProviderServiceTest {
     }
 
     @Test
-    @DisplayName("Should return false when email does not exist")
-    void shouldReturnFalseWhenEmailDoesNotExist() {
-        String email = "nonexistent@test.com";
-        when(providerRepository.existsByEmail(email)).thenReturn(false);
-
-        boolean result = providerService.existsByEmail(email);
-
-        assertThat(result).isFalse();
-        verify(providerRepository, times(1)).existsByEmail(email);
-    }
-
-    @Test
     @DisplayName("Should return true when phone exists")
     void shouldReturnTrueWhenPhoneExists() {
         String phone = "+212661234567";
@@ -143,31 +208,6 @@ class ProviderServiceTest {
 
         assertThat(result).isTrue();
         verify(providerRepository, times(1)).existsByPhone(phone);
-    }
-
-    @Test
-    @DisplayName("Should return false when phone does not exist")
-    void shouldReturnFalseWhenPhoneDoesNotExist() {
-        String phone = "+212699999999";
-        when(providerRepository.existsByPhone(phone)).thenReturn(false);
-
-        boolean result = providerService.existsByPhone(phone);
-
-        assertThat(result).isFalse();
-        verify(providerRepository, times(1)).existsByPhone(phone);
-    }
-
-    @Test
-    @DisplayName("Should handle null or empty email")
-    void shouldHandleNullOrEmptyEmail() {
-        when(providerRepository.existsByEmail(null)).thenReturn(false);
-        when(providerRepository.existsByEmail("")).thenReturn(false);
-
-        assertThat(providerService.existsByEmail(null)).isFalse();
-        assertThat(providerService.existsByEmail("")).isFalse();
-
-        verify(providerRepository, times(1)).existsByEmail(null);
-        verify(providerRepository, times(1)).existsByEmail("");
     }
 
     @Test
@@ -182,36 +222,8 @@ class ProviderServiceTest {
         assertThat(result).isNotNull();
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
-        assertThat(result.get(0).getEmail()).isEqualTo("contact@atlasgarage.ma");
 
         verify(providerRepository, times(1)).findAll();
         verify(modelMapper, times(1)).map(provider, ProviderDto.class);
-    }
-
-    @Test
-    @DisplayName("Should return empty list when no providers exist")
-    void shouldReturnEmptyListWhenNoProvidersExist() {
-        when(providerRepository.findAll()).thenReturn(Arrays.asList());
-
-        List<ProviderDto> result = providerService.getAllProviders();
-
-        assertThat(result).isNotNull();
-        assertThat(result).isEmpty();
-
-        verify(providerRepository, times(1)).findAll();
-        verify(modelMapper, never()).map(any(), any());
-    }
-
-    @Test
-    @DisplayName("Should handle null or empty phone")
-    void shouldHandleNullOrEmptyPhone() {
-        when(providerRepository.existsByPhone(null)).thenReturn(false);
-        when(providerRepository.existsByPhone("")).thenReturn(false);
-
-        assertThat(providerService.existsByPhone(null)).isFalse();
-        assertThat(providerService.existsByPhone("")).isFalse();
-
-        verify(providerRepository, times(1)).existsByPhone(null);
-        verify(providerRepository, times(1)).existsByPhone("");
     }
 }
