@@ -50,11 +50,11 @@ public class RentalController {
             RentalDto createdRental = rentalService.createRental(rentalDto);
             return ResponseEntity.status(HttpStatus.CREATED).body(createdRental);
         } catch (VehicleNotAvailableException e) {
-            return ResponseEntity.badRequest().body("Véhicule non disponible: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Vehicle not available: " + e.getMessage());
         } catch (InvalidRentalDatesException e) {
-            return ResponseEntity.badRequest().body("Dates invalides: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Invalid dates: " + e.getMessage());
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("Erreur: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Error: " + e.getMessage());
         }
     }
 
@@ -106,11 +106,11 @@ public class RentalController {
     public ResponseEntity<?> archiveRental(@PathVariable Long id) {
         try {
             rentalService.archiveRental(id);
-            return ResponseEntity.ok().body(Map.of("message", "Location archivée avec succès", "success", true));
+            return ResponseEntity.ok().body(Map.of("message", "Rental archived successfully", "success", true));
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Erreur lors de l'archivage: " + e.getMessage(), "success", false));
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
         }
     }
 
@@ -118,11 +118,11 @@ public class RentalController {
     public ResponseEntity<?> restoreRental(@PathVariable Long id) {
         try {
             RentalDto restoredRental = rentalService.restoreRental(id);
-            return ResponseEntity.ok().body(Map.of("message", "Location restaurée avec succès", "success", true, "rental", restoredRental));
+            return ResponseEntity.ok().body(Map.of("message", "Rental restored successfully", "success", true, "rental", restoredRental));
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Erreur lors de la restauration: " + e.getMessage(), "success", false));
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
         }
     }
 
