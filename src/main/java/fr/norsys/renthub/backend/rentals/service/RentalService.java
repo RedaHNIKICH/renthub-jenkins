@@ -288,7 +288,6 @@ public class RentalService {
     }
 
     private RentalDetailDto convertToDetailDto(Rental rental) {
-        // Construction du ClientListDto
         ClientListDto clientDto = null;
         if (rental.getClient() instanceof Individual) {
             Individual ind = (Individual) rental.getClient();
