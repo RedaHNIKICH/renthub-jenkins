@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.rentals.service;
 
+import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
@@ -302,5 +303,28 @@ class RentalServiceTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         verify(rentalRepository).findByRentalStatus(RentalStatus.CONFIRMED);
+    }
+
+    @Test
+    void getRentalDetailById_shouldReturnRentalDetailDto_whenIdExists() {
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+
+        RentalDetailDto result = rentalService.getRentalDetailById(1L);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(rentalRepository).findById(1L);
+    }
+
+    @Test
+    void getRentalDetailById_shouldThrowException_whenIdDoesNotExist() {
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
+
+        RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
+            rentalService.getRentalDetailById(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
+        verify(rentalRepository).findById(999L);
     }
 } 

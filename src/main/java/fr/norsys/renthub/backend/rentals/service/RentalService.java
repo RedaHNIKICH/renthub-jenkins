@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.rentals.service;
 
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.AuthorizedDriverDto;
@@ -28,6 +29,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 
 @Service
 @Transactional
@@ -285,13 +288,108 @@ public class RentalService {
     }
 
     private RentalDetailDto convertToDetailDto(Rental rental) {
-        RentalDetailDto dto = RentalDetailDto.builder()
+        // Construction du ClientListDto
+        ClientListDto clientDto = null;
+        if (rental.getClient() instanceof Individual) {
+            Individual ind = (Individual) rental.getClient();
+            clientDto = ClientListDto.builder()
+                    .id(ind.getId())
+                    .legalStatus("INDIVIDUAL")
+                    .cin(ind.getCin())
+                    .passport(ind.getPassport())
+                    .firstName(ind.getFirstName())
+                    .lastName(ind.getLastName())
+                    .phone(ind.getPhone())
+                    .email(ind.getEmail())
+                    .archived(ind.getArchived())
+                    .archivedAt(ind.getArchivedAt())
+                    .build();
+        } else if (rental.getClient() instanceof LegalEntity) {
+            LegalEntity le = (LegalEntity) rental.getClient();
+            clientDto = ClientListDto.builder()
+                    .id(le.getId())
+                    .legalStatus("LEGAL_ENTITY")
+                    .taxId(le.getTaxId())
+                    .tradeRegister(le.getTradeRegister())
+                    .companyName(le.getCompanyName())
+                    .businessPhone(le.getBusinessPhone())
+                    .businessEmail(le.getBusinessEmail())
+                    .archived(le.getArchived())
+                    .archivedAt(le.getArchivedAt())
+                    .build();
+        }
+
+        Vehicle vehicle = rental.getVehicle();
+        VehicleDto vehicleDto = VehicleDto.builder()
+                .id(vehicle.getId())
+                .plateNumber(vehicle.getPlateNumber())
+                .brand(vehicle.getBrand())
+                .model(vehicle.getModel())
+                .type(vehicle.getType())
+                .annualTax(vehicle.getAnnualTax())
+                .color(vehicle.getColor())
+                .seatsNumber(vehicle.getSeatsNumber())
+                .doorsNumber(vehicle.getDoorsNumber())
+                .engineType(vehicle.getEngineType())
+                .bodyType(vehicle.getBodyType())
+                .fiscalHorsePower(vehicle.getFiscalHorsePower())
+                .transmissionType(vehicle.getTransmissionType())
+                .consumption(vehicle.getConsumption())
+                .dailyRentalPrice(vehicle.getDailyRentalPrice())
+                .weeklyRentalPrice(vehicle.getWeeklyRentalPrice())
+                .monthlyRentalPrice(vehicle.getMonthlyRentalPrice())
+                .acquisitionDate(vehicle.getAcquisitionDate())
+                .agencyRegistrationDate(vehicle.getAgencyRegistrationDate())
+                .status(vehicle.getStatus())
+                .build();
+
+        UserDto responsibleDto = null;
+        if (rental.getResponsible() != null) {
+            var responsible = rental.getResponsible();
+            responsibleDto = new UserDto();
+            responsibleDto.setKeycloakId(responsible.getKeycloakId());
+            responsibleDto.setUsername(null); // à remplir si disponible
+            responsibleDto.setEmail(responsible.getEmail());
+            responsibleDto.setRoles(null); // à remplir si disponible
+            responsibleDto.setAddress(responsible.getAddress());
+            responsibleDto.setBirthDate(responsible.getBirthDate());
+            responsibleDto.setPhoneNumber(responsible.getPhoneNumber());
+            responsibleDto.setFirstName(responsible.getFirstName());
+            responsibleDto.setLastName(responsible.getLastName());
+            responsibleDto.setProfilePicture(responsible.getProfilePicture());
+        }
+
+        List<AuthorizedDriverDto> driverDtos = null;
+        if (rental.getAuthorizedDrivers() != null) {
+            driverDtos = rental.getAuthorizedDrivers().stream()
+                    .map(this::convertToDriverDto)
+                    .collect(Collectors.toList());
+        }
+
+        long durationDays = ChronoUnit.DAYS.between(rental.getStartDate(), rental.getEndDate());
+        BigDecimal dailyRate = durationDays > 0 ? rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP) : BigDecimal.ZERO;
+        BigDecimal totalDeposit = rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO;
+        BigDecimal depositBalance = (rental.getDepositAmount() != null && rental.getDepositReturned() != null) ?
+                rental.getDepositAmount().subtract(rental.getDepositReturned()) :
+                (rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO);
+        LocalDateTime now = LocalDateTime.now();
+        boolean isOverdue = rental.getEndDate().isBefore(now) &&
+                (rental.getActualEndDate() == null || rental.getActualEndDate().isAfter(rental.getEndDate()));
+        Long overdueDays = null;
+        BigDecimal overduePenalty = null;
+        if (isOverdue) {
+            overdueDays = ChronoUnit.DAYS.between(rental.getEndDate(),
+                    rental.getActualEndDate() != null ? rental.getActualEndDate() : now);
+            overduePenalty = dailyRate.multiply(BigDecimal.valueOf(0.2)).multiply(BigDecimal.valueOf(overdueDays));
+        }
+
+        return RentalDetailDto.builder()
                 .id(rental.getId())
                 .startDate(rental.getStartDate())
                 .endDate(rental.getEndDate())
                 .actualEndDate(rental.getActualEndDate())
-                .rentalStatus(rental.getRentalStatus().name())
-                .paymentStatus(rental.getPaymentStatus().name())
+                .rentalStatus(rental.getRentalStatus())
+                .paymentStatus(rental.getPaymentStatus())
                 .totalAmount(rental.getTotalAmount())
                 .remainingAmount(rental.getRemainingAmount())
                 .paymentMethod(rental.getPaymentMethod())
@@ -303,83 +401,17 @@ public class RentalService {
                 .customerComment(rental.getCustomerComment())
                 .createdAt(rental.getCreatedAt())
                 .updatedAt(rental.getUpdatedAt())
+                .client(clientDto)
+                .vehicle(vehicleDto)
+                .responsible(responsibleDto)
+                .authorizedDrivers(driverDtos)
+                .rentalDurationDays(durationDays)
+                .dailyRate(dailyRate)
+                .totalDeposit(totalDeposit)
+                .depositBalance(depositBalance)
+                .isOverdue(isOverdue)
+                .overdueDays(overdueDays)
+                .overduePenalty(overduePenalty)
                 .build();
-
-        if (rental.getClient() instanceof Individual) {
-            Individual individual = (Individual) rental.getClient();
-            dto.setClientId(individual.getId());
-            dto.setClientName(individual.getFirstName() + " " + individual.getLastName());
-            dto.setClientEmail(individual.getEmail());
-            dto.setClientPhone(individual.getPhone());
-            dto.setClientAddress(individual.getAddress());
-            dto.setClientType("INDIVIDUAL");
-            dto.setClientIdentityNumber(individual.getCin());
-        } else if (rental.getClient() instanceof LegalEntity) {
-            LegalEntity legalEntity = (LegalEntity) rental.getClient();
-            dto.setClientId(legalEntity.getId());
-            dto.setClientName(legalEntity.getCompanyName());
-            dto.setClientEmail(legalEntity.getBusinessEmail());
-            dto.setClientPhone(legalEntity.getBusinessPhone());
-            dto.setClientAddress(legalEntity.getHeadquartersAddress());
-            dto.setClientType("LEGAL_ENTITY");
-            dto.setClientIdentityNumber(legalEntity.getTradeRegister());
-        }
-
-        Vehicle vehicle = rental.getVehicle();
-        dto.setVehicleId(vehicle.getId());
-        dto.setVehiclePlateNumber(vehicle.getPlateNumber());
-        dto.setVehicleBrand(vehicle.getBrand());
-        dto.setVehicleModel(String.valueOf(vehicle.getModel()));
-        dto.setVehicleType(vehicle.getType());
-        dto.setVehicleColor(vehicle.getColor());
-        dto.setVehicleSeatsNumber(vehicle.getSeatsNumber());
-        dto.setVehicleDoorsNumber(vehicle.getDoorsNumber());
-        dto.setVehicleEngineType(vehicle.getEngineType() != null ? vehicle.getEngineType().name() : null);
-        dto.setVehicleBodyType(vehicle.getBodyType() != null ? vehicle.getBodyType().name() : null);
-        dto.setVehicleFiscalHorsePower(vehicle.getFiscalHorsePower());
-        dto.setVehicleTransmissionType(vehicle.getTransmissionType() != null ? vehicle.getTransmissionType().name() : null);
-        dto.setVehicleConsumption(vehicle.getConsumption());
-        dto.setVehicleDailyRentalPrice(vehicle.getDailyRentalPrice());
-        dto.setVehicleWeeklyRentalPrice(vehicle.getWeeklyRentalPrice());
-        dto.setVehicleMonthlyRentalPrice(vehicle.getMonthlyRentalPrice());
-        dto.setVehicleStatus(vehicle.getStatus() != null ? vehicle.getStatus().name() : null);
-
-        if (rental.getResponsible() != null) {
-            User responsible = rental.getResponsible();
-            dto.setResponsibleId((long) responsible.getId());
-            dto.setResponsibleName(responsible.getFirstName() + " " + responsible.getLastName());
-            dto.setResponsibleEmail(responsible.getEmail());
-            dto.setResponsiblePhone(responsible.getPhoneNumber());
-        }
-
-        if (rental.getAuthorizedDrivers() != null) {
-            List<AuthorizedDriverDto> driverDtos = rental.getAuthorizedDrivers().stream()
-                    .map(this::convertToDriverDto)
-                    .collect(Collectors.toList());
-            dto.setAuthorizedDrivers(driverDtos);
-        }
-
-        long durationDays = ChronoUnit.DAYS.between(rental.getStartDate(), rental.getEndDate());
-        dto.setRentalDurationDays(durationDays);
-        dto.setDailyRate(rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP));
-        dto.setTotalDeposit(rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO);
-        dto.setDepositBalance(rental.getDepositAmount() != null && rental.getDepositReturned() != null ? 
-            rental.getDepositAmount().subtract(rental.getDepositReturned()) : 
-            (rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO));
-
-        LocalDateTime now = LocalDateTime.now();
-        boolean isOverdue = rental.getEndDate().isBefore(now) && 
-                           (rental.getActualEndDate() == null || rental.getActualEndDate().isAfter(rental.getEndDate()));
-        dto.setIsOverdue(isOverdue);
-        
-        if (isOverdue) {
-            long overdueDays = ChronoUnit.DAYS.between(rental.getEndDate(), 
-                rental.getActualEndDate() != null ? rental.getActualEndDate() : now);
-            dto.setOverdueDays(overdueDays);
-            BigDecimal dailyRate = rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP);
-            dto.setOverduePenalty(dailyRate.multiply(BigDecimal.valueOf(0.2)).multiply(BigDecimal.valueOf(overdueDays)));
-        }
-
-        return dto;
     }
 } 

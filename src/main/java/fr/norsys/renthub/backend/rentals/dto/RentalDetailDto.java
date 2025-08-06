@@ -1,5 +1,8 @@
 package fr.norsys.renthub.backend.rentals.dto;
 
+import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -7,6 +10,8 @@ import lombok.Builder;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
+import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
 
 @Data
 @NoArgsConstructor
@@ -17,8 +22,8 @@ public class RentalDetailDto {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private LocalDateTime actualEndDate;
-    private String rentalStatus;
-    private String paymentStatus;
+    private RentalStatus rentalStatus;
+    private PaymentStatus paymentStatus;
     private BigDecimal totalAmount;
     private BigDecimal remainingAmount;
     private String paymentMethod;
@@ -30,40 +35,10 @@ public class RentalDetailDto {
     private String customerComment;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    
-    private Long clientId;
-    private String clientName;
-    private String clientEmail;
-    private String clientPhone;
-    private String clientAddress;
-    private String clientType;
-    private String clientIdentityNumber;
-    
-    private Long vehicleId;
-    private String vehiclePlateNumber;
-    private String vehicleBrand;
-    private String vehicleModel;
-    private String vehicleType;
-    private String vehicleColor;
-    private Long vehicleSeatsNumber;
-    private Long vehicleDoorsNumber;
-    private String vehicleEngineType;
-    private String vehicleBodyType;
-    private Long vehicleFiscalHorsePower;
-    private String vehicleTransmissionType;
-    private Long vehicleConsumption;
-    private Long vehicleDailyRentalPrice;
-    private Long vehicleWeeklyRentalPrice;
-    private Long vehicleMonthlyRentalPrice;
-    private String vehicleStatus;
-    
-    private Long responsibleId;
-    private String responsibleName;
-    private String responsibleEmail;
-    private String responsiblePhone;
-    
+    private ClientListDto client;
+    private VehicleDto vehicle;
+    private UserDto responsible;
     private List<AuthorizedDriverDto> authorizedDrivers;
-    
     private Long rentalDurationDays;
     private BigDecimal dailyRate;
     private BigDecimal totalDeposit;
