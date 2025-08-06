@@ -2,6 +2,8 @@ package fr.norsys.renthub.backend.maintenances.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
+import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
@@ -42,6 +44,13 @@ import org.springframework.http.ResponseEntity;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import org.springframework.web.multipart.MultipartFile;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Controller Tests")
@@ -828,4 +837,305 @@ class MaintenanceControllerTest {
 
         verify(maintenanceService, times(1)).getAllMaintenances();
     }
+
+
+    @Test
+    @DisplayName("Should upload payment document successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldUploadPaymentDocumentSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "invoice.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        PaymentDocumentDto uploadedDocument = PaymentDocumentDto.builder()
+                .id(1L)
+                .fileName("123e4567-e89b-12d3-a456-426614174000_invoice.pdf")
+                .originalFileName("invoice.pdf")
+                .contentType("application/pdf")
+                .fileSize(12L)
+                .documentType(DocumentType.FACTURE)
+                .uploadedAt(LocalDateTime.now())
+                .downloadUrl("/v1/api/maintenance/payment-documents/1/download")
+                .build();
+
+        when(maintenanceService.uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE)))
+                .thenReturn(uploadedDocument);
+
+        mockMvc.perform(multipart("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId)
+                        .file(file)
+                        .param("documentType", "FACTURE")
+                        .with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.fileName").value("123e4567-e89b-12d3-a456-426614174000_invoice.pdf"))
+                .andExpect(jsonPath("$.originalFileName").value("invoice.pdf"))
+                .andExpect(jsonPath("$.contentType").value("application/pdf"))
+                .andExpect(jsonPath("$.fileSize").value(12L))
+                .andExpect(jsonPath("$.documentType").value("FACTURE"))
+                .andExpect(jsonPath("$.downloadUrl").value("/v1/api/maintenance/payment-documents/1/download"));
+
+        verify(maintenanceService, times(1)).uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE));
+    }
+
+    @Test
+    @DisplayName("Should upload BON_COMMANDE document successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldUploadBonCommandeDocumentSuccessfully() throws Exception {
+        Long maintenanceId = 2L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "purchase_order.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "excel content".getBytes()
+        );
+
+        PaymentDocumentDto uploadedDocument = PaymentDocumentDto.builder()
+                .id(2L)
+                .fileName("456e7890-e12b-34c5-d678-901234567890_purchase_order.xlsx")
+                .originalFileName("purchase_order.xlsx")
+                .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .fileSize(13L)
+                .documentType(DocumentType.BON_COMMANDE)
+                .uploadedAt(LocalDateTime.now())
+                .downloadUrl("/v1/api/maintenance/payment-documents/2/download")
+                .build();
+
+        when(maintenanceService.uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.BON_COMMANDE)))
+                .thenReturn(uploadedDocument);
+
+        mockMvc.perform(multipart("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId)
+                        .file(file)
+                        .param("documentType", "BON_COMMANDE")
+                        .with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(2L))
+                .andExpect(jsonPath("$.documentType").value("BON_COMMANDE"))
+                .andExpect(jsonPath("$.originalFileName").value("purchase_order.xlsx"));
+
+        verify(maintenanceService, times(1)).uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.BON_COMMANDE));
+    }
+
+    @Test
+    @DisplayName("Should upload AVOIR document successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldUploadAvoirDocumentSuccessfully() throws Exception {
+        Long maintenanceId = 3L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "credit_note.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "word content".getBytes()
+        );
+
+        PaymentDocumentDto uploadedDocument = PaymentDocumentDto.builder()
+                .id(3L)
+                .fileName("789e0123-e45f-67g8-h901-234567890123_credit_note.docx")
+                .originalFileName("credit_note.docx")
+                .contentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                .fileSize(12L)
+                .documentType(DocumentType.AVOIR)
+                .uploadedAt(LocalDateTime.now())
+                .downloadUrl("/v1/api/maintenance/payment-documents/3/download")
+                .build();
+
+        when(maintenanceService.uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.AVOIR)))
+                .thenReturn(uploadedDocument);
+
+        mockMvc.perform(multipart("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId)
+                        .file(file)
+                        .param("documentType", "AVOIR")
+                        .with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(3L))
+                .andExpect(jsonPath("$.documentType").value("AVOIR"))
+                .andExpect(jsonPath("$.originalFileName").value("credit_note.docx"));
+
+        verify(maintenanceService, times(1)).uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.AVOIR));
+    }
+
+    @Test
+    @DisplayName("Should return 404 when maintenance not found for upload")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenMaintenanceNotFoundForUpload() throws Exception {
+        Long maintenanceId = 999L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        when(maintenanceService.uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE)))
+                .thenThrow(new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        mockMvc.perform(multipart("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId)
+                        .file(file)
+                        .param("documentType", "FACTURE")
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE));
+    }
+
+    @Test
+    @DisplayName("Should return 400 when file upload fails")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn400WhenFileUploadFails() throws Exception {
+        Long maintenanceId = 1L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        when(maintenanceService.uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE)))
+                .thenThrow(new RuntimeException("Error during file upload: File is too large"));
+
+        mockMvc.perform(multipart("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId)
+                        .file(file)
+                        .param("documentType", "FACTURE")
+                        .with(csrf()))
+                .andExpect(status().isInternalServerError());
+
+        verify(maintenanceService, times(1)).uploadPaymentDocument(eq(maintenanceId), any(MultipartFile.class), eq(DocumentType.FACTURE));
+    }
+
+
+    @Test
+    @DisplayName("Should get payment documents successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetPaymentDocumentsSuccessfullyAsAdmin() throws Exception {
+        Long maintenanceId = 1L;
+        List<PaymentDocumentDto> documents = Arrays.asList(
+                PaymentDocumentDto.builder()
+                        .id(1L)
+                        .fileName("doc1.pdf")
+                        .originalFileName("invoice1.pdf")
+                        .contentType("application/pdf")
+                        .fileSize(1024L)
+                        .documentType(DocumentType.FACTURE)
+                        .downloadUrl("/v1/api/maintenance/payment-documents/1/download")
+                        .build(),
+                PaymentDocumentDto.builder()
+                        .id(2L)
+                        .fileName("doc2.xlsx")
+                        .originalFileName("purchase_order.xlsx")
+                        .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                        .fileSize(2048L)
+                        .documentType(DocumentType.BON_COMMANDE)
+                        .downloadUrl("/v1/api/maintenance/payment-documents/2/download")
+                        .build()
+        );
+
+        when(maintenanceService.getPaymentDocuments(maintenanceId)).thenReturn(documents);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].fileName").value("doc1.pdf"))
+                .andExpect(jsonPath("$[0].originalFileName").value("invoice1.pdf"))
+                .andExpect(jsonPath("$[0].documentType").value("FACTURE"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].fileName").value("doc2.xlsx"))
+                .andExpect(jsonPath("$[1].documentType").value("BON_COMMANDE"));
+
+        verify(maintenanceService, times(1)).getPaymentDocuments(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get payment documents successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetPaymentDocumentsSuccessfullyAsUser() throws Exception {
+        Long maintenanceId = 1L;
+        List<PaymentDocumentDto> documents = Arrays.asList(
+                PaymentDocumentDto.builder()
+                        .id(1L)
+                        .fileName("doc1.pdf")
+                        .originalFileName("invoice1.pdf")
+                        .documentType(DocumentType.FACTURE)
+                        .downloadUrl("/v1/api/maintenance/payment-documents/1/download")
+                        .build()
+        );
+
+        when(maintenanceService.getPaymentDocuments(maintenanceId)).thenReturn(documents);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1L));
+
+        verify(maintenanceService, times(1)).getPaymentDocuments(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no payment documents exist")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnEmptyListWhenNoPaymentDocumentsExist() throws Exception {
+        Long maintenanceId = 1L;
+        List<PaymentDocumentDto> emptyDocuments = Arrays.asList();
+
+        when(maintenanceService.getPaymentDocuments(maintenanceId)).thenReturn(emptyDocuments);
+
+        mockMvc.perform(get("/v1/api/maintenance/{maintenanceId}/payment-documents", maintenanceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(maintenanceService, times(1)).getPaymentDocuments(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when document not found for download")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenDocumentNotFoundForDownload() throws Exception {
+        Long documentId = 999L;
+
+        when(maintenanceService.downloadPaymentDocument(documentId))
+                .thenThrow(new RuntimeException("Document not found with ID: " + documentId));
+
+        mockMvc.perform(get("/v1/api/maintenance/payment-documents/{documentId}/download", documentId))
+                .andExpect(status().isInternalServerError());
+
+        verify(maintenanceService, times(1)).downloadPaymentDocument(documentId);
+    }
+
+    @Test
+    @DisplayName("Should delete payment document successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldDeletePaymentDocumentSuccessfullyAsAdmin() throws Exception {
+        Long documentId = 1L;
+
+        doNothing().when(maintenanceService).deletePaymentDocument(documentId);
+
+        mockMvc.perform(delete("/v1/api/maintenance/payment-documents/{documentId}", documentId)
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        verify(maintenanceService, times(1)).deletePaymentDocument(documentId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when document not found for deletion")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenDocumentNotFoundForDeletion() throws Exception {
+        Long documentId = 999L;
+
+        doThrow(new RuntimeException("Document not found with ID: " + documentId))
+                .when(maintenanceService).deletePaymentDocument(documentId);
+
+        mockMvc.perform(delete("/v1/api/maintenance/payment-documents/{documentId}", documentId)
+                        .with(csrf()))
+                .andExpect(status().isInternalServerError());
+
+        verify(maintenanceService, times(1)).deletePaymentDocument(documentId);
+    }
+
 }
