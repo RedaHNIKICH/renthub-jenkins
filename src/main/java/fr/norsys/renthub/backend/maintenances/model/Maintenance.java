@@ -69,6 +69,10 @@ public class Maintenance {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "reminder_sent", nullable = false)
+    @Builder.Default
+    private Boolean reminderSent = false;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "maintenance_vehicles",

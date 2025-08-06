@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +29,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.model.Vehicle;
+import org.modelmapper.ModelMapper;
 
 @RestController
 @RequestMapping("/v1/api/maintenance")
@@ -43,7 +47,6 @@ public class MaintenanceController {
         MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
     }
-
     @GetMapping("/{maintenanceId}/vehicles")
     public ResponseEntity<List<VehicleDto>> getVehiclesByMaintenance(@PathVariable Long maintenanceId) {
         List<Vehicle> vehicles = maintenanceService.getVehiclesByMaintenanceId(maintenanceId);
@@ -118,4 +121,12 @@ public class MaintenanceController {
         maintenanceService.deletePaymentDocument(documentId);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MaintenanceDto> updateMaintenance(@PathVariable Long id, @Valid @RequestBody MaintenanceDto maintenanceDto) {
+        MaintenanceDto updatedMaintenance = maintenanceService.updateMaintenance(id, maintenanceDto);
+        return ResponseEntity.ok(updatedMaintenance);
+    }
+
 }

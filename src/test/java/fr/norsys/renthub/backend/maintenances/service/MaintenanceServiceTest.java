@@ -6,6 +6,8 @@ import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
+import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceStatusException;
+import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceDateException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.model.PaymentDocument;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
@@ -1342,4 +1344,280 @@ class MaintenanceServiceTest {
         verify(fileStorageService, never()).storeFile(any(), any());
         verify(fileStorageService, never()).deleteFile(any());
     }
+
+    @Test
+    @DisplayName("Should update maintenance successfully")
+    void shouldUpdateMaintenanceSuccessfully() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Updated Maintenance")
+                .description("Updated description")
+                .totalAmount(new BigDecimal("3000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
+                .vehicles(Arrays.asList(vehicleDto1))
+                .providers(Arrays.asList(providerDto1))
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        Maintenance updatedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Updated Maintenance")
+                .description("Updated description")
+                .totalAmount(new BigDecimal("3000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
+                .vehicles(Arrays.asList(vehicle1))
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+        when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
+        when(providerRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(provider1));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
+
+        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getName()).isEqualTo("Updated Maintenance");
+        assertThat(result.getDescription()).isEqualTo("Updated description");
+        assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("3000.00"));
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.SCHEDULED);
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, times(1)).save(any(Maintenance.class));
+    }
+
+    @Test
+    @DisplayName("Should throw MaintenanceNotFoundException when updating non-existent maintenance")
+    void shouldThrowMaintenanceNotFoundExceptionWhenUpdatingNonExistentMaintenance() {
+        Long nonExistentId = 999L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Updated Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.updateMaintenance(nonExistentId, updateDto))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + nonExistentId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(nonExistentId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should clear all dates when status changes to CANCELLED")
+    void shouldClearAllDatesWhenStatusChangesToCancelled() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Cancelled Maintenance")
+                .status(MaintenanceStatus.CANCELLED)
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.now())
+                .estimatedEndDate(LocalDateTime.now().plusDays(1))
+                .actualEndDate(LocalDateTime.now().plusDays(2))
+                .build();
+
+        Maintenance updatedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Cancelled Maintenance")
+                .status(MaintenanceStatus.CANCELLED)
+                .scheduledDate(null)
+                .estimatedEndDate(null)
+                .actualEndDate(null)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
+        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
+
+        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.CANCELLED);
+
+        verify(maintenanceRepository, times(1)).save(argThat(maintenance ->
+                maintenance.getScheduledDate() == null &&
+                maintenance.getEstimatedEndDate() == null &&
+                maintenance.getActualEndDate() == null &&
+                maintenance.getStatus() == MaintenanceStatus.CANCELLED
+        ));
+    }
+
+    @Test
+    @DisplayName("Should set actual end date when status changes to COMPLETED")
+    void shouldSetActualEndDateWhenStatusChangesToCompleted() {
+        Long maintenanceId = 1L;
+        LocalDateTime actualEndDate = LocalDateTime.of(2025, 3, 15, 18, 0);
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Completed Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .actualEndDate(actualEndDate)
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        Maintenance updatedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Completed Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .actualEndDate(actualEndDate)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
+        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
+
+        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.COMPLETED);
+
+        verify(maintenanceRepository, times(1)).save(argThat(maintenance ->
+                maintenance.getStatus() == MaintenanceStatus.COMPLETED &&
+                maintenance.getActualEndDate().equals(actualEndDate)
+        ));
+    }
+
+    @Test
+    @DisplayName("Should set current time as actual end date when status changes to COMPLETED without date")
+    void shouldSetCurrentTimeAsActualEndDateWhenStatusChangesToCompletedWithoutDate() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Completed Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .actualEndDate(null)
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .build();
+
+        Maintenance updatedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Completed Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .actualEndDate(LocalDateTime.now())
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
+        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
+
+        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.COMPLETED);
+
+        verify(maintenanceRepository, times(1)).save(argThat(maintenance ->
+                maintenance.getStatus() == MaintenanceStatus.COMPLETED &&
+                maintenance.getActualEndDate() != null
+        ));
+    }
+
+    @Test
+    @DisplayName("Should throw InvalidMaintenanceDateException for SCHEDULED status without scheduled date")
+    void shouldThrowInvalidMaintenanceDateExceptionForScheduledStatusWithoutScheduledDate() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Scheduled Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(null)
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.updateMaintenance(maintenanceId, updateDto))
+                .isInstanceOf(InvalidMaintenanceDateException.class)
+                .hasMessage("Scheduled date is required for SCHEDULED status");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw InvalidMaintenanceDateException for IN_PROGRESS status with future scheduled date")
+    void shouldThrowInvalidMaintenanceDateExceptionForInProgressStatusWithFutureScheduledDate() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("In Progress Maintenance")
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .scheduledDate(LocalDateTime.now().plusDays(1))
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.updateMaintenance(maintenanceId, updateDto))
+                .isInstanceOf(InvalidMaintenanceDateException.class)
+                .hasMessage("Scheduled date cannot be in the future for IN_PROGRESS status");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+
+
+    @Test
+    @DisplayName("Should throw InvalidMaintenanceDateException when scheduled date is after estimated end date")
+    void shouldThrowInvalidMaintenanceDateExceptionWhenScheduledDateIsAfterEstimatedEndDate() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Invalid Date Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 3, 16, 10, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 3, 15, 18, 0))
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.updateMaintenance(maintenanceId, updateDto))
+                .isInstanceOf(InvalidMaintenanceDateException.class)
+                .hasMessage("Scheduled date cannot be after estimated end date");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+
 }
