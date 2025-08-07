@@ -30,4 +30,5 @@ public class MaintenanceDto {
     private LocalDateTime updatedAt;
     private List<VehicleDto> vehicles;
     private List<ProviderDto> providers;
+    private List<PaymentDocumentDto> paymentDocuments;
 }

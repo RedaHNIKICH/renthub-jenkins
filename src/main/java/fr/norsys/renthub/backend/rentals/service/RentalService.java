@@ -21,6 +21,8 @@ import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -45,7 +47,7 @@ public class RentalService {
     private UserRepository userRepository;
 
     public List<RentalDto> getAllRentals() {
-        return rentalRepository.findAll().stream()
+        return rentalRepository.findByIsArchivedFalse().stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
@@ -85,6 +87,7 @@ public class RentalService {
         rental.setRemainingAmount(rental.getTotalAmount());
         rental.setPaymentMethod(rentalDto.getPaymentMethod());
         rental.setDepositAmount(rentalDto.getDepositAmount());
+        rental.setIsArchived(rentalDto.getIsArchived() != null ? rentalDto.getIsArchived() : false);
 
         if (rentalDto.getAuthorizedDrivers() != null && !rentalDto.getAuthorizedDrivers().isEmpty()) {
             List<AuthorizedDriver> authorizedDrivers = rentalDto.getAuthorizedDrivers().stream()
@@ -244,6 +247,7 @@ public class RentalService {
         dto.setVehicleModel(String.valueOf(rental.getVehicle().getModel()));
         dto.setResponsibleName(rental.getResponsible() != null ? 
             rental.getResponsible().getFirstName() + " " + rental.getResponsible().getLastName() : null);
+        dto.setIsArchived(rental.getIsArchived());
         
         if (rental.getAuthorizedDrivers() != null) {
             List<AuthorizedDriverDto> driverDtos = rental.getAuthorizedDrivers().stream()
@@ -275,5 +279,42 @@ public class RentalService {
         driver.setDriverPhone(driverDto.getDriverPhone());
         driver.setDriverEmail(driverDto.getDriverEmail());
         return driver;
+    }
+
+    public void archiveRental(Long rentalId) {
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Location non trouvée avec l'ID: " + rentalId));
+        rental.setIsArchived(true);
+        rentalRepository.save(rental);
+    }
+
+    public RentalDto restoreRental(Long rentalId) {
+        Rental rental = rentalRepository.findByIdAndIsArchivedTrue(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Location archivée non trouvée avec l'ID: " + rentalId));
+        rental.setIsArchived(false);
+        Rental savedRental = rentalRepository.save(rental);
+        return convertToDto(savedRental);
+    }
+
+    public List<RentalDto> getArchivedRentals() {
+        List<Rental> archivedRentals = rentalRepository.findByIsArchivedTrue();
+        return archivedRentals.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    public List<RentalDto> getCurrentRentals() {
+        List<Rental> currentRentals = rentalRepository.findByIsArchivedFalse();
+        return currentRentals.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    public Long getArchivedRentalsCount() {
+        return rentalRepository.countByIsArchivedTrue();
+    }
+
+    public Long getCurrentRentalsCount() {
+        return rentalRepository.countByIsArchivedFalse();
     }
 } 
