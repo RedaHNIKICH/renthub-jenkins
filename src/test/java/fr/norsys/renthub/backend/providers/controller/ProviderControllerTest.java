@@ -22,9 +22,11 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import java.util.Arrays;
 import java.util.List;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -223,4 +225,30 @@ class ProviderControllerTest {
         verify(providerService, times(1)).saveProvider(any(ProviderDto.class));
     }
 
+    @Test
+    @DisplayName("Should archive provider successfully")
+    @WithMockUser(roles = "ADMIN")
+    void shouldArchiveProviderSuccessfully() throws Exception {
+        mockMvc.perform(put("/v1/api/provider/1/archive")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Provider archived successfully"))
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(providerService, times(1)).archiveProvider(1L);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when archiving non-existent provider")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenArchivingNonExistentProvider() throws Exception {
+        doThrow(new fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException("Provider not found with ID 999"))
+                .when(providerService).archiveProvider(999L);
+
+        mockMvc.perform(put("/v1/api/provider/999/archive")
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(providerService, times(1)).archiveProvider(999L);
+    }
 }

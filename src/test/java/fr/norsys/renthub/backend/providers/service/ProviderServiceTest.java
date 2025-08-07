@@ -3,6 +3,7 @@ package fr.norsys.renthub.backend.providers.service;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailConflictException;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneConflictException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
+
 import java.util.Arrays;
 import java.util.List;
 
@@ -174,7 +176,7 @@ class ProviderServiceTest {
     @DisplayName("Should get all providers successfully")
     void shouldGetAllProvidersSuccessfully() {
         List<Provider> providers = Arrays.asList(provider);
-        when(providerRepository.findAll()).thenReturn(providers);
+        when(providerRepository.findByIsArchivedFalse()).thenReturn(providers);
         when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
 
         List<ProviderDto> result = providerService.getAllProviders();
@@ -184,21 +186,21 @@ class ProviderServiceTest {
         assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
         assertThat(result.get(0).getEmail()).isEqualTo("contact@atlasgarage.ma");
 
-        verify(providerRepository, times(1)).findAll();
+        verify(providerRepository, times(1)).findByIsArchivedFalse();
         verify(modelMapper, times(1)).map(provider, ProviderDto.class);
     }
 
     @Test
     @DisplayName("Should return empty list when no providers exist")
     void shouldReturnEmptyListWhenNoProvidersExist() {
-        when(providerRepository.findAll()).thenReturn(Arrays.asList());
+        when(providerRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList());
 
         List<ProviderDto> result = providerService.getAllProviders();
 
         assertThat(result).isNotNull();
         assertThat(result).isEmpty();
 
-        verify(providerRepository, times(1)).findAll();
+        verify(providerRepository, times(1)).findByIsArchivedFalse();
         verify(modelMapper, never()).map(any(), any());
     }
 
@@ -213,5 +215,30 @@ class ProviderServiceTest {
 
         verify(providerRepository, times(1)).existsByPhone(null);
         verify(providerRepository, times(1)).existsByPhone("");
+    }
+
+    @Test
+    @DisplayName("Should archive provider successfully")
+    void shouldArchiveProviderSuccessfully() {
+        when(providerRepository.findById(1L)).thenReturn(java.util.Optional.of(provider));
+
+        providerService.archiveProvider(1L);
+
+        assertThat(provider.getIsArchived()).isTrue();
+        verify(providerRepository, times(1)).findById(1L);
+        verify(providerRepository, times(1)).save(provider);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when archiving non-existent provider")
+    void shouldThrowExceptionWhenArchivingNonExistentProvider() {
+        when(providerRepository.findById(999L)).thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> providerService.archiveProvider(999L))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider not found with ID 999");
+
+        verify(providerRepository, times(1)).findById(999L);
+        verify(providerRepository, never()).save(any());
     }
 }

@@ -9,11 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import java.util.List;
+import java.util.Map;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 
 @RestController
 @RequestMapping("/v1/api/provider")
@@ -48,5 +52,59 @@ public class ProviderController {
     public ResponseEntity<Boolean> checkPhoneExists(@RequestParam String phone) {
         boolean exists = providerService.existsByPhone(phone);
         return ResponseEntity.ok(exists);
+    }
+
+    @PutMapping("/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> archiveProvider(@PathVariable Long id) {
+        try {
+            providerService.archiveProvider(id);
+            return ResponseEntity.ok().body(Map.of("message", "Provider archived successfully", "success", true));
+        } catch (ProviderNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
+        }
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> restoreProvider(@PathVariable Long id) {
+        try {
+            ProviderDto restoredProvider = providerService.restoreProvider(id);
+            return ResponseEntity.ok().body(Map.of("message", "Provider restored successfully", "success", true, "provider", restoredProvider));
+        } catch (ProviderNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
+        }
+    }
+
+    @GetMapping("/archived")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ProviderDto>> getArchivedProviders() {
+        List<ProviderDto> archivedProviders = providerService.getArchivedProviders();
+        return ResponseEntity.ok(archivedProviders);
+    }
+
+    @GetMapping("/current")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ProviderDto>> getCurrentProviders() {
+        List<ProviderDto> currentProviders = providerService.getCurrentProviders();
+        return ResponseEntity.ok(currentProviders);
+    }
+
+    @GetMapping("/archived/count")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Long> getArchivedProvidersCount() {
+        Long count = providerService.getArchivedProvidersCount();
+        return ResponseEntity.ok(count);
+    }
+
+    @GetMapping("/current/count")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Long> getCurrentProvidersCount() {
+        Long count = providerService.getCurrentProvidersCount();
+        return ResponseEntity.ok(count);
     }
 }
