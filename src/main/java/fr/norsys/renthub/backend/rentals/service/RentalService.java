@@ -102,7 +102,7 @@ public class RentalService {
 
     public RentalDto updateRental(Long id, RentalDto rentalDto) {
         Rental existingRental = rentalRepository.findById(id)
-                .orElseThrow(() -> new RentalNotFoundException("Location non trouvée avec l'ID: " + id));
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + id));
 
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
@@ -114,7 +114,7 @@ public class RentalService {
         }
 
         Client client = clientRepository.findById(rentalDto.getClientId())
-                .orElseThrow(() -> new RuntimeException("Client non trouvé"));
+                .orElseThrow(() -> new RuntimeException("Client not found"));
         
         Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
                 .orElseThrow(() -> new RuntimeException("Véhicule non trouvé"));
@@ -147,7 +147,7 @@ public class RentalService {
             try {
                 validateAuthorizedDrivers(rentalDto.getAuthorizedDrivers());
             } catch (RuntimeException e) {
-                log.warn("Validation des conducteurs ignorée pour compatibilité front-end: {}", e.getMessage());
+                log.warn("Driver validation ignored for frontend compatibility: {}", e.getMessage());
             }
             List<AuthorizedDriver> authorizedDrivers = rentalDto.getAuthorizedDrivers().stream()
                     .map(driverDto -> convertToAuthorizedDriver(driverDto, existingRental))
@@ -165,7 +165,7 @@ public class RentalService {
 
     public void deleteRental(Long id) {
         if (!rentalRepository.existsById(id)) {
-            throw new RentalNotFoundException("Location non trouvée avec l'ID: " + id);
+            throw new RentalNotFoundException("Rental not found with ID: " + id);
         }
         rentalRepository.deleteById(id);
     }
@@ -190,15 +190,15 @@ public class RentalService {
 
     private void validateRentalDates(RentalDto rentalDto) {
         if (rentalDto.getStartDate() == null || rentalDto.getEndDate() == null) {
-            throw new InvalidRentalDatesException("Les dates de début et de fin sont obligatoires");
+            throw new InvalidRentalDatesException("Start and end dates are required");
         }
         
         if (rentalDto.getStartDate().isAfter(rentalDto.getEndDate())) {
-            throw new InvalidRentalDatesException("La date de début doit être antérieure à la date de fin");
+            throw new InvalidRentalDatesException("Start date must be before end date");
         }
         
         if (rentalDto.getStartDate().isBefore(LocalDateTime.now())) {
-            throw new InvalidRentalDatesException("La date de début ne peut pas être dans le passé");
+            throw new InvalidRentalDatesException("Start date cannot be in the past");
         }
     }
 
@@ -206,24 +206,24 @@ public class RentalService {
         RentalStatus newStatus = RentalStatus.valueOf(rentalDto.getRentalStatus());
         
         if (newStatus == RentalStatus.COMPLETED && rentalDto.getActualEndDate() == null) {
-            log.warn("Date de fin réelle manquante pour statut COMPLETED - validation ignorée pour compatibilité front-end");
+            log.warn("Actual end date missing for COMPLETED status - validation ignored for frontend compatibility");
         }
         
         if (existingRental.getRentalStatus() == RentalStatus.IN_PROGRESS) {
             if (!Objects.equals(existingRental.getClient().getId(), rentalDto.getClientId())) {
-                throw new RuntimeException("Impossible de modifier le client d'une location en cours");
+                throw new RuntimeException("Cannot modify client of an ongoing rental");
             }
             if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId())) {
-                throw new RuntimeException("Impossible de modifier le véhicule d'une location en cours");
+                throw new RuntimeException("Cannot modify vehicle of an ongoing rental");
             }
         }
         
         if (existingRental.getRentalStatus() == RentalStatus.CANCELLED) {
-            throw new RuntimeException("Impossible de modifier une location annulée");
+            throw new RuntimeException("Cannot modify a cancelled rental");
         }
         
         if (existingRental.getRentalStatus() == RentalStatus.COMPLETED && newStatus != RentalStatus.COMPLETED) {
-            throw new RuntimeException("Impossible de modifier le statut d'une location terminée");
+            throw new RuntimeException("Cannot modify status of a completed rental");
         }
     }
 
@@ -232,34 +232,34 @@ public class RentalService {
         
         for (AuthorizedDriverDto driver : drivers) {
             if (driver.getDriverName() == null || driver.getDriverName().trim().isEmpty()) {
-                throw new RuntimeException("Le nom du conducteur est obligatoire");
+                throw new RuntimeException("Driver name is required");
             }
             
             if (driver.getDriverLicenseNumber() == null || driver.getDriverLicenseNumber().trim().isEmpty()) {
-                throw new RuntimeException("Le numéro de permis de conduire est obligatoire");
+                throw new RuntimeException("Driver license number is required");
             }
             
             if (driver.getDriverLicenseNumber().length() < 8) {
-                throw new RuntimeException("Le numéro de permis de conduire doit contenir au moins 8 caractères");
+                throw new RuntimeException("Driver license number must contain at least 8 characters");
             }
             
             if (driver.getDriverLicenseExpiryDate() == null) {
-                throw new RuntimeException("La date d'expiration du permis de conduire est obligatoire");
+                throw new RuntimeException("Driver license expiry date is required");
             }
             
             if (driver.getDriverLicenseExpiryDate().isBefore(LocalDateTime.now())) {
-                throw new RuntimeException("Le permis de conduire ne peut pas être expiré");
+                throw new RuntimeException("Driver license cannot be expired");
             }
             
             if (driver.getDriverPhone() != null && !driver.getDriverPhone().trim().isEmpty()) {
                 if (!driver.getDriverPhone().matches("^[+]?[0-9]{8,15}$")) {
-                    throw new RuntimeException("Le numéro de téléphone du conducteur doit être valide");
+                    throw new RuntimeException("Driver phone number must be valid");
                 }
             }
             
             if (driver.getDriverEmail() != null && !driver.getDriverEmail().trim().isEmpty()) {
                 if (!driver.getDriverEmail().matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-                    throw new RuntimeException("L'email du conducteur doit être valide");
+                    throw new RuntimeException("Driver email must be valid");
                 }
             }
         }
@@ -267,69 +267,69 @@ public class RentalService {
 
     private void logRentalChanges(Rental existingRental, RentalDto rentalDto) {
         StringBuilder changes = new StringBuilder();
-        changes.append("Modifications de la location ID ").append(existingRental.getId()).append(": ");
+        changes.append("Rental modifications ID ").append(existingRental.getId()).append(": ");
         
         if (!Objects.equals(existingRental.getClient().getId(), rentalDto.getClientId())) {
-            changes.append("Client changé de ").append(existingRental.getClient().getId())
-                   .append(" vers ").append(rentalDto.getClientId()).append("; ");
+            changes.append("Client changed from ").append(existingRental.getClient().getId())
+                   .append(" to ").append(rentalDto.getClientId()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId())) {
-            changes.append("Véhicule changé de ").append(existingRental.getVehicle().getId())
-                   .append(" vers ").append(rentalDto.getVehicleId()).append("; ");
+            changes.append("Vehicle changed from ").append(existingRental.getVehicle().getId())
+                   .append(" to ").append(rentalDto.getVehicleId()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getStartDate(), rentalDto.getStartDate())) {
-            changes.append("Date de début changée de ").append(existingRental.getStartDate())
-                   .append(" vers ").append(rentalDto.getStartDate()).append("; ");
+            changes.append("Start date changed from ").append(existingRental.getStartDate())
+                   .append(" to ").append(rentalDto.getStartDate()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getEndDate(), rentalDto.getEndDate())) {
-            changes.append("Date de fin changée de ").append(existingRental.getEndDate())
-                   .append(" vers ").append(rentalDto.getEndDate()).append("; ");
+            changes.append("End date changed from ").append(existingRental.getEndDate())
+                   .append(" to ").append(rentalDto.getEndDate()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getRentalStatus().name(), rentalDto.getRentalStatus())) {
-            changes.append("Statut changé de ").append(existingRental.getRentalStatus())
-                   .append(" vers ").append(rentalDto.getRentalStatus()).append("; ");
+            changes.append("Status changed from ").append(existingRental.getRentalStatus())
+                   .append(" to ").append(rentalDto.getRentalStatus()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getPaymentStatus().name(), rentalDto.getPaymentStatus())) {
-            changes.append("Statut de paiement changé de ").append(existingRental.getPaymentStatus())
-                   .append(" vers ").append(rentalDto.getPaymentStatus()).append("; ");
+            changes.append("Payment status changed from ").append(existingRental.getPaymentStatus())
+                   .append(" to ").append(rentalDto.getPaymentStatus()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getTotalAmount(), calculateTotalAmount(rentalDto))) {
-            changes.append("Montant total changé de ").append(existingRental.getTotalAmount())
-                   .append(" vers ").append(calculateTotalAmount(rentalDto)).append("; ");
+            changes.append("Total amount changed from ").append(existingRental.getTotalAmount())
+                   .append(" to ").append(calculateTotalAmount(rentalDto)).append("; ");
         }
         
         if (!Objects.equals(existingRental.getInternalNotes(), rentalDto.getInternalNotes())) {
-            changes.append("Notes internes modifiées; ");
+            changes.append("Internal notes modified; ");
         }
         
         if (!Objects.equals(existingRental.getCustomerRating(), rentalDto.getCustomerRating())) {
-            changes.append("Note client changée de ").append(existingRental.getCustomerRating())
-                   .append(" vers ").append(rentalDto.getCustomerRating()).append("; ");
+            changes.append("Customer rating changed from ").append(existingRental.getCustomerRating())
+                   .append(" to ").append(rentalDto.getCustomerRating()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getCustomerComment(), rentalDto.getCustomerComment())) {
-            changes.append("Commentaire client modifié; ");
+            changes.append("Customer comment modified; ");
         }
         
         if (!Objects.equals(existingRental.getPaymentMethod(), rentalDto.getPaymentMethod())) {
-            changes.append("Méthode de paiement changée de ").append(existingRental.getPaymentMethod())
-                   .append(" vers ").append(rentalDto.getPaymentMethod()).append("; ");
+            changes.append("Payment method changed from ").append(existingRental.getPaymentMethod())
+                   .append(" to ").append(rentalDto.getPaymentMethod()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getDepositAmount(), rentalDto.getDepositAmount())) {
-            changes.append("Montant de caution changé de ").append(existingRental.getDepositAmount())
-                   .append(" vers ").append(rentalDto.getDepositAmount()).append("; ");
+            changes.append("Deposit amount changed from ").append(existingRental.getDepositAmount())
+                   .append(" to ").append(rentalDto.getDepositAmount()).append("; ");
         }
         
         if (!Objects.equals(existingRental.getDepositReturned(), rentalDto.getDepositReturned())) {
-            changes.append("Caution retournée changée de ").append(existingRental.getDepositReturned())
-                   .append(" vers ").append(rentalDto.getDepositReturned()).append("; ");
+            changes.append("Deposit returned changed from ").append(existingRental.getDepositReturned())
+                   .append(" to ").append(rentalDto.getDepositReturned()).append("; ");
         }
         
         if (changes.toString().contains("; ")) {
@@ -345,7 +345,7 @@ public class RentalService {
         );
         
         if (!overlappingRentals.isEmpty()) {
-            throw new VehicleNotAvailableException("Le véhicule n'est pas disponible pour cette période");
+            throw new VehicleNotAvailableException("Vehicle is not available for this period");
         }
     }
 
@@ -356,7 +356,7 @@ public class RentalService {
         
         long days = ChronoUnit.DAYS.between(rentalDto.getStartDate(), rentalDto.getEndDate());
         Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
-                .orElseThrow(() -> new RuntimeException("Véhicule non trouvé"));
+                .orElseThrow(() -> new RuntimeException("Vehicle not found"));
         
         return BigDecimal.valueOf(vehicle.getDailyRentalPrice()).multiply(BigDecimal.valueOf(days));
     }
