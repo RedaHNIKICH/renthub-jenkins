@@ -154,8 +154,8 @@ class ProviderServiceTest {
                 .id(providerId)
                 .name("Updated Atlas Garage")
                 .address("Updated Address")
-                .email("contact@atlasgarage.ma") // Same email
-                .phone("+212661234567") // Same phone
+                .email("contact@atlasgarage.ma")
+                .phone("+212661234567")
                 .build();
 
         when(providerRepository.findById(providerId)).thenReturn(Optional.of(provider));
