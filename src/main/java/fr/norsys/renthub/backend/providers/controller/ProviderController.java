@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 
 @RestController
@@ -34,6 +35,13 @@ public class ProviderController {
     public ResponseEntity<List<ProviderDto>> getAllProviders() {
         List<ProviderDto> providers = providerService.getAllProviders();
         return ResponseEntity.ok(providers);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
+        ProviderDto provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
     }
 
     @GetMapping("/check-email")

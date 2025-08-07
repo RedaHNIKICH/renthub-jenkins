@@ -2,6 +2,7 @@ package fr.norsys.renthub.backend.providers.service;
 
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailConflictException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneConflictException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
@@ -43,5 +44,11 @@ public class ProviderService {
         return providers.stream()
                 .map(provider -> modelMapper.map(provider, ProviderDto.class))
                 .collect(Collectors.toList());
+    }
+
+    public ProviderDto getProviderById(Long id) {
+        Provider provider = providerRepository.findById(id)
+                .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID: " + id));
+        return modelMapper.map(provider, ProviderDto.class);
     }
 }

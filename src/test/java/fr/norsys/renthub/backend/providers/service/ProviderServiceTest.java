@@ -214,4 +214,48 @@ class ProviderServiceTest {
         verify(providerRepository, times(1)).existsByPhone(null);
         verify(providerRepository, times(1)).existsByPhone("");
     }
+
+    @Test
+    @DisplayName("Should get provider by ID successfully")
+    void shouldGetProviderByIdSuccessfully() {
+        Long providerId = 1L;
+        when(providerRepository.findById(providerId)).thenReturn(java.util.Optional.of(provider));
+        when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
+        ProviderDto result = providerService.getProviderById(providerId);
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(providerId);
+        assertThat(result.getName()).isEqualTo("Atlas Garage");
+        assertThat(result.getEmail()).isEqualTo("contact@atlasgarage.ma");
+        assertThat(result.getPhone()).isEqualTo("+212661234567");
+
+        verify(providerRepository, times(1)).findById(providerId);
+        verify(modelMapper, times(1)).map(provider, ProviderDto.class);
+    }
+
+    @Test
+    @DisplayName("Should throw ProviderNotFoundException when provider not found")
+    void shouldThrowProviderNotFoundExceptionWhenProviderNotFound() {
+        Long providerId = 999L;
+        when(providerRepository.findById(providerId)).thenReturn(java.util.Optional.empty());
+        assertThatThrownBy(() -> providerService.getProviderById(providerId))
+                .isInstanceOf(fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException.class)
+                .hasMessage("Provider not found with ID: " + providerId);
+
+        verify(providerRepository, times(1)).findById(providerId);
+        verify(modelMapper, never()).map(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should handle null provider ID")
+    void shouldHandleNullProviderId() {
+        when(providerRepository.findById(null)).thenReturn(java.util.Optional.empty());
+
+    
+        assertThatThrownBy(() -> providerService.getProviderById(null))
+                .isInstanceOf(fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException.class)
+                .hasMessage("Provider not found with ID: null");
+
+        verify(providerRepository, times(1)).findById(null);
+        verify(modelMapper, never()).map(any(), any());
+    }
 }
