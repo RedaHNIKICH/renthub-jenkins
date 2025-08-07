@@ -15,7 +15,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -27,6 +26,7 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
 import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
+import fr.norsys.renthub.backend.rentals.enums.PaymentMethod;
 
 @Entity
 @Table(name = "rentals")
@@ -82,8 +82,9 @@ public class Rental {
     @Column(name = "remaining_amount", precision = 10, scale = 2)
     private BigDecimal remainingAmount;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "payment_method")
-    private String paymentMethod;
+    private PaymentMethod paymentMethod;
 
     @Column(name = "payment_proof")
     private String paymentProof;
@@ -116,4 +117,4 @@ public class Rental {
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
-} 
+}

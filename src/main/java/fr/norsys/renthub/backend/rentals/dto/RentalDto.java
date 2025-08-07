@@ -10,7 +10,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.Valid;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,17 +20,17 @@ import java.util.List;
 public class RentalDto {
     private Long id;
 
-    @NotNull(message = "L'ID du client est obligatoire")
+    @NotNull(message = "Client ID is required")
     private Long clientId;
 
-    @NotNull(message = "L'ID du véhicule est obligatoire")
+    @NotNull(message = "Vehicle ID is required")
     private Long vehicleId;
 
-    @NotNull(message = "La date de début est obligatoire")
+    @NotNull(message = "Start date is required")
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
     private LocalDateTime startDate;
 
-    @NotNull(message = "La date de fin est obligatoire")
+    @NotNull(message = "End date is required")
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
     private LocalDateTime endDate;
 
@@ -41,31 +40,31 @@ public class RentalDto {
     private Long responsibleId;
     private String internalNotes;
 
-    @Min(value = 1, message = "La note client doit être entre 1 et 5")
-    @Max(value = 5, message = "La note client doit être entre 1 et 5")
+    @Min(value = 1, message = "Customer rating must be between 1 and 5")
+    @Max(value = 5, message = "Customer rating must be between 1 and 5")
     private Integer customerRating;
 
     private String customerComment;
 
-    @NotNull(message = "Le statut de location est obligatoire")
+    @NotNull(message = "Rental status is required")
     private String rentalStatus;
 
-    @NotNull(message = "Le statut de paiement est obligatoire")
+    @NotNull(message = "Payment status is required")
     private String paymentStatus;
 
-    @DecimalMin(value = "0.0", inclusive = false, message = "Le montant total doit être supérieur à 0")
+    @DecimalMin(value = "0.0", inclusive = false, message = "Total amount must be greater than 0")
     private BigDecimal totalAmount;
 
-    @DecimalMin(value = "0.0", message = "Le montant restant ne peut pas être négatif")
+    @DecimalMin(value = "0.0", message = "Remaining amount cannot be negative")
     private BigDecimal remainingAmount;
 
     private String paymentMethod;
     private String paymentProof;
 
-    @DecimalMin(value = "0.0", message = "Le montant de la caution ne peut pas être négatif")
+    @DecimalMin(value = "0.0", message = "Deposit amount cannot be negative")
     private BigDecimal depositAmount;
 
-    @DecimalMin(value = "0.0", message = "Le montant de caution retournée ne peut pas être négatif")
+    @DecimalMin(value = "0.0", message = "Deposit returned amount cannot be negative")
     private BigDecimal depositReturned;
 
     @Valid
@@ -79,7 +78,7 @@ public class RentalDto {
 
     private String clientName;
 
-    @Email(message = "Format d'email invalide")
+    @Email(message = "Invalid email format")
     private String clientEmail;
 
     private String clientPhone;

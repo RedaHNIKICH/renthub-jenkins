@@ -9,14 +9,12 @@ import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.model.LegalEntity;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
-
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.math.BigDecimal;
@@ -66,7 +64,7 @@ public class EmailService {
                 return;
             }
 
-            String subject = "Confirmation de votre réservation – " + agencyName;
+            String subject = "Booking confirmation – " + agencyName;
             String content = buildEmailContent(rental);
 
             if (content == null || content.trim().isEmpty()) {
@@ -92,9 +90,9 @@ public class EmailService {
             mailSender.send(message);
 
         } catch (MessagingException e) {
-            throw new EmailSendingException("Erreur lors de la création du message MIME", e);
+            throw new EmailSendingException("Error creating MIME message", e);
         } catch (Exception e) {
-            throw new EmailSendingException("Erreur lors de l'envoi de l'email vers " + to, e);
+            throw new EmailSendingException("Error sending email to " + to, e);
         }
     }
 
@@ -135,7 +133,7 @@ public class EmailService {
             return templateEngine.process("rental-confirmation-email", context);
 
         } catch (Exception e) {
-            throw new TemplateProcessingException("Erreur lors du traitement du template email", e);
+            throw new TemplateProcessingException("Error processing email template", e);
         }
     }
 
@@ -148,11 +146,11 @@ public class EmailService {
                 return (firstName + " " + lastName).trim();
             } else if (rental.getClient() instanceof LegalEntity) {
                 LegalEntity legalEntity = (LegalEntity) rental.getClient();
-                return legalEntity.getCompanyName() != null ? legalEntity.getCompanyName() : "Entreprise";
+                return legalEntity.getCompanyName() != null ? legalEntity.getCompanyName() : "Company";
             }
             return "Client";
         } catch (Exception e) {
-            throw new ClientDataException("Erreur lors de la récupération du nom du client", e);
+            throw new ClientDataException("Error retrieving client name", e);
         }
     }
 
@@ -167,31 +165,26 @@ public class EmailService {
             }
             return null;
         } catch (Exception e) {
-            throw new ClientDataException("Erreur lors de la récupération de l'email du client", e);
+            throw new ClientDataException("Error retrieving client email", e);
         }
     }
 
-    private String getPaymentMethodLabel(String paymentMethod) {
-        if (paymentMethod == null || paymentMethod.trim().isEmpty()) {
-            return "Non spécifié";
+    private String getPaymentMethodLabel(fr.norsys.renthub.backend.rentals.enums.PaymentMethod paymentMethod) {
+        if (paymentMethod == null) {
+            return "Not specified";
         }
 
-        switch (paymentMethod.toLowerCase().trim()) {
-            case "card":
-            case "carte":
-                return "Carte";
-            case "cash":
-            case "especes":
-            case "espèces":
-                return "Espèces";
-            case "online":
-            case "en_ligne":
-                return "En ligne";
-            case "transfer":
-            case "virement":
-                return "Virement";
+        switch (paymentMethod) {
+            case CARD:
+                return "Card";
+            case CASH:
+                return "Cash";
+            case ONLINE:
+                return "Online";
+            case TRANSFER:
+                return "Transfer";
             default:
-                return paymentMethod;
+                return paymentMethod.name();
         }
     }
 
@@ -211,13 +204,13 @@ public class EmailService {
 
             helper.setFrom(fromEmail);
             helper.setTo(agencyEmail);
-            helper.setSubject("Test de configuration email - " + agencyName);
-            helper.setText("<h1>Test réussi!</h1><p>La configuration email fonctionne correctement.</p>", true);
+            helper.setSubject("Email configuration test - " + agencyName);
+            helper.setText("<h1>Test successful!</h1><p>Email configuration is working correctly.</p>", true);
 
             mailSender.send(message);
 
         } catch (Exception e) {
-            throw new EmailConfigurationException("Configuration email invalide: " + e.getMessage(), e);
+            throw new EmailConfigurationException("Invalid email configuration: " + e.getMessage(), e);
         }
     }
 }

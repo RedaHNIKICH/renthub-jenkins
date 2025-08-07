@@ -7,7 +7,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Future;
-
 import java.time.LocalDate;
 
 @Data
@@ -16,18 +15,18 @@ import java.time.LocalDate;
 public class AuthorizedDriverDto {
     private Long id;
 
-    @NotBlank(message = "Le nom du conducteur est obligatoire")
+    @NotBlank(message = "Driver name is required")
     private String driverName;
 
-    @NotBlank(message = "Le numéro de permis est obligatoire")
+    @NotBlank(message = "License number is required")
     private String driverLicenseNumber;
 
-    @Future(message = "La date d'expiration du permis doit être dans le futur")
+    @Future(message = "License expiry date must be in the future")
     @JsonFormat(pattern = "yyyy-MM-dd", shape = JsonFormat.Shape.STRING)
     private LocalDate driverLicenseExpiryDate;
 
     private String driverPhone;
 
-    @Email(message = "Format d'email invalide")
+    @Email(message = "Invalid email format")
     private String driverEmail;
 }

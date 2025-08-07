@@ -17,23 +17,19 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
-
 
 @ExtendWith(MockitoExtension.class)
 class RentalControllerTest {
@@ -106,7 +102,7 @@ class RentalControllerTest {
 
     @Test
     void getRentalById_shouldReturnNotFound_whenIdDoesNotExist() {
-        when(rentalService.getRentalById(999L)).thenThrow(new RentalNotFoundException("Location non trouvée avec l'ID: 999"));
+        when(rentalService.getRentalById(999L)).thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
 
         ResponseEntity<RentalDto> response = rentalController.getRentalById(999L);
 
@@ -145,7 +141,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("L'ID du client est obligatoire", response.getBody());
+        assertEquals("Client ID is required", response.getBody());
     }
 
     @Test
@@ -155,7 +151,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("L'ID du véhicule est obligatoire", response.getBody());
+        assertEquals("Vehicle ID is required", response.getBody());
     }
 
     @Test
@@ -165,7 +161,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("La date de début est obligatoire", response.getBody());
+        assertEquals("Start date is required", response.getBody());
     }
 
     @Test
@@ -175,7 +171,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("La date de fin est obligatoire", response.getBody());
+        assertEquals("End date is required", response.getBody());
     }
 
     @Test
@@ -185,7 +181,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Le statut de location est obligatoire", response.getBody());
+        assertEquals("Rental status is required", response.getBody());
     }
 
     @Test
@@ -195,54 +191,54 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Le statut de paiement est obligatoire", response.getBody());
+        assertEquals("Payment status is required", response.getBody());
     }
 
     @Test
     void createRental_shouldReturnBadRequest_whenVehicleNotAvailable() {
         when(rentalService.createRental(any(RentalDto.class)))
-                .thenThrow(new VehicleNotAvailableException("Le véhicule n'est pas disponible pour cette période"));
+                .thenThrow(new VehicleNotAvailableException("Vehicle is not available for this period"));
 
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Véhicule non disponible: Le véhicule n'est pas disponible pour cette période", response.getBody());
+        assertEquals("Vehicle not available: Vehicle is not available for this period", response.getBody());
         verify(rentalService).createRental(rentalDto);
     }
 
     @Test
     void createRental_shouldReturnBadRequest_whenInvalidDates() {
         when(rentalService.createRental(any(RentalDto.class)))
-                .thenThrow(new InvalidRentalDatesException("La date de début doit être antérieure à la date de fin"));
+                .thenThrow(new InvalidRentalDatesException("Start date must be before end date"));
 
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Dates invalides: La date de début doit être antérieure à la date de fin", response.getBody());
+        assertEquals("Invalid dates: Start date must be before end date", response.getBody());
         verify(rentalService).createRental(rentalDto);
     }
 
     @Test
     void createRental_shouldReturnBadRequest_whenIllegalArgumentException() {
         when(rentalService.createRental(any(RentalDto.class)))
-                .thenThrow(new IllegalArgumentException("Statut invalide"));
+                .thenThrow(new IllegalArgumentException("Invalid status"));
 
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Valeur invalide: Statut invalide", response.getBody());
+        assertEquals("Invalid value: Invalid status", response.getBody());
         verify(rentalService).createRental(rentalDto);
     }
 
     @Test
     void createRental_shouldReturnBadRequest_whenRuntimeException() {
         when(rentalService.createRental(any(RentalDto.class)))
-                .thenThrow(new RuntimeException("Erreur de service"));
+                .thenThrow(new RuntimeException("Service error"));
 
         ResponseEntity<?> response = rentalController.createRental(rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Erreur: Erreur de service", response.getBody());
+        assertEquals("Error: Service error", response.getBody());
         verify(rentalService).createRental(rentalDto);
     }
 
@@ -265,13 +261,13 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("L'ID du client est obligatoire", response.getBody());
+        assertEquals("Client ID is required", response.getBody());
     }
 
     @Test
     void updateRental_shouldReturnNotFound_whenRentalDoesNotExist() {
         when(rentalService.updateRental(eq(999L), any(RentalDto.class)))
-                .thenThrow(new RentalNotFoundException("Location non trouvée avec l'ID: 999"));
+                .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
 
         ResponseEntity<?> response = rentalController.updateRental(999L, rentalDto);
 
@@ -283,36 +279,36 @@ class RentalControllerTest {
     @Test
     void updateRental_shouldReturnBadRequest_whenVehicleNotAvailable() {
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
-                .thenThrow(new VehicleNotAvailableException("Le véhicule n'est pas disponible"));
+                .thenThrow(new VehicleNotAvailableException("Vehicle is not available"));
 
         ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Véhicule non disponible: Le véhicule n'est pas disponible", response.getBody());
+        assertEquals("Vehicle not available: Vehicle is not available", response.getBody());
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenInvalidDates() {
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
-                .thenThrow(new InvalidRentalDatesException("Dates invalides"));
+                .thenThrow(new InvalidRentalDatesException("Invalid dates"));
 
         ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Dates invalides: Dates invalides", response.getBody());
+        assertEquals("Invalid dates: Invalid dates", response.getBody());
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenRuntimeException() {
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
-                .thenThrow(new RuntimeException("Erreur de mise à jour"));
+                .thenThrow(new RuntimeException("Update error"));
 
         ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Erreur: Erreur de mise à jour", response.getBody());
+        assertEquals("Error: Update error", response.getBody());
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
@@ -329,7 +325,7 @@ class RentalControllerTest {
 
     @Test
     void deleteRental_shouldReturnNotFound_whenRentalDoesNotExist() {
-        doThrow(new RentalNotFoundException("Location non trouvée avec l'ID: 999"))
+        doThrow(new RentalNotFoundException("Rental not found with ID: 999"))
                 .when(rentalService).deleteRental(999L);
 
         ResponseEntity<?> response = rentalController.deleteRental(999L);
@@ -338,7 +334,6 @@ class RentalControllerTest {
         assertNull(response.getBody());
         verify(rentalService).deleteRental(999L);
     }
-
 
     @Test
     void getRentalsByClientId_shouldReturnListOfRentals() {
@@ -406,12 +401,12 @@ class RentalControllerTest {
     @Test
     void getRentalsByStatus_shouldReturnBadRequest_whenInvalidStatus() {
         when(rentalService.getRentalsByStatus("INVALID_STATUS"))
-                .thenThrow(new IllegalArgumentException("Statut invalide: INVALID_STATUS"));
+                .thenThrow(new IllegalArgumentException("Invalid status: INVALID_STATUS"));
 
         ResponseEntity<?> response = rentalController.getRentalsByStatus("INVALID_STATUS");
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Statut invalide: Statut invalide: INVALID_STATUS", response.getBody());
+        assertEquals("Invalid status: Invalid status: INVALID_STATUS", response.getBody());
         verify(rentalService).getRentalsByStatus("INVALID_STATUS");
     }
 
@@ -423,7 +418,7 @@ class RentalControllerTest {
         ResponseEntity<?> response = rentalController.getRentalsByStatus("CONFIRMED");
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertEquals("Erreur interne du serveur", response.getBody());
+        assertEquals("Internal server error", response.getBody());
         verify(rentalService).getRentalsByStatus("CONFIRMED");
     }
 
@@ -443,7 +438,7 @@ class RentalControllerTest {
 
     @Test
     void getRentalDetailById_shouldReturnNotFound_whenIdDoesNotExist() {
-        when(rentalService.getRentalDetailById(999L)).thenThrow(new RentalNotFoundException("Location non trouvée avec l'ID: 999"));
+        when(rentalService.getRentalDetailById(999L)).thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
 
         ResponseEntity<RentalDetailDto> response = rentalController.getRentalDetailById(999L);
 
