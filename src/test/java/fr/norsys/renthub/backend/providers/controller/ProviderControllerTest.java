@@ -2,8 +2,8 @@ package fr.norsys.renthub.backend.providers.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
-import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailConflictException;
-import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneConflictException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailExistsException;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneExistsException;
 import fr.norsys.renthub.backend.providers.service.ProviderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

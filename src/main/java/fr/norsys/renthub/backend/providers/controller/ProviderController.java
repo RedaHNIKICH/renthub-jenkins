@@ -107,4 +107,18 @@ public class ProviderController {
         Long count = providerService.getCurrentProvidersCount();
         return ResponseEntity.ok(count);
     }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
+        ProviderDto provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
+    }
+
+    @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {
+        ProviderDto updatedProvider = providerService.updateProvider(id, providerDto);
+        return ResponseEntity.ok(updatedProvider);
+    }
 }

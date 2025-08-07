@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.rentals.controller;
 
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
+import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.service.RentalService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
@@ -39,6 +40,16 @@ public class RentalController {
         try {
             RentalDto rental = rentalService.getRentalById(id);
             return ResponseEntity.ok(rental);
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/{id}/detail")
+    public ResponseEntity<RentalDetailDto> getRentalDetailById(@PathVariable Long id) {
+        try {
+            RentalDetailDto rentalDetail = rentalService.getRentalDetailById(id);
+            return ResponseEntity.ok(rentalDetail);
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         }
