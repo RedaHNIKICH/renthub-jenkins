@@ -86,4 +86,5 @@ public class RentalDto {
     private String vehicleBrand;
     private String vehicleModel;
     private String responsibleName;
+    private Boolean isArchived = false;
 }

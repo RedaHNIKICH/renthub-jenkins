@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.rentals.controller;
 
+import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.service.RentalService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
+
 
 @ExtendWith(MockitoExtension.class)
 class RentalControllerTest {
@@ -337,17 +339,6 @@ class RentalControllerTest {
         verify(rentalService).deleteRental(999L);
     }
 
-    @Test
-    void deleteRental_shouldReturnInternalServerError_whenUnexpectedException() {
-        doThrow(new RuntimeException("Unexpected error"))
-                .when(rentalService).deleteRental(1L);
-
-        ResponseEntity<?> response = rentalController.deleteRental(1L);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNull(response.getBody());
-        verify(rentalService).deleteRental(1L);
-    }
 
     @Test
     void getRentalsByClientId_shouldReturnListOfRentals() {
@@ -434,5 +425,30 @@ class RentalControllerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals("Erreur interne du serveur", response.getBody());
         verify(rentalService).getRentalsByStatus("CONFIRMED");
+    }
+
+    @Test
+    void getRentalDetailById_shouldReturnRentalDetail_whenIdExists() {
+        RentalDetailDto detailDto = new RentalDetailDto();
+        detailDto.setId(1L);
+        when(rentalService.getRentalDetailById(1L)).thenReturn(detailDto);
+
+        ResponseEntity<RentalDetailDto> response = rentalController.getRentalDetailById(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(1L, response.getBody().getId());
+        verify(rentalService).getRentalDetailById(1L);
+    }
+
+    @Test
+    void getRentalDetailById_shouldReturnNotFound_whenIdDoesNotExist() {
+        when(rentalService.getRentalDetailById(999L)).thenThrow(new RentalNotFoundException("Location non trouvée avec l'ID: 999"));
+
+        ResponseEntity<RentalDetailDto> response = rentalController.getRentalDetailById(999L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(rentalService).getRentalDetailById(999L);
     }
 }

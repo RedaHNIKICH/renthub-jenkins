@@ -1,5 +1,6 @@
 package fr.norsys.renthub.backend.rentals.service;
 
+import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
@@ -26,11 +27,13 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collections;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
@@ -110,18 +113,20 @@ class RentalServiceTest {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
         rental.setPaymentStatus(PaymentStatus.UNPAID);
         rental.setTotalAmount(new BigDecimal("400.00"));
+        rental.setIsArchived(false); // Important: définir isArchived = false
     }
 
     @Test
     void getAllRentals_shouldReturnListOfRentals() {
         List<Rental> rentals = Arrays.asList(rental);
-        when(rentalRepository.findAll()).thenReturn(rentals);
+        // Corriger le mock pour utiliser la bonne méthode
+        when(rentalRepository.findByIsArchivedFalse()).thenReturn(rentals);
 
         List<RentalDto> result = rentalService.getAllRentals();
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        verify(rentalRepository).findAll();
+        verify(rentalRepository).findByIsArchivedFalse(); // Vérifier le bon appel
     }
 
     @Test
@@ -152,7 +157,7 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList());
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doNothing().when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
@@ -173,7 +178,7 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList());
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doThrow(new RuntimeException("Email service failed")).when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
@@ -196,6 +201,7 @@ class RentalServiceTest {
         assertEquals("Client non trouvé avec l'ID: 999", exception.getMessage());
         verify(clientRepository).findById(999L);
         verify(vehicleRepository, never()).findById(any());
+        verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
@@ -212,11 +218,13 @@ class RentalServiceTest {
         assertEquals("Véhicule non trouvé avec l'ID: 999", exception.getMessage());
         verify(clientRepository).findById(1L);
         verify(vehicleRepository).findById(999L);
+        verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
     void createRental_shouldThrowException_whenVehicleNotAvailable() {
+        // Seul le mock nécessaire : la vérification de disponibilité
         when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
 
         VehicleNotAvailableException exception = assertThrows(VehicleNotAvailableException.class, () -> {
@@ -225,6 +233,10 @@ class RentalServiceTest {
 
         assertEquals("Le véhicule n'est pas disponible pour cette période", exception.getMessage());
         verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+        // Ces méthodes ne sont jamais appelées car l'exception est levée avant
+        verify(clientRepository, never()).findById(any());
+        verify(vehicleRepository, never()).findById(any());
+        verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
@@ -238,6 +250,7 @@ class RentalServiceTest {
         });
 
         assertEquals("La date de début doit être antérieure à la date de fin", exception.getMessage());
+        verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
@@ -250,6 +263,7 @@ class RentalServiceTest {
         });
 
         assertEquals("La date de début ne peut pas être trop ancienne", exception.getMessage());
+        verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
@@ -279,6 +293,7 @@ class RentalServiceTest {
 
         assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
         verify(rentalRepository).findById(999L);
+        verify(rentalRepository, never()).save(any(Rental.class));
     }
 
     @Test
@@ -302,7 +317,7 @@ class RentalServiceTest {
 
         assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
         verify(rentalRepository).existsById(999L);
-        verify(rentalRepository, never()).deleteById(any());
+        verify(rentalRepository, never()).deleteById(anyLong());
     }
 
     @Test
@@ -339,5 +354,28 @@ class RentalServiceTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         verify(rentalRepository).findByRentalStatus(RentalStatus.CONFIRMED);
+    }
+
+    @Test
+    void getRentalDetailById_shouldReturnRentalDetailDto_whenIdExists() {
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+
+        RentalDetailDto result = rentalService.getRentalDetailById(1L);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(rentalRepository).findById(1L);
+    }
+
+    @Test
+    void getRentalDetailById_shouldThrowException_whenIdDoesNotExist() {
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
+
+        RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
+            rentalService.getRentalDetailById(999L);
+        });
+
+        assertTrue(exception.getMessage().contains("Location non trouvée avec l'ID: 999"));
+        verify(rentalRepository).findById(999L);
     }
 }
