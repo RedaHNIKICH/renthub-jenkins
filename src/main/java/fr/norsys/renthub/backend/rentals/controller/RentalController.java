@@ -60,7 +60,6 @@ public class RentalController {
     @PostMapping
     public ResponseEntity<?> createRental(@Valid @RequestBody RentalDto rentalDto) {
         try {
-
             String validationError = validateRentalDto(rentalDto);
             if (validationError != null) {
                 return ResponseEntity.badRequest().body(validationError);
@@ -73,14 +72,13 @@ public class RentalController {
             return ResponseEntity.badRequest().body("Vehicle not available: " + e.getMessage());
         } catch (InvalidRentalDatesException e) {
             return ResponseEntity.badRequest().body("Invalid dates: " + e.getMessage());
-        }
-         catch (RuntimeException e) {
+        } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body("Error: " + e.getMessage());
         }
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateRental(@PathVariable Long id, @Valid @RequestBody RentalDto rentalDto) {
+    public ResponseEntity<?> updateRental(@PathVariable Long id, @RequestBody RentalDto rentalDto) {
         try {
             String validationError = validateRentalDtoForUpdate(rentalDto);
             if (validationError != null) {
@@ -89,7 +87,6 @@ public class RentalController {
 
             RentalDto updatedRental = rentalService.updateRental(id, rentalDto);
             return ResponseEntity.ok(updatedRental);
-
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (VehicleNotAvailableException e) {
@@ -122,7 +119,8 @@ public class RentalController {
     @GetMapping("/vehicle/{vehicleId}")
     public ResponseEntity<List<RentalDto>> getRentalsByVehicleId(@PathVariable Long vehicleId) {
         List<RentalDto> rentals = rentalService.getRentalsByVehicleId(vehicleId);
-        return ResponseEntity.ok(rentals);}
+        return ResponseEntity.ok(rentals);
+    }
 
     @GetMapping("/status/{status}")
     public ResponseEntity<List<RentalDto>> getRentalsByStatus(@PathVariable String status) {

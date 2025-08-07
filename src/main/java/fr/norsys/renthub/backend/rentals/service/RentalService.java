@@ -160,6 +160,7 @@ public class RentalService {
 
         Client client = clientRepository.findById(rentalDto.getClientId())
                 .orElseThrow(() -> new RuntimeException("Client not found with ID: " + rentalDto.getClientId()));
+
         Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
                 .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + rentalDto.getVehicleId()));
 
@@ -179,11 +180,21 @@ public class RentalService {
         existingRental.setCustomerComment(rentalDto.getCustomerComment());
 
         if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
-            existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+            try {
+                existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Invalid rental status: " + rentalDto.getRentalStatus() +
+                        ". Accepted values: " + java.util.Arrays.toString(RentalStatus.values()));
+            }
         }
 
         if (rentalDto.getPaymentStatus() != null && !rentalDto.getPaymentStatus().trim().isEmpty()) {
-            existingRental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
+            try {
+                existingRental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Invalid payment status: " + rentalDto.getPaymentStatus() +
+                        ". Accepted values: " + java.util.Arrays.toString(PaymentStatus.values()));
+            }
         }
 
         if (rentalDto.getPaymentMethod() != null && !rentalDto.getPaymentMethod().trim().isEmpty()) {
@@ -193,25 +204,28 @@ public class RentalService {
                 throw new RuntimeException("Invalid payment method: " + rentalDto.getPaymentMethod() +
                         ". Accepted values: " + java.util.Arrays.toString(PaymentMethod.values()));
             }
+        } else {
+            existingRental.setPaymentMethod(null);
         }
 
         existingRental.setTotalAmount(calculateTotalAmount(rentalDto, vehicle));
-        existingRental.setRemainingAmount(rentalDto.getRemainingAmount());
+        existingRental.setRemainingAmount(rentalDto.getRemainingAmount() != null ?
+                rentalDto.getRemainingAmount() : existingRental.getTotalAmount());
         existingRental.setPaymentProof(rentalDto.getPaymentProof());
         existingRental.setDepositAmount(rentalDto.getDepositAmount());
         existingRental.setDepositReturned(rentalDto.getDepositReturned());
 
         if (rentalDto.getAuthorizedDrivers() != null && !rentalDto.getAuthorizedDrivers().isEmpty()) {
-            try {
-                validateAuthorizedDrivers(rentalDto.getAuthorizedDrivers());
-            } catch (RuntimeException e) {
-            }
+            validateAuthorizedDrivers(rentalDto.getAuthorizedDrivers());
+            existingRental.getAuthorizedDrivers().clear();
             List<AuthorizedDriver> authorizedDrivers = rentalDto.getAuthorizedDrivers().stream()
                     .map(driverDto -> convertToAuthorizedDriver(driverDto, existingRental))
                     .collect(Collectors.toList());
             existingRental.setAuthorizedDrivers(authorizedDrivers);
         } else {
-            existingRental.setAuthorizedDrivers(null);
+            if (existingRental.getAuthorizedDrivers() != null) {
+                existingRental.getAuthorizedDrivers().clear();
+            }
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
