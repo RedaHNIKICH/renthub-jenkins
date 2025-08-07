@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirmation de réservation</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .email-container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #020202;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #020202;
+            margin-bottom: 10px;
+        }
+        .greeting {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        .section {
+            margin-bottom: 25px;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            border-left: 4px solid #020202;
+            padding-left: 15px;
+        }
+        .info-grid {
+            display: table;
+            width: 100%;
+        }
+        .info-row {
+            display: table-row;
+        }
+        .info-label {
+            display: table-cell;
+            font-weight: bold;
+            padding: 8px 15px 8px 0;
+            vertical-align: top;
+            color: #555;
+            width: 40%;
+        }
+        .info-value {
+            display: table-cell;
+            padding: 8px 0;
+            vertical-align: top;
+        }
+        .highlight {
+            background-color: #e8f4f8;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        .amount {
+            font-size: 20px;
+            font-weight: bold;
+            color: #27ae60;
+        }
+        .remaining-amount {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .documents-list {
+            background-color: #fff3cd;
+            padding: 15px;
+            border-left: 4px solid #ffc107;
+            margin: 15px 0;
+        }
+        .documents-list ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .documents-list li {
+            margin: 5px 0;
+        }
+        .contact-info {
+            background-color: #d1ecf1;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .contact-item {
+            margin: 5px 0;
+            font-weight: bold;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #dee2e6;
+            color: #6c757d;
+        }
+        .signature {
+            margin-top: 20px;
+            font-style: italic;
+            color: #020202;
+        }
+        @media only screen and (max-width: 600px) {
+            .info-grid {
+                display: block;
+            }
+            .info-row {
+                display: block;
+                margin-bottom: 10px;
+            }
+            .info-label {
+                display: block;
+                width: 100%;
+            }
+            .info-value {
+                display: block;
+                margin-left: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="email-container">
+    <div class="header">
+        <div class="logo" th:text="${agencyName}">RentHub</div>
+        <div style="color: #6c757d;">Confirmation de réservation</div>
+    </div>
+
+    <div class="greeting">
+        <strong>Bonjour <span th:text="${clientName}">Client</span>,</strong>
+    </div>
+
+    <p>Nous vous remercions pour votre confiance.</p>
+
+    <p>Nous avons le plaisir de vous confirmer la réservation de votre véhicule auprès de notre agence. Voici les détails de votre réservation :</p>
+
+    <div class="section">
+        <div class="section-title">Détails de la réservation</div>
+        <div class="info-grid">
+            <div class="info-row">
+                <div class="info-label">Nom du client :</div>
+                <div class="info-value" th:text="${clientName}">Nom Client</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Véhicule réservé :</div>
+                <div class="info-value">
+                    <span th:text="${vehicleBrand}">Marque</span> /
+                    <span th:text="${vehicleModel}">Modèle</span>
+                </div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Date de prise en charge :</div>
+                <div class="info-value" th:text="${startDate}">01/01/2024 à 10:00</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Lieu de prise en charge :</div>
+                <div class="info-value" th:text="${pickupLocation}">Agence RentHub</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Date de retour prévue :</div>
+                <div class="info-value" th:text="${endDate}">03/01/2024 à 18:00</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Lieu de retour :</div>
+                <div class="info-value" th:text="${returnLocation}">Agence RentHub</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Durée de location :</div>
+                <div class="info-value">
+                    <span th:text="${duration}">3</span>
+                    <span th:text="${duration > 1} ? 'jours' : 'jour'">jours</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Paiement</div>
+        <div class="highlight">
+            <div class="info-grid">
+                <div class="info-row">
+                    <div class="info-label">Montant total :</div>
+                    <div class="info-value amount">
+                        <span th:text="${totalAmount}">500,00</span> DHS
+                    </div>
+                </div>
+                <div class="info-row">
+                    <div class="info-label">Mode de paiement :</div>
+                    <div class="info-value" th:text="${paymentMethod}">Carte</div>
+                </div>
+                <div class="info-row" th:if="${hasRemainingAmount}">
+                    <div class="info-label">Montant restant :</div>
+                    <div class="info-value remaining-amount">
+                        <span th:text="${remainingAmount}">200,00</span> DHS
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Documents à fournir lors de la prise en charge</div>
+        <div class="documents-list">
+            <ul>
+                <li>Permis de conduire en cours de validité</li>
+                <li>Pièce d'identité (CIN ou passeport)</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Besoin d'une assistance ou d'un changement ?</div>
+        <p>Notre équipe reste à votre disposition pour toute question ou modification concernant votre réservation.</p>
+        <div class="contact-info">
+            <div class="contact-item">
+                📞 Tél : <span th:text="${agencyPhone}">+212 5XX XX XX XX</span>
+            </div>
+            <div class="contact-item">
+                ✉️ Email : <span th:text="${agencyEmail}">contact@renthub.com</span>
+            </div>
+        </div>
+    </div>
+
+    <p>Merci de votre confiance et à très bientôt sur les routes avec <span th:text="${agencyName}">RentHub</span> !</p>
+
+    <div class="signature">
+        Cordialement,<br>
+        <strong>L'équipe <span th:text="${agencyName}">RentHub</span></strong>
+    </div>
+
+    <div class="footer">
+        <small>
+            Cet email a été envoyé automatiquement, merci de ne pas y répondre.<br>
+            Pour toute question, contactez-nous aux coordonnées mentionnées ci-dessus.
+        </small>
+    </div>
+</div>
+</body>
+</html>

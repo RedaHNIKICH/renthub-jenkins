@@ -15,13 +15,17 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
+import fr.norsys.renthub.backend.notifications.service.EmailService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
+
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,6 +34,7 @@ import java.util.stream.Collectors;
 
 @Service
 @Transactional
+@Slf4j
 public class RentalService {
 
     @Autowired
@@ -44,6 +49,9 @@ public class RentalService {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private EmailService emailService;
+
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findAll().stream()
                 .map(this::convertToDto)
@@ -57,68 +65,100 @@ public class RentalService {
     }
 
     public RentalDto createRental(RentalDto rentalDto) {
-        validateRentalDates(rentalDto);
-        checkVehicleAvailability(rentalDto);
-        
-        Client client = clientRepository.findById(rentalDto.getClientId())
-                .orElseThrow(() -> new RuntimeException("Client non trouvé"));
-        
-        Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
-                .orElseThrow(() -> new RuntimeException("Véhicule non trouvé"));
-        
-        User responsible = null;
-        if (rentalDto.getResponsibleId() != null) {
-            responsible = userRepository.findById(rentalDto.getResponsibleId())
-                    .orElseThrow(() -> new RuntimeException("Utilisateur responsable non trouvé"));
+        try {
+            validateRentalData(rentalDto);
+
+            validateRentalDates(rentalDto);
+
+            checkVehicleAvailability(rentalDto);
+
+            Client client = clientRepository.findById(rentalDto.getClientId())
+                    .orElseThrow(() -> new RuntimeException("Client non trouvé avec l'ID: " + rentalDto.getClientId()));
+
+            Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
+                    .orElseThrow(() -> new RuntimeException("Véhicule non trouvé avec l'ID: " + rentalDto.getVehicleId()));
+
+            User responsible = null;
+            if (rentalDto.getResponsibleId() != null) {
+                responsible = userRepository.findById(rentalDto.getResponsibleId())
+                        .orElse(null);
+                if (responsible == null) {
+                }
+            }
+
+            Rental rental = new Rental();
+            rental.setClient(client);
+            rental.setVehicle(vehicle);
+            rental.setStartDate(rentalDto.getStartDate());
+            rental.setEndDate(rentalDto.getEndDate());
+            rental.setResponsible(responsible);
+            rental.setInternalNotes(rentalDto.getInternalNotes());
+
+            try {
+                rental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Statut de location invalide: " + rentalDto.getRentalStatus() +
+                        ". Valeurs acceptées: " + java.util.Arrays.toString(RentalStatus.values()));
+            }
+
+            try {
+                rental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Statut de paiement invalide: " + rentalDto.getPaymentStatus() +
+                        ". Valeurs acceptées: " + java.util.Arrays.toString(PaymentStatus.values()));
+            }
+
+            rental.setTotalAmount(calculateTotalAmount(rentalDto, vehicle));
+            rental.setRemainingAmount(rentalDto.getRemainingAmount() != null ?
+                    rentalDto.getRemainingAmount() : rental.getTotalAmount());
+            rental.setPaymentMethod(rentalDto.getPaymentMethod());
+            rental.setDepositAmount(rentalDto.getDepositAmount() != null ?
+                    rentalDto.getDepositAmount() : BigDecimal.ZERO);
+
+            if (rentalDto.getAuthorizedDrivers() != null && !rentalDto.getAuthorizedDrivers().isEmpty()) {
+                List<AuthorizedDriver> authorizedDrivers = rentalDto.getAuthorizedDrivers().stream()
+                        .map(driverDto -> convertToAuthorizedDriver(driverDto, rental))
+                        .collect(Collectors.toList());
+                rental.setAuthorizedDrivers(authorizedDrivers);
+            }
+
+            Rental savedRental = rentalRepository.save(rental);
+
+            try {
+                emailService.sendRentalConfirmationEmail(savedRental);
+            } catch (Exception e) {
+            }
+
+            return convertToDto(savedRental);
+
+        } catch (Exception e) {
+            throw e;
         }
-
-        Rental rental = new Rental();
-        rental.setClient(client);
-        rental.setVehicle(vehicle);
-        rental.setStartDate(rentalDto.getStartDate());
-        rental.setEndDate(rentalDto.getEndDate());
-        rental.setResponsible(responsible);
-        rental.setInternalNotes(rentalDto.getInternalNotes());
-        rental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus()));
-        rental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus()));
-        rental.setTotalAmount(calculateTotalAmount(rentalDto));
-        rental.setRemainingAmount(rental.getTotalAmount());
-        rental.setPaymentMethod(rentalDto.getPaymentMethod());
-        rental.setDepositAmount(rentalDto.getDepositAmount());
-
-        if (rentalDto.getAuthorizedDrivers() != null && !rentalDto.getAuthorizedDrivers().isEmpty()) {
-            List<AuthorizedDriver> authorizedDrivers = rentalDto.getAuthorizedDrivers().stream()
-                    .map(driverDto -> convertToAuthorizedDriver(driverDto, rental))
-                    .collect(Collectors.toList());
-            rental.setAuthorizedDrivers(authorizedDrivers);
-        }
-
-        Rental savedRental = rentalRepository.save(rental);
-        return convertToDto(savedRental);
     }
 
     public RentalDto updateRental(Long id, RentalDto rentalDto) {
+
         Rental existingRental = rentalRepository.findById(id)
                 .orElseThrow(() -> new RentalNotFoundException("Location non trouvée avec l'ID: " + id));
 
+        validateRentalData(rentalDto);
         validateRentalDates(rentalDto);
-        
+
         if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId()) ||
-            !Objects.equals(existingRental.getStartDate(), rentalDto.getStartDate()) ||
-            !Objects.equals(existingRental.getEndDate(), rentalDto.getEndDate())) {
+                !Objects.equals(existingRental.getStartDate(), rentalDto.getStartDate()) ||
+                !Objects.equals(existingRental.getEndDate(), rentalDto.getEndDate())) {
             checkVehicleAvailability(rentalDto);
         }
 
         Client client = clientRepository.findById(rentalDto.getClientId())
-                .orElseThrow(() -> new RuntimeException("Client non trouvé"));
-        
+                .orElseThrow(() -> new RuntimeException("Client non trouvé avec l'ID: " + rentalDto.getClientId()));
+
         Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
-                .orElseThrow(() -> new RuntimeException("Véhicule non trouvé"));
-        
+                .orElseThrow(() -> new RuntimeException("Véhicule non trouvé avec l'ID: " + rentalDto.getVehicleId()));
+
         User responsible = null;
         if (rentalDto.getResponsibleId() != null) {
-            responsible = userRepository.findById(rentalDto.getResponsibleId())
-                    .orElseThrow(() -> new RuntimeException("Utilisateur responsable non trouvé"));
+            responsible = userRepository.findById(rentalDto.getResponsibleId()).orElse(null);
         }
 
         existingRental.setClient(client);
@@ -130,9 +170,16 @@ public class RentalService {
         existingRental.setInternalNotes(rentalDto.getInternalNotes());
         existingRental.setCustomerRating(rentalDto.getCustomerRating());
         existingRental.setCustomerComment(rentalDto.getCustomerComment());
-        existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus()));
-        existingRental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus()));
-        existingRental.setTotalAmount(calculateTotalAmount(rentalDto));
+
+        if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
+            existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+        }
+
+        if (rentalDto.getPaymentStatus() != null && !rentalDto.getPaymentStatus().trim().isEmpty()) {
+            existingRental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
+        }
+
+        existingRental.setTotalAmount(calculateTotalAmount(rentalDto, vehicle));
         existingRental.setRemainingAmount(rentalDto.getRemainingAmount());
         existingRental.setPaymentMethod(rentalDto.getPaymentMethod());
         existingRental.setPaymentProof(rentalDto.getPaymentProof());
@@ -140,6 +187,7 @@ public class RentalService {
         existingRental.setDepositReturned(rentalDto.getDepositReturned());
 
         Rental savedRental = rentalRepository.save(existingRental);
+
         return convertToDto(savedRental);
     }
 
@@ -163,48 +211,81 @@ public class RentalService {
     }
 
     public List<RentalDto> getRentalsByStatus(String status) {
-        return rentalRepository.findByRentalStatus(RentalStatus.valueOf(status)).stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
+        try {
+            RentalStatus rentalStatus = RentalStatus.valueOf(status.toUpperCase());
+            return rentalRepository.findByRentalStatus(rentalStatus).stream()
+                    .map(this::convertToDto)
+                    .collect(Collectors.toList());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Statut de location invalide: " + status +
+                    ". Valeurs acceptées: " + java.util.Arrays.toString(RentalStatus.values()));
+        }
+    }
+
+    private void validateRentalData(RentalDto rentalDto) {
+        if (rentalDto == null) {
+            throw new IllegalArgumentException("Les données de location sont obligatoires");
+        }
+        if (rentalDto.getClientId() == null) {
+            throw new IllegalArgumentException("L'ID du client est obligatoire");
+        }
+        if (rentalDto.getVehicleId() == null) {
+            throw new IllegalArgumentException("L'ID du véhicule est obligatoire");
+        }
+        if (rentalDto.getRentalStatus() == null || rentalDto.getRentalStatus().trim().isEmpty()) {
+            throw new IllegalArgumentException("Le statut de location est obligatoire");
+        }
+        if (rentalDto.getPaymentStatus() == null || rentalDto.getPaymentStatus().trim().isEmpty()) {
+            throw new IllegalArgumentException("Le statut de paiement est obligatoire");
+        }
     }
 
     private void validateRentalDates(RentalDto rentalDto) {
         if (rentalDto.getStartDate() == null || rentalDto.getEndDate() == null) {
             throw new InvalidRentalDatesException("Les dates de début et de fin sont obligatoires");
         }
-        
+
         if (rentalDto.getStartDate().isAfter(rentalDto.getEndDate())) {
             throw new InvalidRentalDatesException("La date de début doit être antérieure à la date de fin");
         }
-        
-        if (rentalDto.getStartDate().isBefore(LocalDateTime.now())) {
-            throw new InvalidRentalDatesException("La date de début ne peut pas être dans le passé");
+
+        LocalDateTime minimumStartTime = LocalDateTime.now().minusHours(1);
+        if (rentalDto.getStartDate().isBefore(minimumStartTime)) {
+            throw new InvalidRentalDatesException("La date de début ne peut pas être trop ancienne");
         }
     }
 
     private void checkVehicleAvailability(RentalDto rentalDto) {
         List<Rental> overlappingRentals = rentalRepository.findOverlappingRentals(
-                rentalDto.getVehicleId(), 
-                rentalDto.getStartDate(), 
+                rentalDto.getVehicleId(),
+                rentalDto.getStartDate(),
                 rentalDto.getEndDate()
         );
-        
+
         if (!overlappingRentals.isEmpty()) {
             throw new VehicleNotAvailableException("Le véhicule n'est pas disponible pour cette période");
         }
     }
 
-    private BigDecimal calculateTotalAmount(RentalDto rentalDto) {
-        if (rentalDto.getTotalAmount() != null) {
+    private BigDecimal calculateTotalAmount(RentalDto rentalDto, Vehicle vehicle) {
+
+        if (rentalDto.getTotalAmount() != null && rentalDto.getTotalAmount().compareTo(BigDecimal.ZERO) > 0) {
             return rentalDto.getTotalAmount();
         }
-        
-        long days = ChronoUnit.DAYS.between(rentalDto.getStartDate(), rentalDto.getEndDate());
-        Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
-                .orElseThrow(() -> new RuntimeException("Véhicule non trouvé"));
-        
-        return BigDecimal.valueOf(vehicle.getDailyRentalPrice()).multiply(BigDecimal.valueOf(days));
+
+        long days = ChronoUnit.DAYS.between(
+                rentalDto.getStartDate().toLocalDate(),
+                rentalDto.getEndDate().toLocalDate()
+        );
+
+        if (days == 0) {
+            days = 1;
+        }
+
+        BigDecimal dailyPrice = BigDecimal.valueOf(vehicle.getDailyRentalPrice());
+        return dailyPrice.multiply(BigDecimal.valueOf(days));
     }
+
 
     private RentalDto convertToDto(Rental rental) {
         RentalDto dto = new RentalDto();
@@ -228,7 +309,7 @@ public class RentalService {
         dto.setDepositReturned(rental.getDepositReturned());
         dto.setCreatedAt(rental.getCreatedAt());
         dto.setUpdatedAt(rental.getUpdatedAt());
-        
+
         if (rental.getClient() instanceof Individual) {
             Individual individual = (Individual) rental.getClient();
             dto.setClientName(individual.getFirstName() + " " + individual.getLastName());
@@ -240,18 +321,20 @@ public class RentalService {
             dto.setClientEmail(legalEntity.getBusinessEmail());
             dto.setClientPhone(legalEntity.getBusinessPhone());
         }
+
         dto.setVehicleBrand(rental.getVehicle().getBrand());
         dto.setVehicleModel(String.valueOf(rental.getVehicle().getModel()));
-        dto.setResponsibleName(rental.getResponsible() != null ? 
-            rental.getResponsible().getFirstName() + " " + rental.getResponsible().getLastName() : null);
-        
+
+        dto.setResponsibleName(rental.getResponsible() != null ?
+                rental.getResponsible().getFirstName() + " " + rental.getResponsible().getLastName() : null);
+
         if (rental.getAuthorizedDrivers() != null) {
             List<AuthorizedDriverDto> driverDtos = rental.getAuthorizedDrivers().stream()
                     .map(this::convertToDriverDto)
                     .collect(Collectors.toList());
             dto.setAuthorizedDrivers(driverDtos);
         }
-        
+
         return dto;
     }
 
@@ -260,7 +343,11 @@ public class RentalService {
         dto.setId(driver.getId());
         dto.setDriverName(driver.getDriverName());
         dto.setDriverLicenseNumber(driver.getDriverLicenseNumber());
-        dto.setDriverLicenseExpiryDate(driver.getDriverLicenseExpiryDate());
+
+        if (driver.getDriverLicenseExpiryDate() != null) {
+            dto.setDriverLicenseExpiryDate(driver.getDriverLicenseExpiryDate().toLocalDate());
+        }
+
         dto.setDriverPhone(driver.getDriverPhone());
         dto.setDriverEmail(driver.getDriverEmail());
         return dto;
@@ -271,9 +358,13 @@ public class RentalService {
         driver.setRental(rental);
         driver.setDriverName(driverDto.getDriverName());
         driver.setDriverLicenseNumber(driverDto.getDriverLicenseNumber());
-        driver.setDriverLicenseExpiryDate(driverDto.getDriverLicenseExpiryDate());
+
+        if (driverDto.getDriverLicenseExpiryDate() != null) {
+            driver.setDriverLicenseExpiryDate(driverDto.getDriverLicenseExpiryDate().atStartOfDay());
+        }
+
         driver.setDriverPhone(driverDto.getDriverPhone());
         driver.setDriverEmail(driverDto.getDriverEmail());
         return driver;
     }
-} 
+}

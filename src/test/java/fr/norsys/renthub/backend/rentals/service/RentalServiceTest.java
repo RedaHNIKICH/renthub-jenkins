@@ -11,6 +11,7 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
+import fr.norsys.renthub.backend.notifications.service.EmailService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -33,6 +34,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 
 @ExtendWith(MockitoExtension.class)
 class RentalServiceTest {
@@ -48,6 +51,9 @@ class RentalServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private EmailService emailService;
 
     @InjectMocks
     private RentalService rentalService;
@@ -67,14 +73,21 @@ class RentalServiceTest {
 
         client = new Individual();
         client.setId(1L);
+        client.setFirstName("John");
+        client.setLastName("Doe");
+        client.setEmail("john.doe@example.com");
 
         vehicle = new Vehicle();
         vehicle.setId(1);
         vehicle.setDailyRentalPrice(100L);
+        vehicle.setBrand("Toyota");
+        vehicle.setModel(2020L);
 
         user = new User();
         user.setId(1);
         user.setEmail("test@example.com");
+        user.setFirstName("Test");
+        user.setLastName("User");
 
         rentalDto = new RentalDto();
         rentalDto.setId(1L);
@@ -141,6 +154,7 @@ class RentalServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
         RentalDto result = rentalService.createRental(rentalDto);
 
@@ -151,6 +165,23 @@ class RentalServiceTest {
         verify(userRepository).findById(1L);
         verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
         verify(rentalRepository).save(any(Rental.class));
+        verify(emailService).sendRentalConfirmationEmail(any(Rental.class));
+    }
+
+    @Test
+    void createRental_shouldReturnRentalDto_evenWhenEmailFails() {
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList());
+        when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doThrow(new RuntimeException("Email service failed")).when(emailService).sendRentalConfirmationEmail(any(Rental.class));
+
+        RentalDto result = rentalService.createRental(rentalDto);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        verify(emailService).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -162,9 +193,10 @@ class RentalServiceTest {
             rentalService.createRental(rentalDto);
         });
 
-        assertEquals("Client non trouvé", exception.getMessage());
+        assertEquals("Client non trouvé avec l'ID: 999", exception.getMessage());
         verify(clientRepository).findById(999L);
         verify(vehicleRepository, never()).findById(any());
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -177,9 +209,10 @@ class RentalServiceTest {
             rentalService.createRental(rentalDto);
         });
 
-        assertEquals("Véhicule non trouvé", exception.getMessage());
+        assertEquals("Véhicule non trouvé avec l'ID: 999", exception.getMessage());
         verify(clientRepository).findById(1L);
         verify(vehicleRepository).findById(999L);
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -192,6 +225,7 @@ class RentalServiceTest {
 
         assertEquals("Le véhicule n'est pas disponible pour cette période", exception.getMessage());
         verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -204,6 +238,7 @@ class RentalServiceTest {
         });
 
         assertEquals("La date de début doit être antérieure à la date de fin", exception.getMessage());
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -214,7 +249,8 @@ class RentalServiceTest {
             rentalService.createRental(rentalDto);
         });
 
-        assertEquals("La date de début ne peut pas être dans le passé", exception.getMessage());
+        assertEquals("La date de début ne peut pas être trop ancienne", exception.getMessage());
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
     }
 
     @Test
@@ -248,6 +284,7 @@ class RentalServiceTest {
     @Test
     void deleteRental_shouldDeleteRental_whenIdExists() {
         when(rentalRepository.existsById(1L)).thenReturn(true);
+        doNothing().when(rentalRepository).deleteById(1L);
 
         rentalService.deleteRental(1L);
 
@@ -303,4 +340,4 @@ class RentalServiceTest {
         assertEquals(1, result.size());
         verify(rentalRepository).findByRentalStatus(RentalStatus.CONFIRMED);
     }
-} 
+}
