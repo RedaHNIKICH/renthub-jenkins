@@ -33,12 +33,8 @@ public class RentalController {
 
     @GetMapping
     public ResponseEntity<List<RentalDto>> getAllRentals() {
-        try {
-            List<RentalDto> rentals = rentalService.getAllRentals();
-            return ResponseEntity.ok(rentals);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
+        List<RentalDto> rentals = rentalService.getAllRentals();
+        return ResponseEntity.ok(rentals);
     }
 
     @GetMapping("/{id}")
@@ -48,8 +44,6 @@ public class RentalController {
             return ResponseEntity.ok(rental);
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
@@ -60,8 +54,6 @@ public class RentalController {
             return ResponseEntity.ok(rentalDetail);
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
@@ -81,13 +73,9 @@ public class RentalController {
             return ResponseEntity.badRequest().body("Vehicle not available: " + e.getMessage());
         } catch (InvalidRentalDatesException e) {
             return ResponseEntity.badRequest().body("Invalid dates: " + e.getMessage());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body("Invalid value: " + e.getMessage());
-        } catch (RuntimeException e) {
+        }
+         catch (RuntimeException e) {
             return ResponseEntity.badRequest().body("Error: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Internal server error: " + e.getMessage());
         }
     }
 
@@ -112,9 +100,6 @@ public class RentalController {
             return ResponseEntity.badRequest().body("Invalid value: " + e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body("Error: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Internal server error");
         }
     }
 
@@ -125,43 +110,24 @@ public class RentalController {
             return ResponseEntity.noContent().build();
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error during deletion");
         }
     }
 
     @GetMapping("/client/{clientId}")
     public ResponseEntity<List<RentalDto>> getRentalsByClientId(@PathVariable Long clientId) {
-        try {
-            List<RentalDto> rentals = rentalService.getRentalsByClientId(clientId);
-            return ResponseEntity.ok(rentals);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
+        List<RentalDto> rentals = rentalService.getRentalsByClientId(clientId);
+        return ResponseEntity.ok(rentals);
     }
 
     @GetMapping("/vehicle/{vehicleId}")
     public ResponseEntity<List<RentalDto>> getRentalsByVehicleId(@PathVariable Long vehicleId) {
-        try {
-            List<RentalDto> rentals = rentalService.getRentalsByVehicleId(vehicleId);
-            return ResponseEntity.ok(rentals);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
-    }
+        List<RentalDto> rentals = rentalService.getRentalsByVehicleId(vehicleId);
+        return ResponseEntity.ok(rentals);}
 
     @GetMapping("/status/{status}")
-    public ResponseEntity<?> getRentalsByStatus(@PathVariable String status) {
-        try {
-            List<RentalDto> rentals = rentalService.getRentalsByStatus(status);
-            return ResponseEntity.ok(rentals);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body("Invalid status: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Internal server error");
-        }
+    public ResponseEntity<List<RentalDto>> getRentalsByStatus(@PathVariable String status) {
+        List<RentalDto> rentals = rentalService.getRentalsByStatus(status);
+        return ResponseEntity.ok(rentals);
     }
 
     @PutMapping("/{id}/archive")
@@ -173,9 +139,6 @@ public class RentalController {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(createErrorResponse("Error while archiving: " + e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(createErrorResponse("Internal server error"));
         }
     }
 
@@ -188,50 +151,31 @@ public class RentalController {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(createErrorResponse("Error while restoring: " + e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(createErrorResponse("Internal server error"));
         }
     }
 
     @GetMapping("/archived")
     public ResponseEntity<List<RentalDto>> getArchivedRentals() {
-        try {
-            List<RentalDto> archivedRentals = rentalService.getArchivedRentals();
-            return ResponseEntity.ok(archivedRentals);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
+        List<RentalDto> archivedRentals = rentalService.getArchivedRentals();
+        return ResponseEntity.ok(archivedRentals);
     }
 
     @GetMapping("/current")
     public ResponseEntity<List<RentalDto>> getCurrentRentals() {
-        try {
-            List<RentalDto> currentRentals = rentalService.getCurrentRentals();
-            return ResponseEntity.ok(currentRentals);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
+        List<RentalDto> currentRentals = rentalService.getCurrentRentals();
+        return ResponseEntity.ok(currentRentals);
     }
 
     @GetMapping("/archived/count")
     public ResponseEntity<Long> getArchivedRentalsCount() {
-        try {
-            Long count = rentalService.getArchivedRentalsCount();
-            return ResponseEntity.ok(count);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(0L);
-        }
+        Long count = rentalService.getArchivedRentalsCount();
+        return ResponseEntity.ok(count);
     }
 
     @GetMapping("/current/count")
     public ResponseEntity<Long> getCurrentRentalsCount() {
-        try {
-            Long count = rentalService.getCurrentRentalsCount();
-            return ResponseEntity.ok(count);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(0L);
-        }
+        Long count = rentalService.getCurrentRentalsCount();
+        return ResponseEntity.ok(count);
     }
 
     private String validateRentalDto(RentalDto rentalDto) {
