@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface RentalRepository extends JpaRepository<Rental, Long> {
@@ -26,4 +27,10 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
     
     @Query("SELECT r FROM Rental r WHERE r.vehicle.id = :vehicleId AND r.startDate <= :endDate AND r.endDate >= :startDate")
     List<Rental> findOverlappingRentals(@Param("vehicleId") Long vehicleId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    
+    List<Rental> findByIsArchivedTrue();
+    List<Rental> findByIsArchivedFalse();
+    long countByIsArchivedFalse();
+    long countByIsArchivedTrue();
+    Optional<Rental> findByIdAndIsArchivedTrue(Long id);
 } 
