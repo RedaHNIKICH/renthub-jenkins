@@ -5,6 +5,7 @@ import fr.norsys.renthub.backend.notifications.exceptions.ClientDataException;
 import fr.norsys.renthub.backend.notifications.exceptions.EmailSendingException;
 import fr.norsys.renthub.backend.notifications.exceptions.TemplateProcessingException;
 import fr.norsys.renthub.backend.notifications.exceptions.EmailConfigurationException;
+import fr.norsys.renthub.backend.rentals.enums.PaymentMethod;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.model.LegalEntity;
@@ -169,7 +170,7 @@ public class EmailService {
         }
     }
 
-    private String getPaymentMethodLabel(fr.norsys.renthub.backend.rentals.enums.PaymentMethod paymentMethod) {
+    private String getPaymentMethodLabel(PaymentMethod paymentMethod) {
         if (paymentMethod == null) {
             return "Not specified";
         }
