@@ -22,9 +22,12 @@ import fr.norsys.renthub.backend.notifications.service.EmailService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
+import fr.norsys.renthub.backend.notifications.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,6 +40,7 @@ import fr.norsys.renthub.backend.auth.dtos.UserDto;
 
 @Service
 @Transactional
+@Slf4j
 public class RentalService {
 
     @Autowired
@@ -287,6 +291,25 @@ public class RentalService {
         return convertToDetailDto(rental);
     }
 
+    public RentalDto cancelRental(Long rentalId, String cancellationReason) {
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+        if (rental.getRentalStatus() != RentalStatus.CONFIRMED &&
+                rental.getRentalStatus() != RentalStatus.IN_PROGRESS &&
+                rental.getRentalStatus() != RentalStatus.OVERDUE) {
+            throw new RentalCancellationException("Only confirmed, in-progress, or overdue rentals can be cancelled");
+        }
+        if (cancellationReason == null || cancellationReason.trim().isEmpty()) {
+            throw new RentalCancellationException("Cancellation reason is required");
+        }
+        rental.setRentalStatus(RentalStatus.CANCELLED);
+        rental.setCancellationReason(cancellationReason);
+        Rental savedRental = rentalRepository.save(rental);
+        RentalDto rentalDto = convertToDto(savedRental);
+        emailService.sendCancellationEmail(rentalDto, cancellationReason);
+        return rentalDto;
+    }
+
     private void validateRentalDates(RentalDto rentalDto) {
         if (rentalDto.getStartDate() == null || rentalDto.getEndDate() == null) {
             throw new InvalidRentalDatesException("Start date and end date are required");
@@ -411,6 +434,7 @@ public class RentalService {
         dto.setPaymentProof(rental.getPaymentProof());
         dto.setDepositAmount(rental.getDepositAmount());
         dto.setDepositReturned(rental.getDepositReturned());
+        dto.setCancellationReason(rental.getCancellationReason());
         dto.setCreatedAt(rental.getCreatedAt());
         dto.setUpdatedAt(rental.getUpdatedAt());
 

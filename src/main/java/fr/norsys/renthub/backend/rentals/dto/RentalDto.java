@@ -68,6 +68,7 @@ public class RentalDto {
     private BigDecimal depositReturned;
 
     @Valid
+    private String cancellationReason;
     private List<AuthorizedDriverDto> authorizedDrivers;
 
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)

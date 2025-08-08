@@ -95,6 +95,9 @@ public class Rental {
     @Column(name = "deposit_returned", precision = 10, scale = 2)
     private BigDecimal depositReturned;
 
+    @Column(name = "cancellation_reason", columnDefinition = "TEXT")
+    private String cancellationReason;
+
     @OneToMany(mappedBy = "rental", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<AuthorizedDriver> authorizedDrivers;
 
