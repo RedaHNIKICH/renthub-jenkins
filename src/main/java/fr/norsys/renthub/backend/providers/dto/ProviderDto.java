@@ -23,5 +23,5 @@ public class ProviderDto {
     private String phone;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    private Boolean isArchived;
+
 }

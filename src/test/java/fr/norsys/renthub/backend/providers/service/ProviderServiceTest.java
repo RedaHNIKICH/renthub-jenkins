@@ -62,7 +62,6 @@ class ProviderServiceTest {
                 .address("Sidi Ghanem Industrial Zone")
                 .email("contact@atlasgarage.ma")
                 .phone("+212661234567")
-                .isArchived(false)
                 .build();
     }
 
@@ -217,7 +216,7 @@ class ProviderServiceTest {
     @DisplayName("Should get all providers successfully")
     void shouldGetAllProvidersSuccessfully() {
         List<Provider> providers = Arrays.asList(provider);
-        when(providerRepository.findByIsArchivedFalse()).thenReturn(providers);
+        when(providerRepository.findAll()).thenReturn(providers);
         when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
 
         List<ProviderDto> result = providerService.getAllProviders();
@@ -226,22 +225,21 @@ class ProviderServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
 
-        verify(providerRepository, times(1)).findByIsArchivedFalse();
+        verify(providerRepository, times(1)).findAll();
         verify(modelMapper, times(1)).map(provider, ProviderDto.class);
     }
-
 
     @Test
     @DisplayName("Should return empty list when no providers exist")
     void shouldReturnEmptyListWhenNoProvidersExist() {
-        when(providerRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList());
+        when(providerRepository.findAll()).thenReturn(Arrays.asList());
 
         List<ProviderDto> result = providerService.getAllProviders();
 
         assertThat(result).isNotNull();
         assertThat(result).isEmpty();
 
-        verify(providerRepository, times(1)).findByIsArchivedFalse();
+        verify(providerRepository, times(1)).findAll();
         verify(modelMapper, never()).map(any(), any());
     }
 
@@ -283,89 +281,17 @@ class ProviderServiceTest {
         verify(providerRepository, never()).save(any());
     }
 
-    @Test
-    @DisplayName("Should restore provider successfully")
-    void shouldRestoreProviderSuccessfully() {
-        Provider archivedProvider = Provider.builder()
-                .id(1L)
-                .name("Atlas Garage")
-                .address("Sidi Ghanem Industrial Zone")
-                .email("contact@atlasgarage.ma")
-                .phone("+212661234567")
-                .isArchived(true)
-                .build();
-
-        when(providerRepository.findByIdAndIsArchivedTrue(1L)).thenReturn(Optional.of(archivedProvider));
-        when(providerRepository.save(archivedProvider)).thenReturn(archivedProvider);
-        when(modelMapper.map(archivedProvider, ProviderDto.class)).thenReturn(providerDto);
-
-        ProviderDto result = providerService.restoreProvider(1L);
-
-        assertThat(result).isNotNull();
-        assertThat(archivedProvider.getIsArchived()).isFalse();
-        verify(providerRepository, times(1)).findByIdAndIsArchivedTrue(1L);
-        verify(providerRepository, times(1)).save(archivedProvider);
-    }
 
     @Test
-    @DisplayName("Should get archived providers successfully")
-    void shouldGetArchivedProvidersSuccessfully() {
-        Provider archivedProvider = Provider.builder()
-                .id(1L)
-                .name("Atlas Garage")
-                .address("Sidi Ghanem Industrial Zone")
-                .email("contact@atlasgarage.ma")
-                .phone("+212661234567")
-                .isArchived(true)
-                .build();
+    @DisplayName("Should handle null provider ID")
+    void shouldHandleNullProviderId() {
+        when(providerRepository.findById(null)).thenReturn(Optional.empty());
 
-        List<Provider> archivedProviders = Arrays.asList(archivedProvider);
-        when(providerRepository.findByIsArchivedTrue()).thenReturn(archivedProviders);
-        when(modelMapper.map(archivedProvider, ProviderDto.class)).thenReturn(providerDto);
+        assertThatThrownBy(() -> providerService.getProviderById(null))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider with ID null not found");
 
-        List<ProviderDto> result = providerService.getArchivedProviders();
-
-        assertThat(result).isNotNull();
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
-        verify(providerRepository, times(1)).findByIsArchivedTrue();
+        verify(providerRepository, times(1)).findById(null);
+        verify(modelMapper, never()).map(any(), any());
     }
-
-    @Test
-    @DisplayName("Should get current providers successfully")
-    void shouldGetCurrentProvidersSuccessfully() {
-        List<Provider> currentProviders = Arrays.asList(provider);
-        when(providerRepository.findByIsArchivedFalse()).thenReturn(currentProviders);
-        when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
-
-        List<ProviderDto> result = providerService.getCurrentProviders();
-
-        assertThat(result).isNotNull();
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
-        verify(providerRepository, times(1)).findByIsArchivedFalse();
-    }
-
-    @Test
-    @DisplayName("Should get archived providers count")
-    void shouldGetArchivedProvidersCount() {
-        when(providerRepository.countByIsArchivedTrue()).thenReturn(5L);
-
-        Long result = providerService.getArchivedProvidersCount();
-
-        assertThat(result).isEqualTo(5L);
-        verify(providerRepository, times(1)).countByIsArchivedTrue();
-    }
-
-    @Test
-    @DisplayName("Should get current providers count")
-    void shouldGetCurrentProvidersCount() {
-        when(providerRepository.countByIsArchivedFalse()).thenReturn(10L);
-
-        Long result = providerService.getCurrentProvidersCount();
-
-        assertThat(result).isEqualTo(10L);
-        verify(providerRepository, times(1)).countByIsArchivedFalse();
-    }
-
 }

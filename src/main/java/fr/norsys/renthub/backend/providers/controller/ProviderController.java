@@ -40,6 +40,13 @@ public class ProviderController {
         return ResponseEntity.ok(providers);
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
+        ProviderDto provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
+    }
+
     @GetMapping("/check-email")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
@@ -66,55 +73,6 @@ public class ProviderController {
             return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
         }
     }
-
-    @PutMapping("/{id}/restore")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> restoreProvider(@PathVariable Long id) {
-        try {
-            ProviderDto restoredProvider = providerService.restoreProvider(id);
-            return ResponseEntity.ok().body(Map.of("message", "Provider restored successfully", "success", true, "provider", restoredProvider));
-        } catch (ProviderNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
-        }
-    }
-
-    @GetMapping("/archived")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<ProviderDto>> getArchivedProviders() {
-        List<ProviderDto> archivedProviders = providerService.getArchivedProviders();
-        return ResponseEntity.ok(archivedProviders);
-    }
-
-    @GetMapping("/current")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<ProviderDto>> getCurrentProviders() {
-        List<ProviderDto> currentProviders = providerService.getCurrentProviders();
-        return ResponseEntity.ok(currentProviders);
-    }
-
-    @GetMapping("/archived/count")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Long> getArchivedProvidersCount() {
-        Long count = providerService.getArchivedProvidersCount();
-        return ResponseEntity.ok(count);
-    }
-
-    @GetMapping("/current/count")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Long> getCurrentProvidersCount() {
-        Long count = providerService.getCurrentProvidersCount();
-        return ResponseEntity.ok(count);
-    }
-
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
-        ProviderDto provider = providerService.getProviderById(id);
-        return ResponseEntity.ok(provider);
-    }
-
     @PutMapping("/update/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {

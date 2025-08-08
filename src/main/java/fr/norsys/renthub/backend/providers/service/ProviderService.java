@@ -44,7 +44,7 @@ public class ProviderService {
     }
 
     public List<ProviderDto> getAllProviders() {
-        List<Provider> providers = providerRepository.findByIsArchivedFalse();
+        List<Provider> providers = providerRepository.findAll();
         return providers.stream()
                 .map(provider -> modelMapper.map(provider, ProviderDto.class))
                 .collect(Collectors.toList());
@@ -61,36 +61,6 @@ public class ProviderService {
                 .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID " + providerId));
         provider.setIsArchived(true);
         providerRepository.save(provider);
-    }
-
-    public ProviderDto restoreProvider(Long providerId) {
-        Provider provider = providerRepository.findByIdAndIsArchivedTrue(providerId)
-                .orElseThrow(() -> new ProviderNotFoundException("Archived provider not found with ID " + providerId));
-        provider.setIsArchived(false);
-        Provider savedProvider = providerRepository.save(provider);
-        return modelMapper.map(savedProvider, ProviderDto.class);
-    }
-
-    public List<ProviderDto> getArchivedProviders() {
-        List<Provider> archivedProviders = providerRepository.findByIsArchivedTrue();
-        return archivedProviders.stream()
-                .map(provider -> modelMapper.map(provider, ProviderDto.class))
-                .collect(Collectors.toList());
-    }
-
-    public List<ProviderDto> getCurrentProviders() {
-        List<Provider> currentProviders = providerRepository.findByIsArchivedFalse();
-        return currentProviders.stream()
-                .map(provider -> modelMapper.map(provider, ProviderDto.class))
-                .collect(Collectors.toList());
-    }
-
-    public Long getArchivedProvidersCount() {
-        return providerRepository.countByIsArchivedTrue();
-    }
-
-    public Long getCurrentProvidersCount() {
-        return providerRepository.countByIsArchivedFalse();
     }
 
     public ProviderDto updateProvider(Long id, ProviderDto providerDto) {
