@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -126,6 +126,16 @@ public class RentalController {
     public ResponseEntity<List<RentalDto>> getRentalsByStatus(@PathVariable String status) {
         List<RentalDto> rentals = rentalService.getRentalsByStatus(status);
         return ResponseEntity.ok(rentals);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<?> cancelRental(@PathVariable Long id, @RequestBody RentalDto rentalDto) {
+        RentalDto cancelledRental = rentalService.cancelRental(id, rentalDto.getCancellationReason());
+        return ResponseEntity.ok(Map.of(
+                "message", "Rental cancelled successfully.",
+                "success", true,
+                "rental", cancelledRental
+        ));
     }
 
     @PutMapping("/{id}/archive")
