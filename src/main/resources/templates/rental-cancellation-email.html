@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title th:text="${emailTitle}">Confirmation d'annulation</title>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f4f4f4;
+    }
+    .email-container {
+      background-color: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 3px solid #020202;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .logo {
+      font-size: 28px;
+      font-weight: bold;
+      color: #020202;
+      margin-bottom: 10px;
+    }
+    .greeting {
+      font-size: 18px;
+      margin-bottom: 20px;
+      color: #2c3e50;
+    }
+    .section {
+      margin-bottom: 25px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2c3e50;
+      margin-bottom: 15px;
+      border-left: 4px solid #020202;
+      padding-left: 15px;
+    }
+    .info-grid {
+      display: table;
+      width: 100%;
+    }
+    .info-row {
+      display: table-row;
+    }
+    .info-label {
+      display: table-cell;
+      font-weight: bold;
+      padding: 8px 15px 8px 0;
+      vertical-align: top;
+      color: #555;
+      width: 40%;
+    }
+    .info-value {
+      display: table-cell;
+      padding: 8px 0;
+      vertical-align: top;
+    }
+    .highlight {
+      background-color: #ffeee8;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 15px 0;
+      border-left: 4px solid #e74c3c;
+    }
+    .cancellation-notice {
+      background-color: #f8d7da;
+      color: #721c24;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 15px 0;
+      border-left: 4px solid #dc3545;
+      text-align: center;
+      font-weight: bold;
+    }
+    .contact-info {
+      background-color: #d1ecf1;
+      padding: 15px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .contact-item {
+      margin: 5px 0;
+      font-weight: bold;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #dee2e6;
+      color: #6c757d;
+    }
+    .signature {
+      margin-top: 20px;
+      font-style: italic;
+      color: #020202;
+    }
+    @media only screen and (max-width: 600px) {
+      .info-grid {
+        display: block;
+      }
+      .info-row {
+        display: block;
+        margin-bottom: 10px;
+      }
+      .info-label {
+        display: block;
+        width: 100%;
+      }
+      .info-value {
+        display: block;
+        margin-left: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="email-container">
+  <div class="header">
+    <div class="logo" th:text="${agencyName}">RentHub</div>
+    <div style="color: #6c757d;" th:text="${emailTitle}">Confirmation d'annulation</div>
+  </div>
+
+  <div class="greeting">
+    <strong><span th:text="${greetingText}">Bonjour</span> <span th:text="${clientName}">Client</span>,</strong>
+  </div>
+
+  <div class="cancellation-notice" th:text="${cancellationNoticeText}">
+    ❌ RÉSERVATION ANNULÉE
+  </div>
+
+  <p th:text="${confirmationMessage}">Nous vous confirmons que votre réservation a été annulée selon votre demande.</p>
+
+  <div class="section">
+    <div class="section-title" th:text="${reservationDetailsTitle}">Détails de la réservation annulée</div>
+    <div class="info-grid">
+      <div class="info-row">
+        <div class="info-label" th:text="${clientNameLabel}">Nom du client :</div>
+        <div class="info-value" th:text="${clientName}">Nom Client</div>
+      </div>
+      <div class="info-row">
+        <div class="info-label" th:text="${vehicleLabel}">Véhicule :</div>
+        <div class="info-value">
+          <span th:text="${vehicleBrand}">Marque</span> /
+          <span th:text="${vehicleModel}">Modèle</span>
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="info-label" th:text="${startDateLabel}">Date de début :</div>
+        <div class="info-value" th:text="${startDate}">01/01/2024</div>
+      </div>
+      <div class="info-row">
+        <div class="info-label" th:text="${endDateLabel}">Date de fin :</div>
+        <div class="info-value" th:text="${endDate}">03/01/2024</div>
+      </div>
+      <div class="info-row">
+        <div class="info-label" th:text="${cancellationReasonLabel}">Raison d'annulation :</div>
+        <div class="info-value" th:text="${cancellationReason}">Changement de plans</div>
+      </div>
+      <div class="info-row" th:if="${cancellationDate}">
+        <div class="info-label" th:text="${cancellationDateLabel}">Date d'annulation :</div>
+        <div class="info-value" th:text="${cancellationDate}">28/12/2023</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" th:if="${refundInfo}">
+    <div class="section-title" th:text="${refundInfoTitle}">Informations de remboursement</div>
+    <div class="highlight">
+      <div class="info-grid">
+        <div class="info-row" th:if="${refundAmount}">
+          <div class="info-label" th:text="${refundAmountLabel}">Montant remboursé :</div>
+          <div class="info-value">
+            <span th:text="${refundAmount}">300.00</span> <span th:text="${currency}">DHS</span>
+          </div>
+        </div>
+        <div class="info-row" th:if="${refundMethod}">
+          <div class="info-label" th:text="${refundMethodLabel}">Mode de remboursement :</div>
+          <div class="info-value" th:text="${refundMethod}">Carte bancaire</div>
+        </div>
+        <div class="info-row" th:if="${refundDelay}">
+          <div class="info-label" th:text="${refundDelayLabel}">Délai de traitement :</div>
+          <div class="info-value" th:text="${refundDelay}">3-5 jours ouvrables</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title" th:text="${assistanceTitle}">Besoin d'une assistance ?</div>
+    <p th:text="${assistanceMessage}">Notre équipe reste à votre disposition pour répondre à toutes vos questions concernant cette annulation ou pour vous aider avec une nouvelle réservation.</p>
+    <div class="contact-info">
+      <div class="contact-item">
+        <span th:text="${phoneLabel}">📞 Tél :</span> <span th:text="${agencyPhone}">+212 5XX XX XX XX</span>
+      </div>
+      <div class="contact-item">
+        <span th:text="${emailLabel}">✉ Email :</span> <span th:text="${agencyEmail}">contact@renthub.com</span>
+      </div>
+    </div>
+  </div>
+
+  <p th:text="${hopeToSeeYouMessage}">Nous espérons vous revoir prochainement. Pour toute demande supplémentaire, n'hésitez pas à nous contacter.</p>
+
+  <div class="signature">
+    <span th:text="${signatureText}">Cordialement,</span><br>
+    <strong><span th:text="${teamText}">L'équipe</span> <span th:text="${agencyName}">RentHub</span></strong>
+  </div>
+
+  <div class="footer">
+    <small>
+      <span th:text="${footerMessage}">Cet email a été envoyé automatiquement, merci de ne pas y répondre.</span><br>
+      <span th:text="${footerContactMessage}">Pour toute question, contactez-nous aux coordonnées mentionnées ci-dessus.</span>
+    </small>
+  </div>
+</div>
+</body>
+</html>
