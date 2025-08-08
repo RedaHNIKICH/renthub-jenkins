@@ -15,8 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
+import java.util.Map;
+import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 
 @RestController
 @RequestMapping("/v1/api/provider")
@@ -60,6 +61,18 @@ public class ProviderController {
         return ResponseEntity.ok(exists);
     }
 
+    @PutMapping("/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> archiveProvider(@PathVariable Long id) {
+        try {
+            providerService.archiveProvider(id);
+            return ResponseEntity.ok().body(Map.of("message", "Provider archived successfully", "success", true));
+        } catch (ProviderNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
+        }
+    }
     @PutMapping("/update/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {
