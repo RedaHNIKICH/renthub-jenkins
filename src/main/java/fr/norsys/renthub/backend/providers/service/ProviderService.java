@@ -44,7 +44,7 @@ public class ProviderService {
     }
 
     public List<ProviderDto> getAllProviders() {
-        List<Provider> providers = providerRepository.findAll();
+        List<Provider> providers = providerRepository.findByIsArchivedFalse();
         return providers.stream()
                 .map(provider -> modelMapper.map(provider, ProviderDto.class))
                 .collect(Collectors.toList());

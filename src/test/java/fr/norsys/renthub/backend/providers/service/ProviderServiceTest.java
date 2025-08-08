@@ -216,7 +216,7 @@ class ProviderServiceTest {
     @DisplayName("Should get all providers successfully")
     void shouldGetAllProvidersSuccessfully() {
         List<Provider> providers = Arrays.asList(provider);
-        when(providerRepository.findAll()).thenReturn(providers);
+        when(providerRepository.findByIsArchivedFalse()).thenReturn(providers);
         when(modelMapper.map(provider, ProviderDto.class)).thenReturn(providerDto);
 
         List<ProviderDto> result = providerService.getAllProviders();
@@ -225,21 +225,21 @@ class ProviderServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("Atlas Garage");
 
-        verify(providerRepository, times(1)).findAll();
+        verify(providerRepository, times(1)).findByIsArchivedFalse();
         verify(modelMapper, times(1)).map(provider, ProviderDto.class);
     }
 
     @Test
     @DisplayName("Should return empty list when no providers exist")
     void shouldReturnEmptyListWhenNoProvidersExist() {
-        when(providerRepository.findAll()).thenReturn(Arrays.asList());
+        when(providerRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList());
 
         List<ProviderDto> result = providerService.getAllProviders();
 
         assertThat(result).isNotNull();
         assertThat(result).isEmpty();
 
-        verify(providerRepository, times(1)).findAll();
+        verify(providerRepository, times(1)).findByIsArchivedFalse();
         verify(modelMapper, never()).map(any(), any());
     }
 

@@ -11,5 +11,5 @@ import java.util.Optional;
 public interface ProviderRepository extends JpaRepository<Provider, Long> {
     boolean existsByEmail(String email);
     boolean existsByPhone(String phone);
-
+    List<Provider> findByIsArchivedFalse();
 }
