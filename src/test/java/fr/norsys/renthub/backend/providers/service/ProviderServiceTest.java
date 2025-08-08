@@ -226,4 +226,46 @@ class ProviderServiceTest {
         verify(providerRepository, times(1)).findAll();
         verify(modelMapper, times(1)).map(provider, ProviderDto.class);
     }
+
+    @Test
+    @DisplayName("Should return empty list when no providers exist")
+    void shouldReturnEmptyListWhenNoProvidersExist() {
+        when(providerRepository.findAll()).thenReturn(Arrays.asList());
+
+        List<ProviderDto> result = providerService.getAllProviders();
+
+        assertThat(result).isNotNull();
+        assertThat(result).isEmpty();
+
+        verify(providerRepository, times(1)).findAll();
+        verify(modelMapper, never()).map(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should handle null or empty phone")
+    void shouldHandleNullOrEmptyPhone() {
+        when(providerRepository.existsByPhone(null)).thenReturn(false);
+        when(providerRepository.existsByPhone("")).thenReturn(false);
+
+        assertThat(providerService.existsByPhone(null)).isFalse();
+        assertThat(providerService.existsByPhone("")).isFalse();
+
+        verify(providerRepository, times(1)).existsByPhone(null);
+        verify(providerRepository, times(1)).existsByPhone("");
+    }
+
+
+
+    @Test
+    @DisplayName("Should handle null provider ID")
+    void shouldHandleNullProviderId() {
+        when(providerRepository.findById(null)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> providerService.getProviderById(null))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider with ID null not found");
+
+        verify(providerRepository, times(1)).findById(null);
+        verify(modelMapper, never()).map(any(), any());
+    }
 }

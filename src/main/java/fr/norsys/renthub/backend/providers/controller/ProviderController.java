@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 
 @RestController
@@ -38,6 +39,13 @@ public class ProviderController {
         return ResponseEntity.ok(providers);
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
+        ProviderDto provider = providerService.getProviderById(id);
+        return ResponseEntity.ok(provider);
+    }
+
     @GetMapping("/check-email")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Boolean> checkEmailExists(@RequestParam String email) {
@@ -50,13 +58,6 @@ public class ProviderController {
     public ResponseEntity<Boolean> checkPhoneExists(@RequestParam String phone) {
         boolean exists = providerService.existsByPhone(phone);
         return ResponseEntity.ok(exists);
-    }
-
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    public ResponseEntity<ProviderDto> getProviderById(@PathVariable Long id) {
-        ProviderDto provider = providerService.getProviderById(id);
-        return ResponseEntity.ok(provider);
     }
 
     @PutMapping("/update/{id}")
