@@ -1,12 +1,13 @@
-
 spring:
   application:
     name: renthub-backend
+
   datasource:
     url: jdbc:postgresql://localhost:5432/renthub
     username: admin
     password: admin
     driver-class-name: org.postgresql.Driver
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -14,11 +15,13 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     defer-datasource-initialization: false
+
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8081/realms/renthub
+
   rabbitmq:
     host: localhost
     port: 5672
@@ -26,10 +29,43 @@ spring:
     password: guest
     virtual-host: /
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: renthubnorsys@gmail.com
+    password: grpv bgvb odmr anpk
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            trust: smtp.gmail.com
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+        transport:
+          protocol: smtp
+        debug: true
+
+  thymeleaf:
+    mode: HTML
+    encoding: UTF-8
+    cache: false
+    template-resolver-order: 1
+    suffix: .html
+    prefix: classpath:/templates/
+
 logging:
   level:
     fr.norsys.renthub.backend: DEBUG
-    org.springframework.web: DEBUG
+    org.springframework.mail: DEBUG
+    fr.norsys.renthub.backend.notifications.service.EmailService: DEBUG
+    org.springframework.mail.javamail: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
 
 keycloak:
   realm: renthub
@@ -41,3 +77,33 @@ keycloak:
   admin:
     username: admin
     password: admin
+
+app:
+  mail:
+    from: renthubnorsys@gmail.com
+    enabled: true
+  agency:
+    name: RentHub
+    phone: +212 522 XX XX XX
+    email: renthubnorsys@gmail.com
+    address: Agence RentHub - Casablanca, Maroc
+    website: https://www.renthub.ma
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized

@@ -13,13 +13,15 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 @RestController
 @RequestMapping("/v1/api/rental")
@@ -56,10 +58,16 @@ public class RentalController {
     }
 
     @PostMapping
-    public ResponseEntity<?> createRental(@RequestBody RentalDto rentalDto) {
+    public ResponseEntity<?> createRental(@Valid @RequestBody RentalDto rentalDto) {
         try {
+            String validationError = validateRentalDto(rentalDto);
+            if (validationError != null) {
+                return ResponseEntity.badRequest().body(validationError);
+            }
+
             RentalDto createdRental = rentalService.createRental(rentalDto);
             return ResponseEntity.status(HttpStatus.CREATED).body(createdRental);
+
         } catch (VehicleNotAvailableException e) {
             return ResponseEntity.badRequest().body("Vehicle not available: " + e.getMessage());
         } catch (InvalidRentalDatesException e) {
@@ -72,16 +80,23 @@ public class RentalController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateRental(@PathVariable Long id, @RequestBody RentalDto rentalDto) {
         try {
+            String validationError = validateRentalDtoForUpdate(rentalDto);
+            if (validationError != null) {
+                return ResponseEntity.badRequest().body(validationError);
+            }
+
             RentalDto updatedRental = rentalService.updateRental(id, rentalDto);
             return ResponseEntity.ok(updatedRental);
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (VehicleNotAvailableException e) {
-            return ResponseEntity.badRequest().body("Véhicule non disponible: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Vehicle not available: " + e.getMessage());
         } catch (InvalidRentalDatesException e) {
-            return ResponseEntity.badRequest().body("Dates invalides: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Invalid dates: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body("Invalid value: " + e.getMessage());
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("Erreur: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Error: " + e.getMessage());
         }
     }
 
@@ -117,11 +132,11 @@ public class RentalController {
     public ResponseEntity<?> archiveRental(@PathVariable Long id) {
         try {
             rentalService.archiveRental(id);
-            return ResponseEntity.ok().body(Map.of("message", "Rental archived successfully", "success", true));
+            return ResponseEntity.ok().body(createSuccessResponse("Rental archived successfully", null));
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
+            return ResponseEntity.badRequest().body(createErrorResponse("Error while archiving: " + e.getMessage()));
         }
     }
 
@@ -129,11 +144,11 @@ public class RentalController {
     public ResponseEntity<?> restoreRental(@PathVariable Long id) {
         try {
             RentalDto restoredRental = rentalService.restoreRental(id);
-            return ResponseEntity.ok().body(Map.of("message", "Rental restored successfully", "success", true, "rental", restoredRental));
+            return ResponseEntity.ok().body(createSuccessResponse("Rental restored successfully", restoredRental));
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
+            return ResponseEntity.badRequest().body(createErrorResponse("Error while restoring: " + e.getMessage()));
         }
     }
 
@@ -160,4 +175,65 @@ public class RentalController {
         Long count = rentalService.getCurrentRentalsCount();
         return ResponseEntity.ok(count);
     }
-} 
+
+    private String validateRentalDto(RentalDto rentalDto) {
+        if (rentalDto.getClientId() == null) {
+            return "Client ID is required";
+        }
+        if (rentalDto.getVehicleId() == null) {
+            return "Vehicle ID is required";
+        }
+        if (rentalDto.getStartDate() == null) {
+            return "Start date is required";
+        }
+        if (rentalDto.getEndDate() == null) {
+            return "End date is required";
+        }
+        if (rentalDto.getRentalStatus() == null || rentalDto.getRentalStatus().trim().isEmpty()) {
+            return "Rental status is required";
+        }
+        if (rentalDto.getPaymentStatus() == null || rentalDto.getPaymentStatus().trim().isEmpty()) {
+            return "Payment status is required";
+        }
+        return null;
+    }
+
+    private String validateRentalDtoForUpdate(RentalDto rentalDto) {
+        if (rentalDto.getClientId() == null) {
+            return "Client ID is required";
+        }
+        if (rentalDto.getVehicleId() == null) {
+            return "Vehicle ID is required";
+        }
+        if (rentalDto.getStartDate() == null) {
+            return "Start date is required";
+        }
+        if (rentalDto.getEndDate() == null) {
+            return "End date is required";
+        }
+        return null;
+    }
+
+    private Map<String, Object> createErrorResponse(String message) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", message);
+        response.put("timestamp", System.currentTimeMillis());
+        return response;
+    }
+
+    private Map<String, Object> createSuccessResponse(String message, Object data) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", message);
+        response.put("timestamp", System.currentTimeMillis());
+        if (data != null) {
+            if (data instanceof RentalDto) {
+                response.put("rental", data);
+            } else {
+                response.put("data", data);
+            }
+        }
+        return response;
+    }
+}

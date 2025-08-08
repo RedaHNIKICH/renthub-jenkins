@@ -46,4 +46,4 @@ public class RentalDetailDto {
     private Boolean isOverdue;
     private Long overdueDays;
     private BigDecimal overduePenalty;
-} 
+}
