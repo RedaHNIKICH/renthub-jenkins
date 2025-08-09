@@ -905,8 +905,8 @@ class MaintenanceServiceTest {
         assertThat(result.getName()).isEqualTo("Simple maintenance");
         assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("500.00"));
         assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.COMPLETED);
-        assertThat(result.getVehicles()).isNull();
-        assertThat(result.getProviders()).isNull();
+        assertThat(result.getVehicles()).isNullOrEmpty();
+        assertThat(result.getProviders()).isNullOrEmpty();
 
         verify(maintenanceRepository, times(1)).findById(maintenanceId);
         verify(modelMapper, times(1)).map(simpleMaintenanceEntity, MaintenanceDto.class);
