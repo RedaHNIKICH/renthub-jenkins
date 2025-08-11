@@ -23,7 +23,6 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
-import fr.norsys.renthub.backend.notifications.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -152,6 +151,8 @@ public class RentalService {
         Rental existingRental = rentalRepository.findById(id)
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + id));
 
+        RentalDto oldRentalDto = convertToDto(existingRental);
+
         validateRentalData(rentalDto);
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
@@ -233,6 +234,13 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
+
+        try {
+            emailService.sendRentalUpdateEmail(savedRental, oldRentalDto);
+        } catch (Exception e) {
+            log.error("Failed to send rental update email for rental ID: " + savedRental.getId(), e);
+        }
+
         return convertToDto(savedRental);
     }
 
