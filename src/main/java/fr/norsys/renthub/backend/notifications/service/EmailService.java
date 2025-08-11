@@ -276,6 +276,78 @@ public class EmailService {
         return String.format("%.2f", amount);
     }
 
+    public void sendRentalUpdateEmail(RentalDto rentalDto, RentalDto oldRentalDto) {
+        if (!emailEnabled) {
+            return;
+        }
+        
+        try {
+            String recipientEmail = rentalDto.getClientEmail();
+            
+            if (recipientEmail == null || recipientEmail.trim().isEmpty()) {
+                return;
+            }
+            
+            if (!isValidEmail(recipientEmail)) {
+                return;
+            }
+            
+            String subject = "Mise à jour de votre location – " + agencyName;
+            String content = buildUpdateEmailContent(rentalDto, oldRentalDto);
+            
+            if (content == null || content.trim().isEmpty()) {
+                return;
+            }
+            
+            sendEmail(recipientEmail, subject, content);
+            
+        } catch (EmailServiceException e) {
+        } catch (Exception e) {
+        }
+    }
+
+    private String buildUpdateEmailContent(RentalDto rentalDto, RentalDto oldRentalDto) {
+        try {
+            Context context = new Context(Locale.FRENCH);
+            
+            context.setVariable("clientName", rentalDto.getClientName());
+            context.setVariable("vehicleBrand", rentalDto.getVehicleBrand());
+            context.setVariable("vehicleModel", rentalDto.getVehicleModel()); 
+            context.setVariable("startDate", rentalDto.getStartDate().format(DATETIME_FORMATTER));
+            context.setVariable("endDate", rentalDto.getEndDate().format(DATETIME_FORMATTER));
+            
+            long duration = ChronoUnit.DAYS.between(
+                    rentalDto.getStartDate().toLocalDate(),
+                    rentalDto.getEndDate().toLocalDate()
+            );
+            if (duration == 0) duration = 1;
+            context.setVariable("duration", duration);
+            
+            BigDecimal oldTotalAmount = oldRentalDto.getTotalAmount();
+            BigDecimal newTotalAmount = rentalDto.getTotalAmount();
+            
+            BigDecimal additionalAmount = newTotalAmount.subtract(oldTotalAmount);
+            
+            BigDecimal balanceDue = additionalAmount;
+            
+            context.setVariable("additionalAmount", additionalAmount);
+            context.setVariable("newTotalAmount", newTotalAmount);
+            context.setVariable("balanceDue", balanceDue);
+            context.setVariable("hasRemainingAmount",
+                    additionalAmount.compareTo(BigDecimal.ZERO) > 0);
+            
+            context.setVariable("agencyName", agencyName);
+            context.setVariable("agencyPhone", agencyPhone);
+            context.setVariable("agencyEmail", agencyEmail);
+            context.setVariable("agencyAddress", agencyAddress);
+            
+            return templateEngine.process("rental-update-email", context);
+            
+        } catch (Exception e) {
+            throw new TemplateProcessingException("Error processing rental update email template", e);
+        }
+    }
+
     public void testEmailConfiguration() throws EmailConfigurationException {
         try {
             MimeMessage message = mailSender.createMimeMessage();
