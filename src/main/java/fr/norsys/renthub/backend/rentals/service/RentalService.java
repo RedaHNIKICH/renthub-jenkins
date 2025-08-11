@@ -19,6 +19,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
+import fr.norsys.renthub.backend.rentals.service.PaymentService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -57,6 +58,9 @@ public class RentalService {
 
     @Autowired
     private EmailService emailService;
+
+    @Autowired
+    private PaymentService paymentService;
 
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findByIsArchivedFalse().stream()
@@ -233,6 +237,10 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
+        try {
+            paymentService.recomputeRentalPaymentStatus(savedRental.getId());
+        } catch (Exception e) {
+        }
         return convertToDto(savedRental);
     }
 

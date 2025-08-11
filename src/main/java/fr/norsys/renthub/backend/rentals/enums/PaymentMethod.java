@@ -1,8 +1,8 @@
 package fr.norsys.renthub.backend.rentals.enums;
 
 public enum PaymentMethod {
-    CARD,
     CASH,
+    CARD,
     ONLINE,
     TRANSFER
 }
