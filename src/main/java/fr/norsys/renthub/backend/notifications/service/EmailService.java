@@ -327,7 +327,6 @@ public class EmailService {
         try {
             Context context = new Context(Locale.FRENCH);
             
-            // Variables simples comme dans votre méthode de confirmation
             context.setVariable("clientName", getClientName(rental));
             context.setVariable("vehicleBrand", rental.getVehicle().getBrand());
             context.setVariable("vehicleModel", rental.getVehicle().getModel());
@@ -335,7 +334,6 @@ public class EmailService {
             context.setVariable("startDate", rental.getStartDate().format(DATETIME_FORMATTER));
             context.setVariable("endDate", rental.getEndDate().format(DATETIME_FORMATTER));
             
-            // Calculer la durée comme vous le faites
             long duration = ChronoUnit.DAYS.between(
                     rental.getStartDate().toLocalDate(),
                     rental.getEndDate().toLocalDate()
@@ -343,14 +341,12 @@ public class EmailService {
             if (duration == 0) duration = 1;
             context.setVariable("duration", duration);
             
-            // Montants avec conditions simples
             context.setVariable("totalAmount", rental.getTotalAmount());
             BigDecimal remainingAmount = rental.getRemainingAmount();
             context.setVariable("remainingAmount", remainingAmount);
             context.setVariable("hasRemainingAmount",
                     remainingAmount != null && remainingAmount.compareTo(BigDecimal.ZERO) > 0);
             
-            // Variables d'agence
             context.setVariable("agencyName", agencyName);
             context.setVariable("agencyPhone", agencyPhone);
             context.setVariable("agencyEmail", agencyEmail);
