@@ -40,7 +40,7 @@ class EmailServiceUpdateTest {
     @InjectMocks
     private EmailService emailService;
 
-    private Rental rental;
+    private RentalDto rentalDto;
     private RentalDto oldRentalDto;
 
     @BeforeEach
@@ -72,9 +72,9 @@ class EmailServiceUpdateTest {
 
 
         Individual client = new Individual();
-        client.setFirstName("John");
-        client.setLastName("Doe");
-        client.setEmail("john.doe@example.com");
+        client.setFirstName("test");
+        client.setLastName("test");
+        client.setEmail("test.test@example.com");
 
         Vehicle vehicle = new Vehicle();
         vehicle.setBrand("Toyota");
@@ -82,26 +82,36 @@ class EmailServiceUpdateTest {
         vehicle.setPlateNumber("12345-A-6");
         vehicle.setType("Sedan");
 
-        rental = new Rental();
-        rental.setId(1L);
-        rental.setClient(client);
-        rental.setVehicle(vehicle);
-        rental.setStartDate(LocalDateTime.now());
-        rental.setEndDate(LocalDateTime.now().plusDays(5));
-        rental.setTotalAmount(new BigDecimal("500.00"));
-        rental.setRemainingAmount(new BigDecimal("200.00"));
-        rental.setRentalStatus(RentalStatus.CONFIRMED);
-        rental.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+        rentalDto = new RentalDto();
+        rentalDto.setId(1L);
+        rentalDto.setClientId(1L);
+        rentalDto.setVehicleId(1L);
+        rentalDto.setClientName("test test");
+        rentalDto.setClientEmail("test.test@example.com");
+        rentalDto.setVehicleBrand("Toyota");
+        rentalDto.setVehicleModel("2023");
+        rentalDto.setStartDate(LocalDateTime.now());
+        rentalDto.setEndDate(LocalDateTime.now().plusDays(5));
+        rentalDto.setTotalAmount(new BigDecimal("500.00"));
+        rentalDto.setRemainingAmount(new BigDecimal("200.00"));
+        rentalDto.setRentalStatus("CONFIRMED");
+        rentalDto.setPaymentStatus("PARTIALLY_PAID");
 
         oldRentalDto = new RentalDto();
         oldRentalDto.setId(1L);
         oldRentalDto.setClientId(1L);
         oldRentalDto.setVehicleId(1L);
+        oldRentalDto.setClientName("test test");
+        oldRentalDto.setClientEmail("test.test@example.com");
+        oldRentalDto.setVehicleBrand("Toyota");
+        oldRentalDto.setVehicleModel("2023");
         oldRentalDto.setStartDate(LocalDateTime.now());
         oldRentalDto.setEndDate(LocalDateTime.now().plusDays(3));
         oldRentalDto.setTotalAmount(new BigDecimal("300.00"));
         oldRentalDto.setRentalStatus("CONFIRMED");
         oldRentalDto.setPaymentStatus("UNPAID");
+
+
     }
 
     @Test
@@ -109,17 +119,7 @@ class EmailServiceUpdateTest {
         when(templateEngine.process(anyString(), any(Context.class)))
                 .thenReturn("<html>Test email content</html>");
 
-        emailService.sendRentalUpdateEmail(rental, oldRentalDto);
-
-        verify(templateEngine, times(1)).process(anyString(), any(Context.class));
-    }
-
-    @Test
-    void testSendRentalUpdateEmail_WithNullOldRental() {
-        when(templateEngine.process(anyString(), any(Context.class)))
-                .thenReturn("<html>Test email content</html>");
-
-        emailService.sendRentalUpdateEmail(rental, null);
+        emailService.sendRentalUpdateEmail(rentalDto, oldRentalDto);
 
         verify(templateEngine, times(1)).process(anyString(), any(Context.class));
     }

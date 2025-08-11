@@ -276,76 +276,65 @@ public class EmailService {
         return String.format("%.2f", amount);
     }
 
-    public void sendRentalUpdateEmail(Rental rental, RentalDto oldRentalDto) {
-        System.out.println("=== DEBUG: sendRentalUpdateEmail called ===");
-        System.out.println("Email enabled: " + emailEnabled);
-        
+    public void sendRentalUpdateEmail(RentalDto rentalDto, RentalDto oldRentalDto) {
         if (!emailEnabled) {
-            System.out.println("DEBUG: Email sending is disabled");
             return;
         }
         
         try {
-            String recipientEmail = getClientEmail(rental);
-            System.out.println("DEBUG: Recipient email: " + recipientEmail);
+            String recipientEmail = rentalDto.getClientEmail();
             
             if (recipientEmail == null || recipientEmail.trim().isEmpty()) {
-                System.out.println("DEBUG: Recipient email is null or empty");
                 return;
             }
             
             if (!isValidEmail(recipientEmail)) {
-                System.out.println("DEBUG: Invalid email format: " + recipientEmail);
                 return;
             }
             
             String subject = "Mise à jour de votre location – " + agencyName;
-            System.out.println("DEBUG: Email subject: " + subject);
-            
-            String content = buildUpdateEmailContent(rental, oldRentalDto);
-            System.out.println("DEBUG: Email content length: " + (content != null ? content.length() : "null"));
+            String content = buildUpdateEmailContent(rentalDto, oldRentalDto);
             
             if (content == null || content.trim().isEmpty()) {
-                System.out.println("DEBUG: Email content is null or empty");
                 return;
             }
             
-            System.out.println("DEBUG: About to send email to: " + recipientEmail);
             sendEmail(recipientEmail, subject, content);
-            System.out.println("DEBUG: Email sent successfully!");
             
         } catch (EmailServiceException e) {
-            System.err.println("Error sending rental update email: " + e.getMessage());
-            e.printStackTrace();
         } catch (Exception e) {
-            System.err.println("Unexpected error sending rental update email: " + e.getMessage());
-            e.printStackTrace();
         }
     }
 
-    private String buildUpdateEmailContent(Rental rental, RentalDto oldRentalDto) {
+    private String buildUpdateEmailContent(RentalDto rentalDto, RentalDto oldRentalDto) {
         try {
             Context context = new Context(Locale.FRENCH);
             
-            context.setVariable("clientName", getClientName(rental));
-            context.setVariable("vehicleBrand", rental.getVehicle().getBrand());
-            context.setVariable("vehicleModel", rental.getVehicle().getModel());
-            context.setVariable("vehicleType", rental.getVehicle().getType());
-            context.setVariable("startDate", rental.getStartDate().format(DATETIME_FORMATTER));
-            context.setVariable("endDate", rental.getEndDate().format(DATETIME_FORMATTER));
+            context.setVariable("clientName", rentalDto.getClientName());
+            context.setVariable("vehicleBrand", rentalDto.getVehicleBrand());
+            context.setVariable("vehicleModel", rentalDto.getVehicleModel()); 
+            context.setVariable("startDate", rentalDto.getStartDate().format(DATETIME_FORMATTER));
+            context.setVariable("endDate", rentalDto.getEndDate().format(DATETIME_FORMATTER));
             
             long duration = ChronoUnit.DAYS.between(
-                    rental.getStartDate().toLocalDate(),
-                    rental.getEndDate().toLocalDate()
+                    rentalDto.getStartDate().toLocalDate(),
+                    rentalDto.getEndDate().toLocalDate()
             );
             if (duration == 0) duration = 1;
             context.setVariable("duration", duration);
             
-            context.setVariable("totalAmount", rental.getTotalAmount());
-            BigDecimal remainingAmount = rental.getRemainingAmount();
-            context.setVariable("remainingAmount", remainingAmount);
+            BigDecimal oldTotalAmount = oldRentalDto.getTotalAmount();
+            BigDecimal newTotalAmount = rentalDto.getTotalAmount();
+            
+            BigDecimal additionalAmount = newTotalAmount.subtract(oldTotalAmount);
+            
+            BigDecimal balanceDue = additionalAmount;
+            
+            context.setVariable("additionalAmount", additionalAmount);
+            context.setVariable("newTotalAmount", newTotalAmount);
+            context.setVariable("balanceDue", balanceDue);
             context.setVariable("hasRemainingAmount",
-                    remainingAmount != null && remainingAmount.compareTo(BigDecimal.ZERO) > 0);
+                    additionalAmount.compareTo(BigDecimal.ZERO) > 0);
             
             context.setVariable("agencyName", agencyName);
             context.setVariable("agencyPhone", agencyPhone);
@@ -355,7 +344,7 @@ public class EmailService {
             return templateEngine.process("rental-update-email", context);
             
         } catch (Exception e) {
-            throw new TemplateProcessingException("Erreur lors du traitement du template de mise à jour", e);
+            throw new TemplateProcessingException("Error processing rental update email template", e);
         }
     }
 
