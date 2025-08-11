@@ -16,7 +16,4 @@ public interface RentalPaymentRepository extends JpaRepository<RentalPayment, Lo
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM RentalPayment p WHERE p.rental.id = :rentalId")
     BigDecimal calculateTotalPaidAmount(@Param("rentalId") Long rentalId);
-
-    @Query("SELECT COUNT(p) FROM RentalPayment p WHERE p.rental.id = :rentalId")
-    long countPaymentsByRentalId(@Param("rentalId") Long rentalId);
 }

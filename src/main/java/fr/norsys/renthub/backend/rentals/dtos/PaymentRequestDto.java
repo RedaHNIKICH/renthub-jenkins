@@ -22,8 +22,4 @@ public class PaymentRequestDto {
 
     @NotNull(message = "Payment method is required")
     private PaymentMethod paymentMethod;
-
-    private String reference;
-
-    private String note;
 }

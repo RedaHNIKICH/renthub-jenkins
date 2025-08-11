@@ -8,8 +8,7 @@ import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailExistsExcepti
 import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneExistsException;
 import fr.norsys.renthub.backend.providers.exceptions.InvalidProviderDataException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
-import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
-import fr.norsys.renthub.backend.rentals.exceptions.PaymentNotFoundException;
+// Rentals-specific exceptions handled in rentals package advice
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -183,33 +182,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(RentalNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleRentalNotFoundException(RentalNotFoundException ex, WebRequest request) {
-        log.error("Rental not found error", ex);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put(STATUS, HttpStatus.NOT_FOUND.value());
-        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
-        body.put(MESSAGE, ex.getMessage());
-        body.put("path", request.getDescription(false).replace("uri=", ""));
-        body.put(TIMESTAMP, System.currentTimeMillis());
-
-        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
-    }
-
-    @ExceptionHandler(PaymentNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> handlePaymentNotFoundException(PaymentNotFoundException ex, WebRequest request) {
-        log.error("Payment not found error", ex);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put(STATUS, HttpStatus.NOT_FOUND.value());
-        body.put("error", HttpStatus.NOT_FOUND.getReasonPhrase());
-        body.put(MESSAGE, ex.getMessage());
-        body.put("path", request.getDescription(false).replace("uri=", ""));
-        body.put(TIMESTAMP, System.currentTimeMillis());
-
-        return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
-    }
+    
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(IllegalArgumentException ex, WebRequest request) {

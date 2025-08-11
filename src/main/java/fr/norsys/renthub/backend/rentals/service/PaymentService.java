@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentRequestDto;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentResponseDto;
 import fr.norsys.renthub.backend.rentals.dtos.RentalPaymentSummaryDto;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
 import fr.norsys.renthub.backend.rentals.exceptions.PaymentNotFoundException;
 import fr.norsys.renthub.backend.rentals.model.Rental;
@@ -40,8 +41,6 @@ public class PaymentService {
                 .rental(rental)
                 .amount(paymentRequest.getAmount())
                 .paymentMethod(paymentRequest.getPaymentMethod())
-                .reference(paymentRequest.getReference())
-                .note(paymentRequest.getNote())
                 .paidAt(LocalDateTime.now())
                 .receivedBy(currentUser)
                 .build();
@@ -64,15 +63,13 @@ public class PaymentService {
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
 
         BigDecimal totalPaid = paymentRepository.calculateTotalPaidAmount(rentalId);
-        long paymentsCount = paymentRepository.countPaymentsByRentalId(rentalId);
 
         return RentalPaymentSummaryDto.builder()
                 .rentalId(rentalId)
                 .totalAmount(rental.getTotalAmount())
                 .paidAmount(totalPaid)
                 .remainingAmount(rental.getTotalAmount().subtract(totalPaid))
-                .paymentStatus(rental.getPaymentStatus().name())
-                .paymentsCount((int) paymentsCount)
+                .paymentStatus(rental.getPaymentStatus())
                 .payments(getPaymentsByRental(rentalId))
                 .build();
     }
@@ -135,14 +132,19 @@ public class PaymentService {
                 .rentalId(rental.getId())
                 .amount(payment.getAmount())
                 .paymentMethod(payment.getPaymentMethod())
-                .reference(payment.getReference())
-                .note(payment.getNote())
                 .paidAt(payment.getPaidAt())
-                .receivedBy(payment.getReceivedBy() != null ? payment.getReceivedBy().getKeycloakId() : null)
-                .totalAmount(rental.getTotalAmount())
-                .paidAmount(totalPaid)
-                .remainingAmount(remainingAmount)
-                .paymentStatus(rental.getPaymentStatus().name())
+                .receivedBy(payment.getReceivedBy() != null ? buildUserDto(payment.getReceivedBy()) : null)
+                .paymentStatus(rental.getPaymentStatus())
+                .build();
+    }
+
+    private UserDto buildUserDto(User user) {
+        return UserDto.builder()
+                .id((long) user.getId())
+                .keycloakId(user.getKeycloakId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
                 .build();
     }
 }

@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentRequestDto;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentResponseDto;
 import fr.norsys.renthub.backend.rentals.dtos.RentalPaymentSummaryDto;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 import fr.norsys.renthub.backend.rentals.enums.PaymentMethod;
 import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
 import fr.norsys.renthub.backend.rentals.exceptions.PaymentNotFoundException;
@@ -24,9 +25,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceTest {
@@ -59,8 +64,6 @@ class PaymentServiceTest {
         paymentRequest = PaymentRequestDto.builder()
                 .amount(new BigDecimal("500.00"))
                 .paymentMethod(PaymentMethod.CASH)
-                .reference("REF001")
-                .note("Test payment")
                 .build();
     }
 
@@ -82,9 +85,9 @@ class PaymentServiceTest {
         assertEquals(1L, result.getId());
         assertEquals(0, result.getAmount().compareTo(new BigDecimal("500.00")));
         assertEquals(PaymentMethod.CASH, result.getPaymentMethod());
-        assertEquals("REF001", result.getReference());
-        assertEquals("testuser", result.getReceivedBy());
-        assertEquals(PaymentStatus.PARTIALLY_PAID.name(), result.getPaymentStatus());
+        assertNotNull(result.getReceivedBy());
+        assertEquals("testuser", result.getReceivedBy().getKeycloakId());
+        assertEquals(PaymentStatus.PARTIALLY_PAID, result.getPaymentStatus());
 
         verify(paymentRepository).save(any(RentalPayment.class));
         verify(rentalRepository).save(testRental);
@@ -136,8 +139,7 @@ class PaymentServiceTest {
 
         PaymentResponseDto result = paymentService.createPayment(1L, fullPaymentRequest, testUser);
 
-        assertEquals(PaymentStatus.PAID.name(), result.getPaymentStatus());
-        assertEquals(0, result.getRemainingAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(PaymentStatus.PAID, result.getPaymentStatus());
     }
 
     @Test
@@ -199,7 +201,6 @@ class PaymentServiceTest {
     void getPaymentSummary_ShouldReturnCorrectSummary() {
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(testRental));
         when(paymentRepository.calculateTotalPaidAmount(1L)).thenReturn(new BigDecimal("600.00"));
-        when(paymentRepository.countPaymentsByRentalId(1L)).thenReturn(2L);
         when(paymentRepository.findByRentalIdOrderByPaidAtDesc(1L)).thenReturn(Arrays.asList());
 
         RentalPaymentSummaryDto result = paymentService.getPaymentSummary(1L);
@@ -208,7 +209,6 @@ class PaymentServiceTest {
         assertEquals(0, result.getTotalAmount().compareTo(new BigDecimal("1000.00")));
         assertEquals(0, result.getPaidAmount().compareTo(new BigDecimal("600.00")));
         assertEquals(0, result.getRemainingAmount().compareTo(new BigDecimal("400.00")));
-        assertEquals(2, result.getPaymentsCount());
     }
 
     @Test

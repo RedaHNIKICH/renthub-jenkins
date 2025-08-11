@@ -1,6 +1,8 @@
 package fr.norsys.renthub.backend.rentals.dtos;
 
 import fr.norsys.renthub.backend.rentals.enums.PaymentMethod;
+import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,12 +21,7 @@ public class PaymentResponseDto {
     private Long rentalId;
     private BigDecimal amount;
     private PaymentMethod paymentMethod;
-    private String reference;
-    private String note;
     private LocalDateTime paidAt;
-    private String receivedBy;
-    private BigDecimal totalAmount;
-    private BigDecimal paidAmount;
-    private BigDecimal remainingAmount;
-    private String paymentStatus;
+    private UserDto receivedBy;
+    private PaymentStatus paymentStatus;
 }

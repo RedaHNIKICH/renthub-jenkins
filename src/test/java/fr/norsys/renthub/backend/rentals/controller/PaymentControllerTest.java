@@ -5,7 +5,9 @@ import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentRequestDto;
 import fr.norsys.renthub.backend.rentals.dtos.PaymentResponseDto;
 import fr.norsys.renthub.backend.rentals.dtos.RentalPaymentSummaryDto;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
 import fr.norsys.renthub.backend.rentals.enums.PaymentMethod;
+import fr.norsys.renthub.backend.rentals.enums.PaymentStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +25,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @WebMvcTest(PaymentController.class)
@@ -48,14 +53,15 @@ class PaymentControllerTest {
                 .rentalId(1L)
                 .amount(new BigDecimal("500.00"))
                 .paymentMethod(PaymentMethod.CASH)
-                .reference("REF001")
-                .note("Test payment")
                 .paidAt(LocalDateTime.now())
-                .receivedBy("testuser")
-                .totalAmount(new BigDecimal("1000.00"))
-                .paidAmount(new BigDecimal("500.00"))
-                .remainingAmount(new BigDecimal("500.00"))
-                .paymentStatus("PARTIALLY_PAID")
+                .receivedBy(UserDto.builder()
+                        .id(1L)
+                        .keycloakId("testuser")
+                        .email("test@example.com")
+                        .firstName("Test")
+                        .lastName("User")
+                        .build())
+                .paymentStatus(PaymentStatus.PARTIALLY_PAID)
                 .build();
     }
 
@@ -65,8 +71,6 @@ class PaymentControllerTest {
         PaymentRequestDto paymentRequest = PaymentRequestDto.builder()
                 .amount(new BigDecimal("500.00"))
                 .paymentMethod(PaymentMethod.CASH)
-                .reference("REF001")
-                .note("Test payment")
                 .build();
 
         when(paymentService.createPayment(anyLong(), any(PaymentRequestDto.class), any(User.class)))
@@ -91,13 +95,8 @@ class PaymentControllerTest {
                 .rentalId(sampleResponse.getRentalId())
                 .amount(new BigDecimal("300.00"))
                 .paymentMethod(PaymentMethod.CARD)
-                .reference(sampleResponse.getReference())
-                .note(sampleResponse.getNote())
                 .paidAt(sampleResponse.getPaidAt())
                 .receivedBy(sampleResponse.getReceivedBy())
-                .totalAmount(sampleResponse.getTotalAmount())
-                .paidAmount(sampleResponse.getPaidAmount())
-                .remainingAmount(sampleResponse.getRemainingAmount())
                 .paymentStatus(sampleResponse.getPaymentStatus())
                 .build();
 
@@ -156,8 +155,7 @@ class PaymentControllerTest {
                 .totalAmount(new BigDecimal("1000.00"))
                 .paidAmount(new BigDecimal("500.00"))
                 .remainingAmount(new BigDecimal("500.00"))
-                .paymentStatus("PARTIALLY_PAID")
-                .paymentsCount(1)
+                .paymentStatus(PaymentStatus.PARTIALLY_PAID)
                 .payments(List.of(sampleResponse))
                 .build();
 
