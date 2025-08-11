@@ -6,6 +6,8 @@ import fr.norsys.renthub.backend.rentals.service.RentalService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
+import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,7 @@ class RentalControllerTest {
     private RentalDto rentalDto;
     private LocalDateTime startDate;
     private LocalDateTime endDate;
+    private StatusUpdateRequest statusUpdateRequest;
 
     @BeforeEach
     void setUp() {
@@ -64,6 +67,9 @@ class RentalControllerTest {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        statusUpdateRequest = new StatusUpdateRequest();
+        statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
     }
 
     @Test
@@ -548,5 +554,124 @@ class RentalControllerTest {
         assertNotNull(response.getBody());
         assertEquals(10L, response.getBody());
         verify(rentalService).getCurrentRentalsCount();
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnSuccessResponse_whenValidRequest() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class))).thenReturn(rentalDto);
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertTrue((Boolean) responseBody.get("success"));
+        assertEquals("Status updated successfully", responseBody.get("message"));
+        assertNotNull(responseBody.get("rental"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnNotFound_whenRentalDoesNotExist() {
+        when(rentalService.updateRentalStatus(eq(999L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(999L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Rental not found with ID: 999", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(999L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnBadRequest_whenCancellationTooLate() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Cancellation allowed only 48 hours before start date"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Cancellation allowed only 48 hours before start date", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnBadRequest_whenInvalidTransition() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnBadRequest_whenOverdueTransitionInvalid() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Cannot transition OVERDUE to IN_PROGRESS after end date has passed"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Cannot transition OVERDUE to IN_PROGRESS after end date has passed", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnBadRequest_whenStatusChangeNotAllowed() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Status change not allowed from COMPLETED"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Status change not allowed from COMPLETED", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
+    }
+
+    @Test
+    void updateRentalStatus_shouldReturnBadRequest_whenGenericRuntimeException() {
+        when(rentalService.updateRentalStatus(eq(1L), any(StatusUpdateRequest.class)))
+                .thenThrow(new RuntimeException("Unexpected error during status update"));
+
+        ResponseEntity<?> response = rentalController.updateRentalStatus(1L, statusUpdateRequest);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Unexpected error during status update", responseBody.get("message"));
+        verify(rentalService).updateRentalStatus(1L, statusUpdateRequest);
     }
 }

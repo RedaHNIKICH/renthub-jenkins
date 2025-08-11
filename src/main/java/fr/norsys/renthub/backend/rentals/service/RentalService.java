@@ -2,6 +2,7 @@ package fr.norsys.renthub.backend.rentals.service;
 
 import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
+import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.dto.AuthorizedDriverDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
@@ -23,7 +24,6 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
-import fr.norsys.renthub.backend.notifications.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -308,6 +308,52 @@ public class RentalService {
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
         return rentalDto;
+    }
+
+    public RentalDto updateRentalStatus(Long rentalId, StatusUpdateRequest request) {
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        RentalStatus current = rental.getRentalStatus();
+        RentalStatus target = request.getNewStatus();
+        if (target == null) {
+            throw new IllegalArgumentException("New status is required");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        switch (current) {
+            case CONFIRMED:
+                if (target == RentalStatus.CANCELLED) {
+                    if (rental.getStartDate() == null || rental.getStartDate().minusHours(48).isBefore(now)) {
+                        throw new RuntimeException("Cancellation allowed only 48 hours before start date");
+                    }
+                } else if (target != RentalStatus.IN_PROGRESS) {
+                    throw new RuntimeException("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed");
+                }
+                break;
+            case IN_PROGRESS:
+                if (target != RentalStatus.COMPLETED) {
+                    throw new RuntimeException("Only transition from IN_PROGRESS to COMPLETED is allowed");
+                }
+                rental.setActualEndDate(now);
+                break;
+            case OVERDUE:
+                if (target == RentalStatus.IN_PROGRESS) {
+                    if (rental.getEndDate() != null && rental.getEndDate().isBefore(now)) {
+                        throw new RuntimeException("Cannot transition OVERDUE to IN_PROGRESS after end date has passed");
+                    }
+                } else if (target == RentalStatus.CANCELLED) {
+                } else {
+                    throw new RuntimeException("Allowed transitions from OVERDUE are IN_PROGRESS (if end date not elapsed) or CANCELLED");
+                }
+                break;
+            default:
+                throw new RuntimeException("Status change not allowed from " + current);
+        }
+
+        rental.setRentalStatus(target);
+        Rental saved = rentalRepository.save(rental);
+        return convertToDto(saved);
     }
 
     private void validateRentalDates(RentalDto rentalDto) {
@@ -613,7 +659,9 @@ public class RentalService {
         }
 
         long durationDays = ChronoUnit.DAYS.between(rental.getStartDate(), rental.getEndDate());
-        BigDecimal dailyRate = durationDays > 0 ? rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, BigDecimal.ROUND_HALF_UP) : BigDecimal.ZERO;
+        BigDecimal dailyRate = durationDays > 0 ?
+                rental.getTotalAmount().divide(BigDecimal.valueOf(durationDays), 2, java.math.RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
         BigDecimal totalDeposit = rental.getDepositAmount() != null ? rental.getDepositAmount() : BigDecimal.ZERO;
         BigDecimal depositBalance = (rental.getDepositAmount() != null && rental.getDepositReturned() != null) ?
                 rental.getDepositAmount().subtract(rental.getDepositReturned()) :
