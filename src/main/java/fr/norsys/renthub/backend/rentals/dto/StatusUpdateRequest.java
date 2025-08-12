@@ -9,5 +9,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StatusUpdateRequest {
+    private Long rentalId;
     private RentalStatus newStatus;
 }

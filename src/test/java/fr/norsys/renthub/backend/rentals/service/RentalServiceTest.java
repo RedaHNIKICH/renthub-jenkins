@@ -386,12 +386,13 @@ class RentalServiceTest {
     void updateRentalStatus_shouldUpdateFromConfirmedToCancelled_whenMoreThan48HoursBeforeStart() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
         rental.setStartDate(LocalDateTime.now().plusDays(3));
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
 
-        RentalDto result = rentalService.updateRentalStatus(1L, statusUpdateRequest);
+        RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
@@ -402,12 +403,13 @@ class RentalServiceTest {
     void updateRentalStatus_shouldThrowException_whenCancellingLessThan48HoursBeforeStart() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
         rental.setStartDate(LocalDateTime.now().plusHours(24));
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Cancellation allowed only 48 hours before start date", exception.getMessage());
@@ -418,12 +420,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldUpdateFromConfirmedToInProgress() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.IN_PROGRESS);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
 
-        RentalDto result = rentalService.updateRentalStatus(1L, statusUpdateRequest);
+        RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
@@ -433,12 +436,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldThrowException_whenInvalidTransitionFromConfirmed() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.COMPLETED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed", exception.getMessage());
@@ -449,12 +453,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldUpdateFromInProgressToCompleted_andSetActualEndDate() {
         rental.setRentalStatus(RentalStatus.IN_PROGRESS);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.COMPLETED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
 
-        RentalDto result = rentalService.updateRentalStatus(1L, statusUpdateRequest);
+        RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
@@ -464,12 +469,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldThrowException_whenInvalidTransitionFromInProgress() {
         rental.setRentalStatus(RentalStatus.IN_PROGRESS);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Only transition from IN_PROGRESS to COMPLETED is allowed", exception.getMessage());
@@ -481,12 +487,13 @@ class RentalServiceTest {
     void updateRentalStatus_shouldUpdateFromOverdueToInProgress_whenEndDateNotPassed() {
         rental.setRentalStatus(RentalStatus.OVERDUE);
         rental.setEndDate(LocalDateTime.now().plusDays(1));
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.IN_PROGRESS);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
 
-        RentalDto result = rentalService.updateRentalStatus(1L, statusUpdateRequest);
+        RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
@@ -497,12 +504,13 @@ class RentalServiceTest {
     void updateRentalStatus_shouldThrowException_whenTransitioningOverdueToInProgressAfterEndDate() {
         rental.setRentalStatus(RentalStatus.OVERDUE);
         rental.setEndDate(LocalDateTime.now().minusDays(1));
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.IN_PROGRESS);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Cannot transition OVERDUE to IN_PROGRESS after end date has passed", exception.getMessage());
@@ -513,12 +521,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldUpdateFromOverdueToCancelled() {
         rental.setRentalStatus(RentalStatus.OVERDUE);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
 
-        RentalDto result = rentalService.updateRentalStatus(1L, statusUpdateRequest);
+        RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
@@ -528,12 +537,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldThrowException_whenInvalidTransitionFromOverdue() {
         rental.setRentalStatus(RentalStatus.OVERDUE);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.COMPLETED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Allowed transitions from OVERDUE are IN_PROGRESS (if end date not elapsed) or CANCELLED", exception.getMessage());
@@ -543,10 +553,13 @@ class RentalServiceTest {
 
     @Test
     void updateRentalStatus_shouldThrowException_whenRentalNotFound() {
+        statusUpdateRequest.setRentalId(999L);
+        statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
+
         when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
 
         RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
-            rentalService.updateRentalStatus(999L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertTrue(exception.getMessage().contains("Rental not found with ID: 999"));
@@ -556,11 +569,12 @@ class RentalServiceTest {
 
     @Test
     void updateRentalStatus_shouldThrowException_whenNewStatusIsNull() {
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(null);
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("New status is required", exception.getMessage());
@@ -571,12 +585,13 @@ class RentalServiceTest {
     @Test
     void updateRentalStatus_shouldThrowException_whenInvalidCurrentStatus() {
         rental.setRentalStatus(RentalStatus.COMPLETED);
+        statusUpdateRequest.setRentalId(1L);
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            rentalService.updateRentalStatus(1L, statusUpdateRequest);
+            rentalService.updateRentalStatus(statusUpdateRequest);
         });
 
         assertEquals("Status change not allowed from COMPLETED", exception.getMessage());

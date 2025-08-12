@@ -187,10 +187,10 @@ public class RentalController {
         return ResponseEntity.ok(count);
     }
 
-    @PutMapping("/{id}/status")
-    public ResponseEntity<?> updateRentalStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest request) {
+    @PutMapping("/status")
+    public ResponseEntity<?> updateRentalStatus(@Valid @RequestBody StatusUpdateRequest request) {
         try {
-            RentalDto updated = rentalService.updateRentalStatus(id, request);
+            RentalDto updated = rentalService.updateRentalStatus(request);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "message", "Status updated successfully",

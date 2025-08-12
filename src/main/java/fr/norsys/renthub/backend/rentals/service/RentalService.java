@@ -310,7 +310,8 @@ public class RentalService {
         return rentalDto;
     }
 
-    public RentalDto updateRentalStatus(Long rentalId, StatusUpdateRequest request) {
+    public RentalDto updateRentalStatus(StatusUpdateRequest request) {
+        Long rentalId = request.getRentalId();
         Rental rental = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
 
