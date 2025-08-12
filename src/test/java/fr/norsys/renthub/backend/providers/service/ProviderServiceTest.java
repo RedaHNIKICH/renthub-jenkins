@@ -294,4 +294,54 @@ class ProviderServiceTest {
         verify(providerRepository, times(1)).findById(null);
         verify(modelMapper, never()).map(any(), any());
     }
+
+    @Test
+    @DisplayName("Should delete provider successfully")
+    void shouldDeleteProviderSuccessfully() {
+        when(providerRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        providerService.deleteProvider(1L);
+
+        verify(providerRepository, times(1)).findById(1L);
+        verify(providerRepository, times(1)).delete(provider);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when deleting non-existent provider")
+    void shouldThrowExceptionWhenDeletingNonExistentProvider() {
+        when(providerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> providerService.deleteProvider(999L))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider not found with ID 999");
+
+        verify(providerRepository, times(1)).findById(999L);
+        verify(providerRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Should restore provider successfully")
+    void shouldRestoreProviderSuccessfully() {
+        provider.setIsArchived(true);
+        when(providerRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        providerService.restoreProvider(1L);
+
+        assertThat(provider.getIsArchived()).isFalse();
+        verify(providerRepository, times(1)).findById(1L);
+        verify(providerRepository, times(1)).save(provider);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when restoring non-existent provider")
+    void shouldThrowExceptionWhenRestoringNonExistentProvider() {
+        when(providerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> providerService.restoreProvider(999L))
+                .isInstanceOf(ProviderNotFoundException.class)
+                .hasMessage("Provider not found with ID 999");
+
+        verify(providerRepository, times(1)).findById(999L);
+        verify(providerRepository, never()).save(any());
+    }
 }

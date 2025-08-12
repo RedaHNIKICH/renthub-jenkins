@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -78,5 +79,31 @@ public class ProviderController {
     public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {
         ProviderDto updatedProvider = providerService.updateProvider(id, providerDto);
         return ResponseEntity.ok(updatedProvider);
+    }
+
+    @DeleteMapping("/{id}/delete")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> deleteProvider(@PathVariable Long id) {
+        try {
+            providerService.deleteProvider(id);
+            return ResponseEntity.ok().body(Map.of("message", "Provider deleted successfully", "success", true));
+        } catch (ProviderNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while deleting: " + e.getMessage(), "success", false));
+        }
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> restoreProvider(@PathVariable Long id) {
+        try {
+            providerService.restoreProvider(id);
+            return ResponseEntity.ok().body(Map.of("message", "Provider restored successfully", "success", true));
+        } catch (ProviderNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
+        }
     }
 }
