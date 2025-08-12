@@ -20,7 +20,6 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
-import fr.norsys.renthub.backend.rentals.service.PaymentService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -99,6 +98,7 @@ public class RentalService {
             rental.setEndDate(rentalDto.getEndDate());
             rental.setResponsible(responsible);
             rental.setInternalNotes(rentalDto.getInternalNotes());
+            rental.setCancellationReason(rentalDto.getCancellationReason());
 
             try {
                 rental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
@@ -158,8 +158,6 @@ public class RentalService {
 
         RentalDto oldRentalDto = convertToDto(existingRental);
 
-
-
         validateRentalData(rentalDto);
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
@@ -190,6 +188,7 @@ public class RentalService {
         existingRental.setInternalNotes(rentalDto.getInternalNotes());
         existingRental.setCustomerRating(rentalDto.getCustomerRating());
         existingRental.setCustomerComment(rentalDto.getCustomerComment());
+        existingRental.setCancellationReason(rentalDto.getCancellationReason());
 
         if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
             try {
@@ -241,7 +240,7 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
-        
+
         try {
             paymentService.recomputeRentalPaymentStatus(savedRental.getId());
         } catch (Exception e) {
@@ -715,6 +714,7 @@ public class RentalService {
                 .internalNotes(rental.getInternalNotes())
                 .customerRating(rental.getCustomerRating())
                 .customerComment(rental.getCustomerComment())
+                .cancellationReason(rental.getCancellationReason())
                 .createdAt(rental.getCreatedAt())
                 .updatedAt(rental.getUpdatedAt())
                 .client(clientDto)
