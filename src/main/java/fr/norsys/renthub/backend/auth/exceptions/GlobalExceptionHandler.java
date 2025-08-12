@@ -8,7 +8,6 @@ import fr.norsys.renthub.backend.providers.exceptions.ProviderEmailExistsExcepti
 import fr.norsys.renthub.backend.providers.exceptions.ProviderPhoneExistsException;
 import fr.norsys.renthub.backend.providers.exceptions.InvalidProviderDataException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
-// Rentals-specific exceptions handled in rentals package advice
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
