@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -184,6 +185,28 @@ public class RentalController {
     public ResponseEntity<Long> getCurrentRentalsCount() {
         Long count = rentalService.getCurrentRentalsCount();
         return ResponseEntity.ok(count);
+    }
+
+    @PutMapping("/status")
+    public ResponseEntity<?> updateRentalStatus(@Valid @RequestBody StatusUpdateRequest request) {
+        try {
+            RentalDto updated = rentalService.updateRentalStatus(request);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "Status updated successfully",
+                    "rental", updated
+            ));
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                    "success", false,
+                    "message", e.getMessage()
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", e.getMessage()
+            ));
+        }
     }
 
     private String validateRentalDto(RentalDto rentalDto) {
