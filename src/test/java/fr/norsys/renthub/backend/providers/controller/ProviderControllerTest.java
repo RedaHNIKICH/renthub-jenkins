@@ -27,6 +27,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import java.util.Arrays;
 import java.util.List;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -250,5 +251,59 @@ class ProviderControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(providerService, times(1)).archiveProvider(999L);
+    }
+
+    @Test
+    @DisplayName("Should delete provider successfully")
+    @WithMockUser(roles = "ADMIN")
+    void shouldDeleteProviderSuccessfully() throws Exception {
+        mockMvc.perform(delete("/v1/api/provider/1/delete")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Provider deleted successfully"))
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(providerService, times(1)).deleteProvider(1L);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when deleting non-existent provider")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenDeletingNonExistentProvider() throws Exception {
+        doThrow(new fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException("Provider not found with ID 999"))
+                .when(providerService).deleteProvider(999L);
+
+        mockMvc.perform(delete("/v1/api/provider/999/delete")
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(providerService, times(1)).deleteProvider(999L);
+    }
+
+    @Test
+    @DisplayName("Should restore provider successfully")
+    @WithMockUser(roles = "ADMIN")
+    void shouldRestoreProviderSuccessfully() throws Exception {
+        mockMvc.perform(put("/v1/api/provider/1/restore")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Provider restored successfully"))
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(providerService, times(1)).restoreProvider(1L);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when restoring non-existent provider")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenRestoringNonExistentProvider() throws Exception {
+        doThrow(new fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException("Provider not found with ID 999"))
+                .when(providerService).restoreProvider(999L);
+
+        mockMvc.perform(put("/v1/api/provider/999/restore")
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(providerService, times(1)).restoreProvider(999L);
     }
 }

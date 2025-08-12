@@ -105,4 +105,17 @@ public class ProviderService {
             throw new InvalidProviderDataException("Provider address is required");
         }
     }
+
+    public void deleteProvider(Long providerId) {
+        Provider provider = providerRepository.findById(providerId)
+                .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID " + providerId));
+        providerRepository.delete(provider);
+    }
+
+    public void restoreProvider(Long providerId) {
+        Provider provider = providerRepository.findById(providerId)
+                .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID " + providerId));
+        provider.setIsArchived(false);
+        providerRepository.save(provider);
+    }
 }
