@@ -33,6 +33,7 @@ public class RentalDetailDto {
     private String internalNotes;
     private Integer customerRating;
     private String customerComment;
+    private String cancellationReason;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private ClientListDto client;
