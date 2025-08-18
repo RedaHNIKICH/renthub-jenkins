@@ -361,4 +361,55 @@ public class EmailService {
             throw new EmailConfigurationException("Invalid email configuration: " + e.getMessage(), e);
         }
     }
+
+    public void sendRentalExtensionEmail(Rental rental, java.time.LocalDateTime oldEndDate, java.time.LocalDateTime newEndDate, BigDecimal additionalAmount) {
+        if (!emailEnabled) {
+            return;
+        }
+        try {
+            String recipientEmail = getClientEmail(rental);
+            if (recipientEmail == null || recipientEmail.trim().isEmpty()) {
+                return;
+            }
+            if (!isValidEmail(recipientEmail)) {
+                return;
+            }
+
+            String subject = "Confirmation de prolongation – " + agencyName;
+
+            Context context = new Context(Locale.FRENCH);
+            // Client
+            context.setVariable("clientName", getClientName(rental));
+            // Véhicule
+            String vehicleInfo = safeString(rental.getVehicle().getBrand()) + " / " +
+                    String.valueOf(rental.getVehicle().getModel()) + " / " + safeString(rental.getVehicle().getType());
+            context.setVariable("vehicleInfo", vehicleInfo);
+
+            // Dates et durées
+            context.setVariable("newEndDate", newEndDate);
+            long totalDurationDays = java.time.temporal.ChronoUnit.DAYS.between(
+                    rental.getStartDate().toLocalDate(), newEndDate.toLocalDate());
+            if (totalDurationDays == 0) totalDurationDays = 1;
+            context.setVariable("totalDurationDays", totalDurationDays);
+
+            // Montants
+            context.setVariable("additionalAmount", additionalAmount);
+            context.setVariable("newTotalAmount", rental.getTotalAmount());
+            context.setVariable("remainingAmount", rental.getRemainingAmount());
+
+            // Agence
+            context.setVariable("agencyName", agencyName);
+            context.setVariable("agencyPhone", agencyPhone);
+            context.setVariable("agencyEmail", agencyEmail);
+            context.setVariable("agencyAddress", agencyAddress);
+
+            String content = templateEngine.process("rental-extension-email", context);
+            if (content == null || content.trim().isEmpty()) {
+                return;
+            }
+            sendEmail(recipientEmail, subject, content);
+        } catch (Exception e) {
+            // swallow to not block business flow
+        }
+    }
 }

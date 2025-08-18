@@ -4,6 +4,8 @@ import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.dto.AuthorizedDriverDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.model.AuthorizedDriver;
@@ -728,6 +730,79 @@ public class RentalService {
                 .isOverdue(isOverdue)
                 .overdueDays(overdueDays)
                 .overduePenalty(overduePenalty)
+                .build();
+    }
+
+    public RentalExtensionResponse extendRental(Long rentalId, RentalExtensionRequest extensionRequest) {
+        Rental existingRental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        if (existingRental.getRentalStatus() != RentalStatus.CONFIRMED &&
+                existingRental.getRentalStatus() != RentalStatus.IN_PROGRESS) {
+            throw new InvalidRentalDatesException("Only confirmed or in-progress rentals can be extended");
+        }
+
+        if (extensionRequest == null || extensionRequest.getNewEndDate() == null) {
+            throw new InvalidRentalDatesException("New end date is required");
+        }
+
+        if (!extensionRequest.getNewEndDate().isAfter(existingRental.getEndDate())) {
+            throw new InvalidRentalDatesException("New end date must be after the current end date");
+        }
+
+        List<Rental> overlaps = rentalRepository.findOverlappingRentals(
+                existingRental.getVehicle().getId(),
+                existingRental.getStartDate(),
+                extensionRequest.getNewEndDate()
+        );
+
+        boolean hasConflict = overlaps.stream()
+                .anyMatch(r -> !Objects.equals(r.getId(), existingRental.getId())
+                        && Boolean.FALSE.equals(r.getIsArchived())
+                        && (r.getRentalStatus() == RentalStatus.CONFIRMED || r.getRentalStatus() == RentalStatus.IN_PROGRESS));
+
+        if (hasConflict) {
+            throw new VehicleNotAvailableException("Vehicle is not available for the requested period. Conflict with existing rental.");
+        }
+
+        LocalDateTime oldEndDate = existingRental.getEndDate();
+
+        long additionalDays = ChronoUnit.DAYS.between(oldEndDate.toLocalDate(), extensionRequest.getNewEndDate().toLocalDate());
+        if (additionalDays == 0) additionalDays = 1;
+
+        long initialDays = Math.max(1, ChronoUnit.DAYS.between(existingRental.getStartDate().toLocalDate(), oldEndDate.toLocalDate()));
+        BigDecimal dailyRate = initialDays > 0
+                ? existingRental.getTotalAmount().divide(BigDecimal.valueOf(initialDays), 2, java.math.RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        BigDecimal additionalAmount = dailyRate.multiply(BigDecimal.valueOf(additionalDays));
+
+        // Correctifs: calculer en se basant sur les anciennes valeurs pour éviter le double comptage
+        BigDecimal oldTotal = existingRental.getTotalAmount() != null ? existingRental.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal oldRemaining = existingRental.getRemainingAmount();
+
+        existingRental.setEndDate(extensionRequest.getNewEndDate());
+        existingRental.setTotalAmount(oldTotal.add(additionalAmount));
+        existingRental.setRemainingAmount((oldRemaining != null ? oldRemaining : oldTotal).add(additionalAmount));
+        existingRental.setUpdatedAt(LocalDateTime.now());
+
+        Rental updated = rentalRepository.save(existingRental);
+
+        try {
+            emailService.sendRentalExtensionEmail(updated, oldEndDate, extensionRequest.getNewEndDate(), additionalAmount);
+        } catch (Exception e) {
+        }
+
+        return RentalExtensionResponse.builder()
+                .rentalId(updated.getId())
+                .message("Rental extended successfully")
+                .oldEndDate(oldEndDate)
+                .newEndDate(extensionRequest.getNewEndDate())
+                .additionalDays(additionalDays)
+                .additionalAmount(additionalAmount)
+                .newTotalAmount(updated.getTotalAmount())
+                .remainingAmount(updated.getRemainingAmount())
+                .extendedAt(LocalDateTime.now())
                 .build();
     }
 }

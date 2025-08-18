@@ -3,6 +3,8 @@ package fr.norsys.renthub.backend.rentals.controller;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.service.RentalService;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -137,6 +139,18 @@ public class RentalController {
                 "success", true,
                 "rental", cancelledRental
         ));
+    }
+
+    @PutMapping("/{id}/extend")
+    public ResponseEntity<?> extendRental(@PathVariable Long id, @RequestBody RentalExtensionRequest request) {
+        try {
+            RentalExtensionResponse response = rentalService.extendRental(id, request);
+            return ResponseEntity.ok(response);
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse(e.getMessage()));
+        } catch (InvalidRentalDatesException | VehicleNotAvailableException e) {
+            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}/archive")

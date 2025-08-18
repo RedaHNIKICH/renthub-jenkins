@@ -34,6 +34,8 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 
 @ExtendWith(MockitoExtension.class)
 class RentalControllerTest {
@@ -673,5 +675,87 @@ class RentalControllerTest {
         assertEquals(false, responseBody.get("success"));
         assertEquals("Unexpected error during status update", responseBody.get("message"));
         verify(rentalService).updateRentalStatus(statusUpdateRequest);
+    }
+
+    @Test
+    void extendRental_shouldReturnOk_whenValidRequest() {
+        Long rentalId = 1L;
+        RentalExtensionRequest request = new RentalExtensionRequest(LocalDateTime.now().plusDays(7));
+        RentalExtensionResponse responseMock = RentalExtensionResponse.builder()
+                .rentalId(rentalId)
+                .message("Rental extended successfully")
+                .oldEndDate(LocalDateTime.now().plusDays(5))
+                .newEndDate(request.getNewEndDate())
+                .additionalDays(2L)
+                .additionalAmount(new BigDecimal("200.00"))
+                .newTotalAmount(new BigDecimal("600.00"))
+                .remainingAmount(new BigDecimal("600.00"))
+                .extendedAt(LocalDateTime.now())
+                .build();
+
+        when(rentalService.extendRental(eq(rentalId), any(RentalExtensionRequest.class))).thenReturn(responseMock);
+
+        ResponseEntity<?> response = rentalController.extendRental(rentalId, request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        RentalExtensionResponse body = (RentalExtensionResponse) response.getBody();
+        assertEquals(rentalId, body.getRentalId());
+        assertEquals("Rental extended successfully", body.getMessage());
+        verify(rentalService).extendRental(eq(rentalId), any(RentalExtensionRequest.class));
+    }
+
+    @Test
+    void extendRental_shouldReturnNotFound_whenRentalNotFound() {
+        Long rentalId = 999L;
+        RentalExtensionRequest request = new RentalExtensionRequest(LocalDateTime.now().plusDays(7));
+        when(rentalService.extendRental(eq(rentalId), any(RentalExtensionRequest.class)))
+                .thenThrow(new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        ResponseEntity<?> response = rentalController.extendRental(rentalId, request);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNotNull(response.getBody());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        assertEquals(false, body.get("success"));
+        assertEquals("Rental not found with ID: " + rentalId, body.get("message"));
+        verify(rentalService).extendRental(eq(rentalId), any(RentalExtensionRequest.class));
+    }
+
+    @Test
+    void extendRental_shouldReturnBadRequest_whenInvalidDates() {
+        Long rentalId = 1L;
+        RentalExtensionRequest request = new RentalExtensionRequest(LocalDateTime.now().plusDays(1));
+        when(rentalService.extendRental(eq(rentalId), any(RentalExtensionRequest.class)))
+                .thenThrow(new InvalidRentalDatesException("New end date must be after the current end date"));
+
+        ResponseEntity<?> response = rentalController.extendRental(rentalId, request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        assertEquals(false, body.get("success"));
+        assertEquals("New end date must be after the current end date", body.get("message"));
+        verify(rentalService).extendRental(eq(rentalId), any(RentalExtensionRequest.class));
+    }
+
+    @Test
+    void extendRental_shouldReturnBadRequest_whenVehicleNotAvailable() {
+        Long rentalId = 1L;
+        RentalExtensionRequest request = new RentalExtensionRequest(LocalDateTime.now().plusDays(10));
+        when(rentalService.extendRental(eq(rentalId), any(RentalExtensionRequest.class)))
+                .thenThrow(new VehicleNotAvailableException("Vehicle is not available for the requested period. Conflict with existing rental."));
+
+        ResponseEntity<?> response = rentalController.extendRental(rentalId, request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        assertEquals(false, body.get("success"));
+        assertEquals("Vehicle is not available for the requested period. Conflict with existing rental.", body.get("message"));
+        verify(rentalService).extendRental(eq(rentalId), any(RentalExtensionRequest.class));
     }
 }
