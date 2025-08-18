@@ -1,0 +1,96 @@
+package fr.norsys.renthub.backend.contracts.controller;
+
+import fr.norsys.renthub.backend.contracts.dto.ContractListDto;
+import fr.norsys.renthub.backend.contracts.service.ContractService;
+import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.List;
+
+@RestController
+@RequestMapping("/v1/api/contract")
+@RequiredArgsConstructor
+public class ContractController {
+
+    private final ContractService contractService;
+
+    @GetMapping("/current")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<ContractListDto>> getCurrentContracts() {
+        return ResponseEntity.ok(contractService.getCurrentContracts());
+    }
+
+    @GetMapping("/export")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<byte[]> exportToExcel() throws IOException {
+        List<ContractListDto> contracts = contractService.getCurrentContracts();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("Contracts");
+
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerStyle.setFont(headerFont);
+
+        Row headerRow = sheet.createRow(0);
+        String[] headers = {"Reference", "Created At", "Version", "Author"};
+        for (int i = 0; i < headers.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(headers[i]);
+            cell.setCellStyle(headerStyle);
+        }
+
+        int rowNum = 1;
+        CellStyle dataStyle = workbook.createCellStyle();
+        dataStyle.setBorderTop(BorderStyle.THIN);
+        dataStyle.setBorderBottom(BorderStyle.THIN);
+        dataStyle.setBorderLeft(BorderStyle.THIN);
+        dataStyle.setBorderRight(BorderStyle.THIN);
+
+        for (ContractListDto c : contracts) {
+            Row row = sheet.createRow(rowNum++);
+            row.createCell(0).setCellValue(c.getReference() != null ? c.getReference() : "");
+            row.createCell(1).setCellValue(c.getCreatedAt() != null ? c.getCreatedAt().toString() : "");
+            row.createCell(2).setCellValue(c.getVersion() != null ? c.getVersion() : 0);
+            row.createCell(3).setCellValue(c.getAuthorName() != null ? c.getAuthorName() : "");
+            for (int i = 0; i < headers.length; i++) {
+                row.getCell(i).setCellStyle(dataStyle);
+            }
+        }
+
+        for (int i = 0; i < headers.length; i++) {
+            sheet.autoSizeColumn(i);
+        }
+
+        workbook.write(out);
+        workbook.close();
+
+        byte[] bytes = out.toByteArray();
+        HttpHeaders headersHttp = new HttpHeaders();
+        headersHttp.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headersHttp.setContentDispositionFormData("attachment", "contracts.xlsx");
+        headersHttp.setContentLength(bytes.length);
+        return new ResponseEntity<>(bytes, headersHttp, HttpStatus.OK);
+    }
+}
+
+

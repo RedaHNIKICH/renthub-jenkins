@@ -79,6 +79,11 @@ public class BeanConfig implements WebMvcConfigurer {
                 .setCachePeriod(3600)
                 .resourceChain(true);
 
+        registry.addResourceHandler("/static/uploads/contracts/**")
+                .addResourceLocations("file:uploads/contracts/")
+                .setCachePeriod(3600)
+                .resourceChain(true);
+
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations("file:uploads/")
                 .setCachePeriod(3600);
