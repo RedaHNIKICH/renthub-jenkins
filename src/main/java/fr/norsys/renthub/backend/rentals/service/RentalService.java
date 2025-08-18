@@ -777,7 +777,6 @@ public class RentalService {
 
         BigDecimal additionalAmount = dailyRate.multiply(BigDecimal.valueOf(additionalDays));
 
-        // Correctifs: calculer en se basant sur les anciennes valeurs pour éviter le double comptage
         BigDecimal oldTotal = existingRental.getTotalAmount() != null ? existingRental.getTotalAmount() : BigDecimal.ZERO;
         BigDecimal oldRemaining = existingRental.getRemainingAmount();
 
