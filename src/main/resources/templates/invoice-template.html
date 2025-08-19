@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facture {{invoiceReference}}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+        }
+
+        .header {
+            border-bottom: 2px solid #000;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .header-table {
+            width: 100%;
+        }
+
+        .agency-info {
+            vertical-align: top;
+        }
+
+        .agency-info h1 {
+            margin: 0 0 10px 0;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .date-info {
+            text-align: right;
+            vertical-align: top;
+        }
+
+        .invoice-title {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .invoice-title h2 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .info-section {
+            margin: 20px 0;
+        }
+
+        .info-table {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .info-box {
+            border: 1px solid #000;
+            padding: 15px;
+            vertical-align: top;
+            width: 48%;
+        }
+
+        .info-box h3 {
+            margin: 0 0 10px 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .details-table th,
+        .details-table td {
+            border-bottom: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        .details-table th {
+            background-color: #f5f5f5;
+            font-weight: bold;
+        }
+
+        .total-row {
+            font-weight: bold;
+            background-color: #f9f9f9;
+        }
+
+        .footer {
+            margin-top: 50px;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+        }
+
+        .section-title {
+            margin: 30px 0 15px 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="header">
+    <table class="header-table">
+        <tr>
+            <td class="agency-info">
+                <h1>{{agencyName}}</h1>
+                <div>{{agencyAddress}}</div>
+                <div>Tél: {{agencyPhone}}</div>
+                <div>Email: {{agencyEmail}}</div>
+            </td>
+            <td class="date-info">
+                <div><strong>Date:</strong> {{issueDate}}</div>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="invoice-title">
+    <h2>FACTURE DE LOCATION</h2>
+    <div>N° Facture: {{invoiceReference}}</div>
+</div>
+
+<div class="info-section">
+    <table class="info-table">
+        <tr>
+            <td class="info-box">
+                <h3>INFORMATIONS CLIENT</h3>
+                {{#isIndividual}}
+                <div><strong>Nom:</strong> {{clientFirstName}} {{clientLastName}}</div>
+                {{#clientCin}}<div><strong>CIN:</strong> {{clientCin}}</div>{{/clientCin}}
+                {{#clientPhone}}<div><strong>Téléphone:</strong> {{clientPhone}}</div>{{/clientPhone}}
+                {{#clientEmail}}<div><strong>Email:</strong> {{clientEmail}}</div>{{/clientEmail}}
+                {{/isIndividual}}
+                {{#isLegalEntity}}
+                <div><strong>Entreprise:</strong> {{companyName}}</div>
+                {{#taxId}}<div><strong>ID Fiscal:</strong> {{taxId}}</div>{{/taxId}}
+                {{#businessPhone}}<div><strong>Téléphone:</strong> {{businessPhone}}</div>{{/businessPhone}}
+                {{#businessEmail}}<div><strong>Email:</strong> {{businessEmail}}</div>{{/businessEmail}}
+                {{/isLegalEntity}}
+            </td>
+            <td class="info-box">
+                <h3>INFORMATIONS VÉHICULE</h3>
+                <div><strong>Véhicule:</strong> {{vehicleBrand}} {{vehicleModel}}</div>
+                {{#vehiclePlateNumber}}<div><strong>Plaque:</strong> {{vehiclePlateNumber}}</div>{{/vehiclePlateNumber}}
+                {{#vehicleColor}}<div><strong>Couleur:</strong> {{vehicleColor}}</div>{{/vehicleColor}}
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="section-title">DÉTAILS DE LA LOCATION</div>
+<table class="details-table">
+    <tr>
+        <th>Description</th>
+        <th>Valeur</th>
+    </tr>
+    <tr>
+        <td>Date début</td>
+        <td>{{startDate}}</td>
+    </tr>
+    <tr>
+        <td>Date fin</td>
+        <td>{{endDate}}</td>
+    </tr>
+    <tr>
+        <td>Durée</td>
+        <td>{{duration}} jour(s)</td>
+    </tr>
+    {{#dailyPrice}}
+    <tr>
+        <td>Prix journalier</td>
+        <td>{{dailyPrice}}</td>
+    </tr>
+    {{/dailyPrice}}
+    <tr class="total-row">
+        <td><strong>Montant total TTC</strong></td>
+        <td><strong>{{totalAmount}}</strong></td>
+    </tr>
+    {{#depositAmount}}
+    <tr>
+        <td>Caution</td>
+        <td>{{depositAmount}}</td>
+    </tr>
+    {{/depositAmount}}
+    {{#remainingAmount}}
+    <tr>
+        <td>Montant restant</td>
+        <td>{{remainingAmount}}</td>
+    </tr>
+    {{/remainingAmount}}
+</table>
+
+{{#hasPaymentInfo}}
+<div class="section-title">INFORMATIONS DE PAIEMENT</div>
+<table class="details-table">
+    {{#paymentMethod}}
+    <tr>
+        <td>Méthode de paiement</td>
+        <td>{{paymentMethod}}</td>
+    </tr>
+    {{/paymentMethod}}
+    <tr>
+        <td>Statut paiement</td>
+        <td>{{paymentStatus}}</td>
+    </tr>
+</table>
+{{/hasPaymentInfo}}
+
+<div class="footer">
+    <p>Merci de votre confiance !</p>
+    <p>Cette facture a été générée automatiquement le {{generationDate}}</p>
+</div>
+</body>
+</html>
