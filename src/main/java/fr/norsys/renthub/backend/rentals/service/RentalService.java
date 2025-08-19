@@ -26,6 +26,7 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalDateOverlapException;
 import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -173,11 +174,7 @@ public class RentalService {
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
 
-        if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId()) ||
-                !Objects.equals(existingRental.getStartDate(), rentalDto.getStartDate()) ||
-                !Objects.equals(existingRental.getEndDate(), rentalDto.getEndDate())) {
-            checkVehicleAvailability(rentalDto);
-        }
+        validateRentalDateOverlap(rentalDto, existingRental.getId());
 
         Client client = clientRepository.findById(rentalDto.getClientId())
                 .orElseThrow(() -> new RuntimeException("Client not found with ID: " + rentalDto.getClientId()));
@@ -491,14 +488,43 @@ public class RentalService {
     }
 
     private void checkVehicleAvailability(RentalDto rentalDto) {
-        List<Rental> overlappingRentals = rentalRepository.findOverlappingRentals(
-                rentalDto.getVehicleId(),
-                rentalDto.getStartDate(),
-                rentalDto.getEndDate()
-        );
-
+        validateRentalDateOverlap(rentalDto, null);
+    }
+    
+    private void validateRentalDateOverlap(RentalDto rentalDto, Long excludeRentalId) {
+        List<Rental> overlappingRentals;
+        
+        if (excludeRentalId != null) {
+            overlappingRentals = rentalRepository.findOverlappingRentals(
+                    rentalDto.getVehicleId(),
+                    rentalDto.getStartDate(),
+                    rentalDto.getEndDate(),
+                    excludeRentalId
+            );
+        } else {
+            overlappingRentals = rentalRepository.findOverlappingRentalsForCreation(
+                    rentalDto.getVehicleId(),
+                    rentalDto.getStartDate(),
+                    rentalDto.getEndDate()
+            );
+        }
+        
         if (!overlappingRentals.isEmpty()) {
-            throw new VehicleNotAvailableException("Vehicle is not available for this period");
+            StringBuilder errorMessage = new StringBuilder();
+            errorMessage.append("Le véhicule n'est pas disponible pour cette période. ");
+            errorMessage.append("Périodes déjà réservées : ");
+            
+            for (Rental rental : overlappingRentals) {
+                errorMessage.append(String.format(
+                    "du %s au %s, ",
+                    rental.getStartDate().toLocalDate(),
+                    rental.getEndDate().toLocalDate()
+                ));
+            }
+            
+            errorMessage.setLength(errorMessage.length() - 2);
+            
+            throw new RentalDateOverlapException(errorMessage.toString());
         }
     }
 
@@ -790,7 +816,8 @@ public class RentalService {
         List<Rental> overlaps = rentalRepository.findOverlappingRentals(
                 existingRental.getVehicle().getId(),
                 existingRental.getStartDate(),
-                extensionRequest.getNewEndDate()
+                extensionRequest.getNewEndDate(),
+                existingRental.getId()
         );
 
         boolean hasConflict = overlaps.stream()
