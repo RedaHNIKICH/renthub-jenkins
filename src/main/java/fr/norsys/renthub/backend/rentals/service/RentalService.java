@@ -4,6 +4,8 @@ import fr.norsys.renthub.backend.clients.dtos.ClientListDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.dto.AuthorizedDriverDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.model.AuthorizedDriver;
@@ -25,6 +27,8 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalDateOverlapException;
+import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +65,9 @@ public class RentalService {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     @Autowired
     private ContractService contractService;
@@ -145,6 +152,10 @@ public class RentalService {
             Rental savedRental = rentalRepository.save(rental);
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
+                invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
+            }
+
+            if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
                 try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
             }
 
@@ -165,16 +176,13 @@ public class RentalService {
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + id));
 
         RentalDto oldRentalDto = convertToDto(existingRental);
+        RentalStatus oldStatus = existingRental.getRentalStatus();
 
         validateRentalData(rentalDto);
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
 
-        if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId()) ||
-                !Objects.equals(existingRental.getStartDate(), rentalDto.getStartDate()) ||
-                !Objects.equals(existingRental.getEndDate(), rentalDto.getEndDate())) {
-            checkVehicleAvailability(rentalDto);
-        }
+        validateRentalDateOverlap(rentalDto, existingRental.getId());
 
         Client client = clientRepository.findById(rentalDto.getClientId())
                 .orElseThrow(() -> new RuntimeException("Client not found with ID: " + rentalDto.getClientId()));
@@ -198,9 +206,11 @@ public class RentalService {
         existingRental.setCustomerComment(rentalDto.getCustomerComment());
         existingRental.setCancellationReason(rentalDto.getCancellationReason());
 
+        RentalStatus newStatus = null;
         if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
             try {
-                existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+                newStatus = RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase());
+                existingRental.setRentalStatus(newStatus);
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("Invalid rental status: " + rentalDto.getRentalStatus() +
                         ". Accepted values: " + java.util.Arrays.toString(RentalStatus.values()));
@@ -248,6 +258,7 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
+        handleInvoiceStatusChanges(oldStatus, newStatus, savedRental, responsible);
 
         RentalStatus previousStatus = oldRentalDto.getRentalStatus() != null ? RentalStatus.valueOf(oldRentalDto.getRentalStatus()) : null;
         if ((previousStatus == RentalStatus.CANCELLED || previousStatus == RentalStatus.IN_PROGRESS || previousStatus == RentalStatus.COMPLETED || previousStatus == RentalStatus.OVERDUE) &&
@@ -268,6 +279,24 @@ public class RentalService {
         }
 
         return convertToDto(savedRental);
+    }
+
+    private void handleInvoiceStatusChanges(RentalStatus oldStatus, RentalStatus newStatus, Rental rental, User responsible) {
+        if (newStatus == null) return;
+
+        if (oldStatus != RentalStatus.CONFIRMED && newStatus == RentalStatus.CONFIRMED) {
+            invoiceService.generateInvoiceForRental(rental.getId(), responsible);
+        }
+
+        if (newStatus == RentalStatus.CANCELLED) {
+            try {
+                String cancellationReason = rental.getCancellationReason() != null ?
+                        rental.getCancellationReason() : "Rental cancelled";
+                invoiceService.cancelInvoicesForRental(rental.getId(), cancellationReason, responsible);
+                  } catch (Exception e) {
+                log.warn("Failed to cancel invoices for rental ID {}: {}", rental.getId(), e.getMessage());
+            }
+        }
     }
 
     public void deleteRental(Long id) {
@@ -339,6 +368,13 @@ public class RentalService {
         rental.setRentalStatus(RentalStatus.CANCELLED);
         rental.setCancellationReason(cancellationReason);
         Rental savedRental = rentalRepository.save(rental);
+
+        try {
+            invoiceService.cancelInvoicesForRental(rentalId, cancellationReason, rental.getResponsible());
+           } catch (Exception e) {
+            log.warn("Failed to cancel invoices for cancelled rental ID {}: {}", rentalId, e.getMessage());
+        }
+
         try { contractService.cancelContractsForRental(savedRental.getId()); } catch (Exception ignored) {}
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
@@ -391,8 +427,8 @@ public class RentalService {
         Rental saved = rentalRepository.save(rental);
 
         if (target == RentalStatus.CONFIRMED) {
-            try { 
-                contractService.generateForRental(saved.getId()); 
+            try {
+                contractService.generateForRental(saved.getId());
             } catch (Exception ignored) {}
         }
 
@@ -474,14 +510,44 @@ public class RentalService {
     }
 
     private void checkVehicleAvailability(RentalDto rentalDto) {
-        List<Rental> overlappingRentals = rentalRepository.findOverlappingRentals(
-                rentalDto.getVehicleId(),
-                rentalDto.getStartDate(),
-                rentalDto.getEndDate()
-        );
+        validateRentalDateOverlap(rentalDto, null);
+    }
+
+    private void validateRentalDateOverlap(RentalDto rentalDto, Long excludeRentalId) {
+        List<Rental> overlappingRentals;
+
+        if (excludeRentalId != null) {
+            overlappingRentals = rentalRepository.findOverlappingRentals(
+                    rentalDto.getVehicleId(),
+                    rentalDto.getStartDate(),
+                    rentalDto.getEndDate(),
+                    excludeRentalId
+            );
+        } else {
+            overlappingRentals = rentalRepository.findOverlappingRentalsForCreation(
+                    rentalDto.getVehicleId(),
+                    rentalDto.getStartDate(),
+                    rentalDto.getEndDate()
+            );
+        }
 
         if (!overlappingRentals.isEmpty()) {
-            throw new VehicleNotAvailableException("Vehicle is not available for this period");
+            StringBuilder errorMessage = new StringBuilder();
+            errorMessage.append("The vehicle is not available for this period. ");
+            errorMessage.append("Already booked periods: ");
+
+
+            for (Rental rental : overlappingRentals) {
+                errorMessage.append(String.format(
+                    "du %s au %s, ",
+                    rental.getStartDate().toLocalDate(),
+                    rental.getEndDate().toLocalDate()
+                ));
+            }
+
+            errorMessage.setLength(errorMessage.length() - 2);
+
+            throw new RentalDateOverlapException(errorMessage.toString());
         }
     }
 
@@ -750,6 +816,79 @@ public class RentalService {
                 .isOverdue(isOverdue)
                 .overdueDays(overdueDays)
                 .overduePenalty(overduePenalty)
+                .build();
+    }
+
+    public RentalExtensionResponse extendRental(Long rentalId, RentalExtensionRequest extensionRequest) {
+        Rental existingRental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        if (existingRental.getRentalStatus() != RentalStatus.CONFIRMED &&
+                existingRental.getRentalStatus() != RentalStatus.IN_PROGRESS) {
+            throw new InvalidRentalDatesException("Only confirmed or in-progress rentals can be extended");
+        }
+
+        if (extensionRequest == null || extensionRequest.getNewEndDate() == null) {
+            throw new InvalidRentalDatesException("New end date is required");
+        }
+
+        if (!extensionRequest.getNewEndDate().isAfter(existingRental.getEndDate())) {
+            throw new InvalidRentalDatesException("New end date must be after the current end date");
+        }
+
+        List<Rental> overlaps = rentalRepository.findOverlappingRentals(
+                existingRental.getVehicle().getId(),
+                existingRental.getStartDate(),
+                extensionRequest.getNewEndDate(),
+                existingRental.getId()
+        );
+
+        boolean hasConflict = overlaps.stream()
+                .anyMatch(r -> !Objects.equals(r.getId(), existingRental.getId())
+                        && Boolean.FALSE.equals(r.getIsArchived())
+                        && (r.getRentalStatus() == RentalStatus.CONFIRMED || r.getRentalStatus() == RentalStatus.IN_PROGRESS));
+
+        if (hasConflict) {
+            throw new VehicleNotAvailableException("Vehicle is not available for the requested period. Conflict with existing rental.");
+        }
+
+        LocalDateTime oldEndDate = existingRental.getEndDate();
+
+        long additionalDays = ChronoUnit.DAYS.between(oldEndDate.toLocalDate(), extensionRequest.getNewEndDate().toLocalDate());
+        if (additionalDays == 0) additionalDays = 1;
+
+        long initialDays = Math.max(1, ChronoUnit.DAYS.between(existingRental.getStartDate().toLocalDate(), oldEndDate.toLocalDate()));
+        BigDecimal dailyRate = initialDays > 0
+                ? existingRental.getTotalAmount().divide(BigDecimal.valueOf(initialDays), 2, java.math.RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        BigDecimal additionalAmount = dailyRate.multiply(BigDecimal.valueOf(additionalDays));
+
+        BigDecimal oldTotal = existingRental.getTotalAmount() != null ? existingRental.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal oldRemaining = existingRental.getRemainingAmount();
+
+        existingRental.setEndDate(extensionRequest.getNewEndDate());
+        existingRental.setTotalAmount(oldTotal.add(additionalAmount));
+        existingRental.setRemainingAmount((oldRemaining != null ? oldRemaining : oldTotal).add(additionalAmount));
+        existingRental.setUpdatedAt(LocalDateTime.now());
+
+        Rental updated = rentalRepository.save(existingRental);
+
+        try {
+            emailService.sendRentalExtensionEmail(updated, oldEndDate, extensionRequest.getNewEndDate(), additionalAmount);
+        } catch (Exception e) {
+        }
+
+        return RentalExtensionResponse.builder()
+                .rentalId(updated.getId())
+                .message("Rental extended successfully")
+                .oldEndDate(oldEndDate)
+                .newEndDate(extensionRequest.getNewEndDate())
+                .additionalDays(additionalDays)
+                .additionalAmount(additionalAmount)
+                .newTotalAmount(updated.getTotalAmount())
+                .remainingAmount(updated.getRemainingAmount())
+                .extendedAt(LocalDateTime.now())
                 .build();
     }
 }

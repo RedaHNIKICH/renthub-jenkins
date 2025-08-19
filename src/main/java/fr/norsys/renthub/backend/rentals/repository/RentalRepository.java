@@ -25,8 +25,11 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
     @Query("SELECT r FROM Rental r WHERE r.startDate BETWEEN :startDate AND :endDate")
     List<Rental> findByDateRange(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
     
+    @Query("SELECT r FROM Rental r WHERE r.vehicle.id = :vehicleId AND r.startDate <= :endDate AND r.endDate >= :startDate AND r.id != :excludeRentalId")
+    List<Rental> findOverlappingRentals(@Param("vehicleId") Long vehicleId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate, @Param("excludeRentalId") Long excludeRentalId);
+    
     @Query("SELECT r FROM Rental r WHERE r.vehicle.id = :vehicleId AND r.startDate <= :endDate AND r.endDate >= :startDate")
-    List<Rental> findOverlappingRentals(@Param("vehicleId") Long vehicleId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    List<Rental> findOverlappingRentalsForCreation(@Param("vehicleId") Long vehicleId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
     
     List<Rental> findByIsArchivedTrue();
     List<Rental> findByIsArchivedFalse();

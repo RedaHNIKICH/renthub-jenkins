@@ -3,6 +3,8 @@ package fr.norsys.renthub.backend.rentals.controller;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
 import fr.norsys.renthub.backend.rentals.service.RentalService;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -26,6 +28,9 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import fr.norsys.renthub.backend.invoices.service.InvoiceService;
+import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
+import fr.norsys.renthub.backend.invoices.exceptions.InvoiceGenerationException;
 
 @RestController
 @RequestMapping("/v1/api/rental")
@@ -34,6 +39,9 @@ public class RentalController {
 
     @Autowired
     private RentalService rentalService;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     @Autowired
     private ContractService contractService;
@@ -143,6 +151,18 @@ public class RentalController {
                 "success", true,
                 "rental", cancelledRental
         ));
+    }
+
+    @PutMapping("/{id}/extend")
+    public ResponseEntity<?> extendRental(@PathVariable Long id, @RequestBody RentalExtensionRequest request) {
+        try {
+            RentalExtensionResponse response = rentalService.extendRental(id, request);
+            return ResponseEntity.ok(response);
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse(e.getMessage()));
+        } catch (InvalidRentalDatesException | VehicleNotAvailableException e) {
+            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}/archive")
@@ -280,5 +300,24 @@ public class RentalController {
             }
         }
         return response;
+    }
+
+    @PostMapping("/{id}/generate-invoice")
+    public ResponseEntity<?> generateInvoiceForRental(@PathVariable Long id) {
+        try {
+            rentalService.getRentalById(id);
+
+            InvoiceDto invoice = invoiceService.generateInvoiceForRental(id, null);
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(createSuccessResponse(
+                    "Invoice generated successfully for rental", invoice));
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (InvoiceGenerationException e) {
+            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(createErrorResponse("Failed to generate invoice: " + e.getMessage()));
+        }
     }
 }
