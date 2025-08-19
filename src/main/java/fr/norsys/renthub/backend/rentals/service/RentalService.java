@@ -165,7 +165,6 @@ public class RentalService {
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
 
-        // Toujours valider les chevauchements lors de la modification
         validateRentalDateOverlap(rentalDto, existingRental.getId());
 
         Client client = clientRepository.findById(rentalDto.getClientId())
