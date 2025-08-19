@@ -263,7 +263,7 @@ class RentalServiceTest {
             rentalService.createRental(rentalDto);
         });
 
-        assertTrue(exception.getMessage().contains("Le véhicule n'est pas disponible pour cette période"));
+        assertTrue(exception.getMessage().contains("The vehicle is not available for this period"));
         verify(rentalRepository).findOverlappingRentalsForCreation(1L, startDate, endDate);
         verify(clientRepository, never()).findById(any());
         verify(vehicleRepository, never()).findById(any());
