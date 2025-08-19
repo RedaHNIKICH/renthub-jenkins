@@ -1,8 +1,142 @@
 package fr.norsys.renthub.backend.contracts.service;
 
+import fr.norsys.renthub.backend.auth.models.User;
+import fr.norsys.renthub.backend.contracts.dto.ContractDto;
+import fr.norsys.renthub.backend.contracts.enums.ContractStatus;
+import fr.norsys.renthub.backend.contracts.model.Contract;
+import fr.norsys.renthub.backend.contracts.repository.ContractRepository;
+import fr.norsys.renthub.backend.rentals.model.Rental;
+import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+
+@ExtendWith(MockitoExtension.class)
 class ContractServiceTest {
+
+    @Mock
+    private ContractRepository contractRepository;
+
+    @Mock
+    private RentalRepository rentalRepository;
+
+    @InjectMocks
+    private ContractService contractService;
+
+    private Contract contract;
+    private Rental rental;
+    private User author;
+
+    @BeforeEach
+    void setUp() {
+        author = new User();
+        author.setId(1);
+        author.setFirstName("John");
+        author.setLastName("Doe");
+        author.setEmail("john.doe@example.com");
+
+        rental = new Rental();
+        rental.setId(1L);
+        rental.setStartDate(LocalDateTime.now().plusDays(1));
+        rental.setEndDate(LocalDateTime.now().plusDays(5));
+        rental.setResponsible(author);
+
+        contract = new Contract();
+        contract.setId(1L);
+        contract.setReference("RENT-2023-1");
+        contract.setVersion(1);
+        contract.setAuthor(author);
+        contract.setCreatedAt(LocalDateTime.now());
+        contract.setFileName("RENT-2023-1.pdf");
+        contract.setFilePath("uploads/contracts/RENT-2023-1.pdf");
+        contract.setRental(rental);
+        contract.setStatus(ContractStatus.ACTIVE);
+        contract.setIsArchived(false);
+    }
+
+    @Test
+    void getById_shouldReturnContractDto_whenIdExists() {
+        when(contractRepository.findById(1L)).thenReturn(Optional.of(contract));
+
+        ContractDto result = contractService.getById(1L);
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals("RENT-2023-1", result.getReference());
+        assertEquals(1, result.getVersion());
+        assertEquals("John Doe", result.getAuthorName());
+        assertEquals("RENT-2023-1.pdf", result.getFileName());
+        verify(contractRepository).findById(1L);
+    }
+
+    @Test
+    void getById_shouldThrowException_whenIdDoesNotExist() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.getById(999L);
+        });
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
+    }
+
+    @Test
+    void generateForRental_shouldThrowException_whenRentalDoesNotExist() {
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.generateForRental(999L);
+        });
+        assertEquals("404 NOT_FOUND \"Rental not found\"", exception.getMessage());
+        verify(rentalRepository).findById(999L);
+        verify(contractRepository, never()).save(any(Contract.class));
+    }
+
+    @Test
+    void cancelContractsForRental_shouldCancelAllContracts() {
+        List<Contract> contracts = Arrays.asList(contract);
+        when(contractRepository.findByRentalIdAndIsArchivedFalse(1L)).thenReturn(contracts);
+        when(contractRepository.save(any(Contract.class))).thenReturn(contract);
+
+        contractService.cancelContractsForRental(1L);
+
+        verify(contractRepository).findByRentalIdAndIsArchivedFalse(1L);
+
+        ArgumentCaptor<Contract> contractCaptor = ArgumentCaptor.forClass(Contract.class);
+        verify(contractRepository).save(contractCaptor.capture());
+
+        Contract savedContract = contractCaptor.getValue();
+        assertEquals(ContractStatus.CANCELLED, savedContract.getStatus());
+    }
+
+    @Test
+    void cancelContractsForRental_shouldDoNothing_whenNoContractsFound() {
+        when(contractRepository.findByRentalIdAndIsArchivedFalse(1L)).thenReturn(Collections.emptyList());
+
+        contractService.cancelContractsForRental(1L);
+
+        verify(contractRepository).findByRentalIdAndIsArchivedFalse(1L);
+        verify(contractRepository, never()).save(any(Contract.class));
+    }
 }
-
-
