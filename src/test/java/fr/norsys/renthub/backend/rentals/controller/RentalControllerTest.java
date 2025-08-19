@@ -8,6 +8,10 @@ import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
+import fr.norsys.renthub.backend.invoices.service.InvoiceService;
+import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
+import fr.norsys.renthub.backend.invoices.exceptions.InvoiceGenerationException;
+import fr.norsys.renthub.backend.invoices.enums.InvoiceStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,27 +23,34 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class RentalControllerTest {
 
     @Mock
     private RentalService rentalService;
+
+    @Mock
+    private InvoiceService invoiceService;
 
     @InjectMocks
     private RentalController rentalController;
@@ -48,6 +59,7 @@ class RentalControllerTest {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private StatusUpdateRequest statusUpdateRequest;
+    private InvoiceDto invoiceDto;
 
     @BeforeEach
     void setUp() {
@@ -70,6 +82,15 @@ class RentalControllerTest {
 
         statusUpdateRequest = new StatusUpdateRequest();
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
+
+        invoiceDto = InvoiceDto.builder()
+                .id(1L)
+                .invoiceReference("INV-20250101-0001")
+                .status(InvoiceStatus.GENERATED)
+                .rentalId(1L)
+                .totalAmount(new BigDecimal("400.00"))
+                .createdAt(LocalDateTime.now())
+                .build();
     }
 
     @Test
@@ -415,248 +436,6 @@ class RentalControllerTest {
         verify(rentalService).getRentalsByStatus("CONFIRMED");
     }
 
-    @Test
-    void archiveRental_shouldReturnSuccessResponse_whenRentalExists() {
-        doNothing().when(rentalService).archiveRental(1L);
-
-        ResponseEntity<?> response = rentalController.archiveRental(1L);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertTrue((Boolean) responseBody.get("success"));
-        assertEquals("Rental archived successfully", responseBody.get("message"));
-        verify(rentalService).archiveRental(1L);
-    }
-
-    @Test
-    void archiveRental_shouldReturnNotFound_whenRentalDoesNotExist() {
-        doThrow(new RentalNotFoundException("Rental not found with ID: 999"))
-                .when(rentalService).archiveRental(999L);
-
-        ResponseEntity<?> response = rentalController.archiveRental(999L);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNull(response.getBody());
-        verify(rentalService).archiveRental(999L);
-    }
-
-    @Test
-    void archiveRental_shouldReturnBadRequest_whenRuntimeException() {
-        doThrow(new RuntimeException("Archive error"))
-                .when(rentalService).archiveRental(1L);
-
-        ResponseEntity<?> response = rentalController.archiveRental(1L);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Error while archiving: Archive error", responseBody.get("message"));
-        verify(rentalService).archiveRental(1L);
-    }
-
-    @Test
-    void restoreRental_shouldReturnSuccessResponse_whenRentalExists() {
-        when(rentalService.restoreRental(1L)).thenReturn(rentalDto);
-
-        ResponseEntity<?> response = rentalController.restoreRental(1L);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertTrue((Boolean) responseBody.get("success"));
-        assertEquals("Rental restored successfully", responseBody.get("message"));
-        assertNotNull(responseBody.get("rental"));
-        verify(rentalService).restoreRental(1L);
-    }
-
-    @Test
-    void restoreRental_shouldReturnNotFound_whenRentalDoesNotExist() {
-        when(rentalService.restoreRental(999L))
-                .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
-
-        ResponseEntity<?> response = rentalController.restoreRental(999L);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNull(response.getBody());
-        verify(rentalService).restoreRental(999L);
-    }
-
-    @Test
-    void restoreRental_shouldReturnBadRequest_whenRuntimeException() {
-        when(rentalService.restoreRental(1L))
-                .thenThrow(new RuntimeException("Restore error"));
-
-        ResponseEntity<?> response = rentalController.restoreRental(1L);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Error while restoring: Restore error", responseBody.get("message"));
-        verify(rentalService).restoreRental(1L);
-    }
-
-    @Test
-    void getArchivedRentals_shouldReturnListOfArchivedRentals() {
-        List<RentalDto> archivedRentals = Arrays.asList(rentalDto);
-        when(rentalService.getArchivedRentals()).thenReturn(archivedRentals);
-
-        ResponseEntity<List<RentalDto>> response = rentalController.getArchivedRentals();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().size());
-        verify(rentalService).getArchivedRentals();
-    }
-
-    @Test
-    void getCurrentRentals_shouldReturnListOfCurrentRentals() {
-        List<RentalDto> currentRentals = Arrays.asList(rentalDto);
-        when(rentalService.getCurrentRentals()).thenReturn(currentRentals);
-
-        ResponseEntity<List<RentalDto>> response = rentalController.getCurrentRentals();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().size());
-        verify(rentalService).getCurrentRentals();
-    }
-
-    @Test
-    void getArchivedRentalsCount_shouldReturnCount() {
-        when(rentalService.getArchivedRentalsCount()).thenReturn(5L);
-
-        ResponseEntity<Long> response = rentalController.getArchivedRentalsCount();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(5L, response.getBody());
-        verify(rentalService).getArchivedRentalsCount();
-    }
-
-    @Test
-    void getCurrentRentalsCount_shouldReturnCount() {
-        when(rentalService.getCurrentRentalsCount()).thenReturn(10L);
-
-        ResponseEntity<Long> response = rentalController.getCurrentRentalsCount();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(10L, response.getBody());
-        verify(rentalService).getCurrentRentalsCount();
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnSuccessResponse_whenValidRequest() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class))).thenReturn(rentalDto);
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertTrue((Boolean) responseBody.get("success"));
-        assertEquals("Status updated successfully", responseBody.get("message"));
-        assertNotNull(responseBody.get("rental"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnNotFound_whenRentalDoesNotExist() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
-                .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Rental not found with ID: 999", responseBody.get("message"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnBadRequest_whenCancellationTooLate() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
-                .thenThrow(new RuntimeException("Cancellation allowed only 48 hours before start date"));
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Cancellation allowed only 48 hours before start date", responseBody.get("message"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnBadRequest_whenInvalidTransition() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
-                .thenThrow(new RuntimeException("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed"));
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed", responseBody.get("message"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnBadRequest_whenOverdueTransitionInvalid() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
-                .thenThrow(new RuntimeException("Cannot transition OVERDUE to IN_PROGRESS after end date has passed"));
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Cannot transition OVERDUE to IN_PROGRESS after end date has passed", responseBody.get("message"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
-
-    @Test
-    void updateRentalStatus_shouldReturnBadRequest_whenStatusChangeNotAllowed() {
-        when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
-                .thenThrow(new RuntimeException("Status change not allowed from COMPLETED"));
-
-        ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
-        assertEquals(false, responseBody.get("success"));
-        assertEquals("Status change not allowed from COMPLETED", responseBody.get("message"));
-        verify(rentalService).updateRentalStatus(statusUpdateRequest);
-    }
 
     @Test
     void updateRentalStatus_shouldReturnBadRequest_whenGenericRuntimeException() {
@@ -674,4 +453,345 @@ class RentalControllerTest {
         assertEquals("Unexpected error during status update", responseBody.get("message"));
         verify(rentalService).updateRentalStatus(statusUpdateRequest);
     }
+
+    @Test
+    void generateInvoiceForRental_shouldReturnCreatedInvoice_whenValidRentalId() {
+        when(rentalService.getRentalById(1L)).thenReturn(rentalDto);
+        when(invoiceService.generateInvoiceForRental(eq(1L), isNull())).thenReturn(invoiceDto);
+
+        ResponseEntity<?> response = rentalController.generateInvoiceForRental(1L);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertTrue((Boolean) responseBody.get("success"));
+        assertEquals("Invoice generated successfully for rental", responseBody.get("message"));
+        assertNotNull(responseBody.get("data"));
+
+        verify(rentalService).getRentalById(1L);
+        verify(invoiceService).generateInvoiceForRental(1L, null);
+    }
+
+    @Test
+    void generateInvoiceForRental_shouldReturnNotFound_whenRentalDoesNotExist() {
+        when(rentalService.getRentalById(999L))
+                .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
+
+        ResponseEntity<?> response = rentalController.generateInvoiceForRental(999L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(rentalService).getRentalById(999L);
+        verify(invoiceService, never()).generateInvoiceForRental(any(), any());
+    }
+
+    @Test
+    void generateInvoiceForRental_shouldReturnBadRequest_whenInvoiceGenerationException() {
+        when(rentalService.getRentalById(1L)).thenReturn(rentalDto);
+        when(invoiceService.generateInvoiceForRental(eq(1L), isNull()))
+                .thenThrow(new InvoiceGenerationException("An active invoice already exists for this rental"));
+
+        ResponseEntity<?> response = rentalController.generateInvoiceForRental(1L);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("An active invoice already exists for this rental", responseBody.get("message"));
+
+        verify(rentalService).getRentalById(1L);
+        verify(invoiceService).generateInvoiceForRental(1L, null);
+    }
+
+    @Test
+    void generateInvoiceForRental_shouldReturnInternalServerError_whenUnexpectedException() {
+        when(rentalService.getRentalById(1L)).thenReturn(rentalDto);
+        when(invoiceService.generateInvoiceForRental(eq(1L), isNull()))
+                .thenThrow(new RuntimeException("Database connection failed"));
+
+        ResponseEntity<?> response = rentalController.generateInvoiceForRental(1L);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("success"));
+        assertEquals("Failed to generate invoice: Database connection failed", responseBody.get("message"));
+
+        verify(rentalService).getRentalById(1L);
+        verify(invoiceService).generateInvoiceForRental(1L, null);
+    }
+
+    @Test
+    void generateInvoiceForRental_shouldReturnCreatedInvoice_withCorrectResponseStructure() {
+        when(rentalService.getRentalById(1L)).thenReturn(rentalDto);
+        when(invoiceService.generateInvoiceForRental(eq(1L), isNull())).thenReturn(invoiceDto);
+
+        ResponseEntity<?> response = rentalController.generateInvoiceForRental(1L);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+
+        assertTrue(responseBody.containsKey("success"));
+        assertTrue(responseBody.containsKey("message"));
+        assertTrue(responseBody.containsKey("timestamp"));
+        assertTrue(responseBody.containsKey("data"));
+
+        assertTrue((Boolean) responseBody.get("success"));
+        assertEquals("Invoice generated successfully for rental", responseBody.get("message"));
+        assertNotNull(responseBody.get("timestamp"));
+
+        InvoiceDto returnedInvoice = (InvoiceDto) responseBody.get("data");
+        assertEquals(invoiceDto.getId(), returnedInvoice.getId());
+        assertEquals(invoiceDto.getInvoiceReference(), returnedInvoice.getInvoiceReference());
+    }
+@Test
+void archiveRental_shouldReturnSuccessResponse_whenRentalExists() {
+    doNothing().when(rentalService).archiveRental(1L);
+
+    ResponseEntity<?> response = rentalController.archiveRental(1L);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertTrue((Boolean) responseBody.get("success"));
+    assertEquals("Rental archived successfully", responseBody.get("message"));
+    verify(rentalService).archiveRental(1L);
+}
+
+@Test
+void archiveRental_shouldReturnNotFound_whenRentalDoesNotExist() {
+    doThrow(new RentalNotFoundException("Rental not found with ID: 999"))
+            .when(rentalService).archiveRental(999L);
+
+    ResponseEntity<?> response = rentalController.archiveRental(999L);
+
+    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+    assertNull(response.getBody());
+    verify(rentalService).archiveRental(999L);
+}
+
+@Test
+void archiveRental_shouldReturnBadRequest_whenRuntimeException() {
+    doThrow(new RuntimeException("Archive error"))
+            .when(rentalService).archiveRental(1L);
+
+    ResponseEntity<?> response = rentalController.archiveRental(1L);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Error while archiving: Archive error", responseBody.get("message"));
+    verify(rentalService).archiveRental(1L);
+}
+
+@Test
+void restoreRental_shouldReturnSuccessResponse_whenRentalExists() {
+    when(rentalService.restoreRental(1L)).thenReturn(rentalDto);
+
+    ResponseEntity<?> response = rentalController.restoreRental(1L);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertTrue((Boolean) responseBody.get("success"));
+    assertEquals("Rental restored successfully", responseBody.get("message"));
+    assertNotNull(responseBody.get("rental"));
+    verify(rentalService).restoreRental(1L);
+}
+
+@Test
+void restoreRental_shouldReturnNotFound_whenRentalDoesNotExist() {
+    when(rentalService.restoreRental(999L))
+            .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
+
+    ResponseEntity<?> response = rentalController.restoreRental(999L);
+
+    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+    assertNull(response.getBody());
+    verify(rentalService).restoreRental(999L);
+}
+
+@Test
+void restoreRental_shouldReturnBadRequest_whenRuntimeException() {
+    when(rentalService.restoreRental(1L))
+            .thenThrow(new RuntimeException("Restore error"));
+
+    ResponseEntity<?> response = rentalController.restoreRental(1L);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Error while restoring: Restore error", responseBody.get("message"));
+    verify(rentalService).restoreRental(1L);
+}
+
+@Test
+void getArchivedRentals_shouldReturnListOfArchivedRentals() {
+    List<RentalDto> archivedRentals = Arrays.asList(rentalDto);
+    when(rentalService.getArchivedRentals()).thenReturn(archivedRentals);
+
+    ResponseEntity<List<RentalDto>> response = rentalController.getArchivedRentals();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertEquals(1, response.getBody().size());
+    verify(rentalService).getArchivedRentals();
+}
+
+@Test
+void getCurrentRentals_shouldReturnListOfCurrentRentals() {
+    List<RentalDto> currentRentals = Arrays.asList(rentalDto);
+    when(rentalService.getCurrentRentals()).thenReturn(currentRentals);
+
+    ResponseEntity<List<RentalDto>> response = rentalController.getCurrentRentals();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertEquals(1, response.getBody().size());
+    verify(rentalService).getCurrentRentals();
+}
+
+@Test
+void getArchivedRentalsCount_shouldReturnCount() {
+    when(rentalService.getArchivedRentalsCount()).thenReturn(5L);
+
+    ResponseEntity<Long> response = rentalController.getArchivedRentalsCount();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertEquals(5L, response.getBody());
+    verify(rentalService).getArchivedRentalsCount();
+}
+
+@Test
+void getCurrentRentalsCount_shouldReturnCount() {
+    when(rentalService.getCurrentRentalsCount()).thenReturn(10L);
+
+    ResponseEntity<Long> response = rentalController.getCurrentRentalsCount();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertEquals(10L, response.getBody());
+    verify(rentalService).getCurrentRentalsCount();
+}
+
+@Test
+void updateRentalStatus_shouldReturnSuccessResponse_whenValidRequest() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class))).thenReturn(rentalDto);
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertTrue((Boolean) responseBody.get("success"));
+    assertEquals("Status updated successfully", responseBody.get("message"));
+    assertNotNull(responseBody.get("rental"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
+
+@Test
+void updateRentalStatus_shouldReturnNotFound_whenRentalDoesNotExist() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
+            .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Rental not found with ID: 999", responseBody.get("message"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
+
+@Test
+void updateRentalStatus_shouldReturnBadRequest_whenCancellationTooLate() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
+            .thenThrow(new RuntimeException("Cancellation allowed only 48 hours before start date"));
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Cancellation allowed only 48 hours before start date", responseBody.get("message"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
+
+@Test
+void updateRentalStatus_shouldReturnBadRequest_whenInvalidTransition() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
+            .thenThrow(new RuntimeException("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed"));
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Only transitions from CONFIRMED to CANCELLED (48h) or IN_PROGRESS are allowed", responseBody.get("message"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
+
+@Test
+void updateRentalStatus_shouldReturnBadRequest_whenOverdueTransitionInvalid() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
+            .thenThrow(new RuntimeException("Cannot transition OVERDUE to IN_PROGRESS after end date has passed"));
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Cannot transition OVERDUE to IN_PROGRESS after end date has passed", responseBody.get("message"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
+
+@Test
+void updateRentalStatus_shouldReturnBadRequest_whenStatusChangeNotAllowed() {
+    when(rentalService.updateRentalStatus(any(StatusUpdateRequest.class)))
+            .thenThrow(new RuntimeException("Status change not allowed from COMPLETED"));
+
+    ResponseEntity<?> response = rentalController.updateRentalStatus(statusUpdateRequest);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertNotNull(response.getBody());
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+    assertEquals(false, responseBody.get("success"));
+    assertEquals("Status change not allowed from COMPLETED", responseBody.get("message"));
+    verify(rentalService).updateRentalStatus(statusUpdateRequest);
+}
 }

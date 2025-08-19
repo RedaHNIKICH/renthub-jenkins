@@ -23,6 +23,9 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import fr.norsys.renthub.backend.invoices.service.InvoiceService;
+import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
+import fr.norsys.renthub.backend.invoices.exceptions.InvoiceGenerationException;
 
 @RestController
 @RequestMapping("/v1/api/rental")
@@ -31,6 +34,9 @@ public class RentalController {
 
     @Autowired
     private RentalService rentalService;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     @GetMapping
     public ResponseEntity<List<RentalDto>> getAllRentals() {
@@ -268,5 +274,24 @@ public class RentalController {
             }
         }
         return response;
+    }
+
+    @PostMapping("/{id}/generate-invoice")
+    public ResponseEntity<?> generateInvoiceForRental(@PathVariable Long id) {
+        try {
+            rentalService.getRentalById(id);
+
+            InvoiceDto invoice = invoiceService.generateInvoiceForRental(id, null);
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(createSuccessResponse(
+                    "Invoice generated successfully for rental", invoice));
+        } catch (RentalNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (InvoiceGenerationException e) {
+            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(createErrorResponse("Failed to generate invoice: " + e.getMessage()));
+        }
     }
 }
