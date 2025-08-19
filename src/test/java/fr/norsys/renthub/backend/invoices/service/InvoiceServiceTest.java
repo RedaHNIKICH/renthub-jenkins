@@ -45,6 +45,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import java.io.ByteArrayInputStream;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Row;
 
 @ExtendWith(MockitoExtension.class)
 class InvoiceServiceTest {
@@ -621,5 +626,246 @@ class InvoiceServiceTest {
         });
 
         invoiceService.generateInvoiceForRental(1L, user);
+    }
+
+    @Test
+    void getAllInvoices_shouldReturnListOfInvoiceDtos_whenInvoicesExist() {
+        Invoice invoice2 = Invoice.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .version(1)
+                .status(InvoiceStatus.SENT)
+                .rental(rental)
+                .totalAmount(new BigDecimal("300.00"))
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        List<Invoice> invoices = Arrays.asList(invoice, invoice2);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        List<InvoiceDto> result = invoiceService.getAllInvoices();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals("INV-20250101-0001", result.get(0).getInvoiceReference());
+        assertEquals("INV-20250101-0002", result.get(1).getInvoiceReference());
+        assertEquals(InvoiceStatus.GENERATED, result.get(0).getStatus());
+        assertEquals(InvoiceStatus.SENT, result.get(1).getStatus());
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void getAllInvoices_shouldReturnEmptyList_whenNoInvoicesExist() {
+        when(invoiceRepository.findAll()).thenReturn(Collections.emptyList());
+
+        List<InvoiceDto> result = invoiceService.getAllInvoices();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(invoiceRepository).findAll();
+    }
+    @Test
+    void exportInvoicesToExcel_shouldReturnExcelBytes_whenInvoicesExist() throws IOException {
+        Invoice invoice2 = Invoice.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .version(2)
+                .status(InvoiceStatus.CANCELLED)
+                .rental(rental)
+                .totalAmount(new BigDecimal("300.00"))
+                .createdAt(LocalDateTime.now().minusDays(1))
+                .dueDate(LocalDateTime.now().plusDays(15))
+                .cancelledAt(LocalDateTime.now())
+                .cancellationReason("Client request")
+                .build();
+
+        List<Invoice> invoices = Arrays.asList(invoice, invoice2);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldCreateCorrectExcelStructure() throws IOException {
+        List<Invoice> invoices = Arrays.asList(invoice);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            assertNotNull(sheet);
+
+            Row headerRow = sheet.getRow(0);
+            assertNotNull(headerRow);
+            assertEquals("Référence", headerRow.getCell(0).getStringCellValue());
+            assertEquals("Version", headerRow.getCell(1).getStringCellValue());
+            assertEquals("Date de création", headerRow.getCell(2).getStringCellValue());
+            assertEquals("Montant total", headerRow.getCell(3).getStringCellValue());
+            assertEquals("Statut", headerRow.getCell(4).getStringCellValue());
+            assertEquals("Client", headerRow.getCell(5).getStringCellValue());
+            assertEquals("Véhicule", headerRow.getCell(6).getStringCellValue());
+            assertEquals("Date d'échéance", headerRow.getCell(7).getStringCellValue());
+            assertEquals("Date d'annulation", headerRow.getCell(8).getStringCellValue());
+            assertEquals("Raison d'annulation", headerRow.getCell(9).getStringCellValue());
+
+            Row dataRow = sheet.getRow(1);
+            assertNotNull(dataRow);
+            assertEquals("INV-20250101-0001", dataRow.getCell(0).getStringCellValue());
+            assertEquals(1, (int) dataRow.getCell(1).getNumericCellValue());
+            assertEquals("GENERATED", dataRow.getCell(4).getStringCellValue());
+            assertEquals("John Doe", dataRow.getCell(5).getStringCellValue());
+            assertEquals("Toyota 2020", dataRow.getCell(6).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldHandleIndividualClient() throws IOException {
+        List<Invoice> invoices = Arrays.asList(invoice);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            Row dataRow = sheet.getRow(1);
+            assertEquals("John Doe", dataRow.getCell(5).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldHandleLegalEntityClient() throws IOException {
+        rental.setClient(legalEntityClient);
+        List<Invoice> invoices = Arrays.asList(invoice);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            Row dataRow = sheet.getRow(1);
+            assertEquals("Acme Corp", dataRow.getCell(5).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldHandleNullDates() throws IOException {
+        invoice.setDueDate(null);
+        invoice.setCancelledAt(null);
+        invoice.setCancellationReason(null);
+
+        List<Invoice> invoices = Arrays.asList(invoice);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            Row dataRow = sheet.getRow(1);
+            assertEquals("", dataRow.getCell(7).getStringCellValue());
+            assertEquals("", dataRow.getCell(8).getStringCellValue());
+            assertEquals("", dataRow.getCell(9).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldReturnEmptyExcelFile_whenNoInvoices() throws IOException {
+        when(invoiceRepository.findAll()).thenReturn(Collections.emptyList());
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            assertNotNull(sheet);
+            assertEquals(0, sheet.getLastRowNum());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldFormatDatesCorrectly() throws IOException {
+        LocalDateTime testDate = LocalDateTime.of(2025, 1, 15, 14, 30);
+        invoice.setCreatedAt(testDate);
+        invoice.setDueDate(testDate.plusDays(30));
+
+        List<Invoice> invoices = Arrays.asList(invoice);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+            Row dataRow = sheet.getRow(1);
+            assertEquals("15/01/2025 14:30", dataRow.getCell(2).getStringCellValue());
+            assertEquals("14/02/2025 14:30", dataRow.getCell(7).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldHandleMultipleInvoicesWithDifferentClients() throws IOException {
+        Rental rental2 = new Rental();
+        rental2.setClient(legalEntityClient);
+        rental2.setVehicle(vehicle);
+
+        Invoice invoice2 = Invoice.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .version(1)
+                .status(InvoiceStatus.PAID)
+                .rental(rental2)
+                .totalAmount(new BigDecimal("600.00"))
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        List<Invoice> invoices = Arrays.asList(invoice, invoice2);
+        when(invoiceRepository.findAll()).thenReturn(invoices);
+
+        byte[] result = invoiceService.exportInvoicesToExcel();
+
+        assertNotNull(result);
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Factures");
+
+            Row firstDataRow = sheet.getRow(1);
+            assertEquals("John Doe", firstDataRow.getCell(5).getStringCellValue());
+
+            Row secondDataRow = sheet.getRow(2);
+            assertEquals("Acme Corp", secondDataRow.getCell(5).getStringCellValue());
+        }
+
+        verify(invoiceRepository).findAll();
     }
 }

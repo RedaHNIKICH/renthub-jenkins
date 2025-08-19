@@ -19,6 +19,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -49,6 +57,12 @@ public class InvoiceService {
     private boolean saveFiles;
 
     private static final int DEFAULT_DUE_DAYS = 30;
+
+    public List<InvoiceDto> getAllInvoices() {
+        return invoiceRepository.findAll().stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
 
     public InvoiceDto getInvoiceById(Long id) {
         Invoice invoice = invoiceRepository.findById(id)
@@ -171,6 +185,70 @@ public class InvoiceService {
         }
 
         return Files.readAllBytes(filePath);
+    }
+
+    public byte[] exportInvoicesToExcel() throws IOException {
+        List<Invoice> invoices = invoiceRepository.findAll();
+
+        try (Workbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+            Sheet sheet = workbook.createSheet("Factures");
+            Row headerRow = sheet.createRow(0);
+            String[] headers = {
+                    "Référence", "Version", "Date de création", "Montant total", "Statut",
+                    "Client", "Véhicule", "Date d'échéance", "Date d'annulation", "Raison d'annulation"
+            };
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+            int rowNum = 1;
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+            for (Invoice invoice : invoices) {
+                Row row = sheet.createRow(rowNum++);
+
+                row.createCell(0).setCellValue(invoice.getInvoiceReference());
+                row.createCell(1).setCellValue(invoice.getVersion());
+                row.createCell(2).setCellValue(invoice.getCreatedAt().format(formatter));
+                row.createCell(3).setCellValue(invoice.getTotalAmount().doubleValue());
+                row.createCell(4).setCellValue(invoice.getStatus().name());
+                String clientName = "";
+                if (invoice.getRental().getClient() instanceof Individual) {
+                    Individual individual = (Individual) invoice.getRental().getClient();
+                    clientName = individual.getFirstName() + " " + individual.getLastName();
+                } else if (invoice.getRental().getClient() instanceof LegalEntity) {
+                    LegalEntity legalEntity = (LegalEntity) invoice.getRental().getClient();
+                    clientName = legalEntity.getCompanyName();
+                }
+                row.createCell(5).setCellValue(clientName);
+
+                String vehicleInfo = invoice.getRental().getVehicle().getBrand() + " " +
+                        invoice.getRental().getVehicle().getModel();
+                row.createCell(6).setCellValue(vehicleInfo);
+
+                row.createCell(7).setCellValue(invoice.getDueDate() != null ?
+                        invoice.getDueDate().format(formatter) : "");
+                row.createCell(8).setCellValue(invoice.getCancelledAt() != null ?
+                        invoice.getCancelledAt().format(formatter) : "");
+                row.createCell(9).setCellValue(invoice.getCancellationReason() != null ?
+                        invoice.getCancellationReason() : "");
+            }
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        }
     }
 
     private boolean isValidForInvoiceGeneration(RentalStatus status) {

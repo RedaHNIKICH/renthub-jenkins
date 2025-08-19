@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.List;
 import java.io.IOException;
 
 @RestController
@@ -30,6 +31,41 @@ public class InvoiceController {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @GetMapping
+    public ResponseEntity<List<InvoiceDto>> getAllInvoices() {
+        try {
+            List<InvoiceDto> invoices = invoiceService.getAllInvoices();
+            return ResponseEntity.ok(invoices);
+        } catch (Exception e) {
+            log.error("Error fetching all invoices: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<InvoiceDto> getInvoiceById(@PathVariable Long id) {
+        try {
+            InvoiceDto invoice = invoiceService.getInvoiceById(id);
+            return ResponseEntity.ok(invoice);
+        } catch (InvoiceNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            log.error("Error fetching invoice {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/rental/{rentalId}")
+    public ResponseEntity<List<InvoiceDto>> getInvoicesByRentalId(@PathVariable Long rentalId) {
+        try {
+            List<InvoiceDto> invoices = invoiceService.getInvoicesByRentalId(rentalId);
+            return ResponseEntity.ok(invoices);
+        } catch (Exception e) {
+            log.error("Error fetching invoices for rental {}: {}", rentalId, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
 
     @PostMapping("/rental/{rentalId}/generate")
     public ResponseEntity<InvoiceDto> generateInvoiceForRental(@PathVariable Long rentalId) {
@@ -131,6 +167,23 @@ public class InvoiceController {
             return ResponseEntity.ok(fileInfo);
         } catch (InvoiceNotFoundException e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/export/excel")
+    public ResponseEntity<byte[]> exportInvoicesToExcel() {
+        try {
+            byte[] excelBytes = invoiceService.exportInvoicesToExcel();
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDispositionFormData("attachment", "factures.xlsx");
+            headers.setContentLength(excelBytes.length);
+
+            return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error exporting invoices to Excel: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 }

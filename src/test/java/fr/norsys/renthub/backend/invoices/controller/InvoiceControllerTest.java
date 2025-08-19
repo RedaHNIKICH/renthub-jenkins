@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -373,5 +377,182 @@ class InvoiceControllerTest {
         assertEquals("INV-20250101-0001", fileInfo.get("invoiceReference"));
 
         verify(invoiceService).getInvoiceById(1L);
+    }
+
+    @Test
+    void getAllInvoices_shouldReturnListOfInvoices_whenInvoicesExist() {
+        InvoiceDto invoice2 = InvoiceDto.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .status(InvoiceStatus.SENT)
+                .totalAmount(new BigDecimal("300.00"))
+                .build();
+
+        List<InvoiceDto> invoices = Arrays.asList(invoiceDto, invoice2);
+        when(invoiceService.getAllInvoices()).thenReturn(invoices);
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getAllInvoices();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().size());
+        assertEquals("INV-20250101-0001", response.getBody().get(0).getInvoiceReference());
+        assertEquals("INV-20250101-0002", response.getBody().get(1).getInvoiceReference());
+        verify(invoiceService).getAllInvoices();
+    }
+
+    @Test
+    void getAllInvoices_shouldReturnEmptyList_whenNoInvoicesExist() {
+        when(invoiceService.getAllInvoices()).thenReturn(Collections.emptyList());
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getAllInvoices();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().isEmpty());
+        verify(invoiceService).getAllInvoices();
+    }
+
+    @Test
+    void getAllInvoices_shouldReturnInternalServerError_whenServiceThrowsException() {
+        when(invoiceService.getAllInvoices()).thenThrow(new RuntimeException("Database connection failed"));
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getAllInvoices();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).getAllInvoices();
+    }
+
+    @Test
+    void getInvoiceById_shouldReturnInvoice_whenInvoiceExists() {
+        when(invoiceService.getInvoiceById(1L)).thenReturn(invoiceDto);
+
+        ResponseEntity<InvoiceDto> response = invoiceController.getInvoiceById(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("INV-20250101-0001", response.getBody().getInvoiceReference());
+        assertEquals(InvoiceStatus.GENERATED, response.getBody().getStatus());
+        verify(invoiceService).getInvoiceById(1L);
+    }
+
+    @Test
+    void getInvoiceById_shouldReturnNotFound_whenInvoiceNotExists() {
+        when(invoiceService.getInvoiceById(999L))
+                .thenThrow(new InvoiceNotFoundException("Invoice not found with ID: 999"));
+
+        ResponseEntity<InvoiceDto> response = invoiceController.getInvoiceById(999L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).getInvoiceById(999L);
+    }
+
+    @Test
+    void getInvoiceById_shouldReturnInternalServerError_whenServiceThrowsException() {
+        when(invoiceService.getInvoiceById(1L))
+                .thenThrow(new RuntimeException("Database connection failed"));
+
+        ResponseEntity<InvoiceDto> response = invoiceController.getInvoiceById(1L);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).getInvoiceById(1L);
+    }
+
+    @Test
+    void getInvoicesByRentalId_shouldReturnListOfInvoices_whenInvoicesExist() {
+        InvoiceDto invoice2 = InvoiceDto.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .version(2)
+                .status(InvoiceStatus.CANCELLED)
+                .rentalId(1L)
+                .build();
+
+        List<InvoiceDto> invoices = Arrays.asList(invoiceDto, invoice2);
+        when(invoiceService.getInvoicesByRentalId(1L)).thenReturn(invoices);
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getInvoicesByRentalId(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().size());
+        assertEquals(1L, response.getBody().get(0).getRentalId());
+        assertEquals(1L, response.getBody().get(1).getRentalId());
+        assertEquals(1, response.getBody().get(0).getVersion());
+        assertEquals(2, response.getBody().get(1).getVersion());
+        verify(invoiceService).getInvoicesByRentalId(1L);
+    }
+
+    @Test
+    void getInvoicesByRentalId_shouldReturnEmptyList_whenNoInvoicesForRental() {
+        when(invoiceService.getInvoicesByRentalId(1L)).thenReturn(Collections.emptyList());
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getInvoicesByRentalId(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().isEmpty());
+        verify(invoiceService).getInvoicesByRentalId(1L);
+    }
+
+    @Test
+    void getInvoicesByRentalId_shouldReturnInternalServerError_whenServiceThrowsException() {
+        when(invoiceService.getInvoicesByRentalId(1L))
+                .thenThrow(new RuntimeException("Database connection failed"));
+
+        ResponseEntity<List<InvoiceDto>> response = invoiceController.getInvoicesByRentalId(1L);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).getInvoicesByRentalId(1L);
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldReturnInternalServerError_whenServiceThrowsIOException() throws IOException {
+        when(invoiceService.exportInvoicesToExcel())
+                .thenThrow(new IOException("Error writing Excel file"));
+
+        ResponseEntity<byte[]> response = invoiceController.exportInvoicesToExcel();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).exportInvoicesToExcel();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldReturnInternalServerError_whenServiceThrowsException() throws IOException {
+        when(invoiceService.exportInvoicesToExcel())
+                .thenThrow(new RuntimeException("Database connection failed"));
+
+        ResponseEntity<byte[]> response = invoiceController.exportInvoicesToExcel();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNull(response.getBody());
+        verify(invoiceService).exportInvoicesToExcel();
+    }
+
+    @Test
+    void exportInvoicesToExcel_shouldReturnValidHeaders_whenSuccessful() throws IOException {
+        byte[] excelBytes = "Sample Excel content".getBytes();
+        when(invoiceService.exportInvoicesToExcel()).thenReturn(excelBytes);
+
+        ResponseEntity<byte[]> response = invoiceController.exportInvoicesToExcel();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+
+        HttpHeaders headers = response.getHeaders();
+        assertNotNull(headers);
+        assertEquals(MediaType.APPLICATION_OCTET_STREAM, headers.getContentType());
+        assertEquals(excelBytes.length, headers.getContentLength());
+
+        String contentDisposition = headers.getFirst("Content-Disposition");
+        assertNotNull(contentDisposition);
+        assertTrue(contentDisposition.contains("attachment"));
+        assertTrue(contentDisposition.contains("factures.xlsx"));
+
+        verify(invoiceService).exportInvoicesToExcel();
     }
 }

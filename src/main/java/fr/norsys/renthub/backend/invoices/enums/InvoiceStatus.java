@@ -5,5 +5,6 @@ public enum InvoiceStatus {
     SENT,
     PAID,
     CANCELLED,
-    OVERDUE
+    OVERDUE,
+    ARCHIVED
 }
