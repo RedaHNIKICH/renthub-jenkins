@@ -1,6 +1,8 @@
 package fr.norsys.renthub.backend.rentals.service;
 
 import fr.norsys.renthub.backend.rentals.dto.RentalDetailDto;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionRequest;
+import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.dto.RentalDto;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
@@ -71,6 +73,7 @@ class RentalServiceTest {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private StatusUpdateRequest statusUpdateRequest;
+    private RentalExtensionRequest extensionRequest;
 
     @BeforeEach
     void setUp() {
@@ -120,6 +123,8 @@ class RentalServiceTest {
 
         statusUpdateRequest = new StatusUpdateRequest();
         statusUpdateRequest.setNewStatus(RentalStatus.CANCELLED);
+
+        extensionRequest = new RentalExtensionRequest(endDate.plusDays(2));
     }
 
     @Test
@@ -268,6 +273,53 @@ class RentalServiceTest {
         assertEquals("Start date cannot be too far in the past", exception.getMessage());
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
+    }
+
+    @Test
+    void extendRental_shouldSucceed_whenValidAndNoConflict() {
+        rental.setRentalStatus(RentalStatus.CONFIRMED);
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2)))
+                .thenReturn(Collections.emptyList());
+        when(rentalRepository.save(any(Rental.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RentalExtensionResponse response = rentalService.extendRental(1L, extensionRequest);
+
+        assertNotNull(response);
+        assertEquals(1L, response.getRentalId());
+        assertEquals(endDate, response.getOldEndDate());
+        assertEquals(endDate.plusDays(2), response.getNewEndDate());
+        verify(emailService).sendRentalExtensionEmail(any(Rental.class), any(LocalDateTime.class), any(LocalDateTime.class), any(BigDecimal.class));
+    }
+
+    @Test
+    void extendRental_shouldThrow_whenNewEndDateInvalid() {
+        rental.setRentalStatus(RentalStatus.CONFIRMED);
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+
+        RentalExtensionRequest invalid = new RentalExtensionRequest(endDate);
+        assertThrows(InvalidRentalDatesException.class, () -> rentalService.extendRental(1L, invalid));
+        verify(rentalRepository, never()).save(any(Rental.class));
+    }
+
+    @Test
+    void extendRental_shouldThrow_whenStatusNotEligible() {
+        rental.setRentalStatus(RentalStatus.COMPLETED);
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+
+        assertThrows(InvalidRentalDatesException.class, () -> rentalService.extendRental(1L, extensionRequest));
+        verify(rentalRepository, never()).save(any(Rental.class));
+    }
+
+    @Test
+    void extendRental_shouldThrow_whenConflictDetected() {
+        rental.setRentalStatus(RentalStatus.CONFIRMED);
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2)))
+                .thenReturn(Arrays.asList(new Rental()));
+
+        assertThrows(VehicleNotAvailableException.class, () -> rentalService.extendRental(1L, extensionRequest));
+        verify(rentalRepository, never()).save(any(Rental.class));
     }
 
     @Test
