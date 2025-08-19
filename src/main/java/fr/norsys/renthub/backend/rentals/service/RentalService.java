@@ -26,6 +26,7 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
+import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +63,9 @@ public class RentalService {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findByIsArchivedFalse().stream()
@@ -142,6 +146,10 @@ public class RentalService {
 
             Rental savedRental = rentalRepository.save(rental);
 
+            if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
+                invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
+            }
+
             try {
                 emailService.sendRentalConfirmationEmail(savedRental);
             } catch (Exception e) {
@@ -159,6 +167,7 @@ public class RentalService {
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + id));
 
         RentalDto oldRentalDto = convertToDto(existingRental);
+        RentalStatus oldStatus = existingRental.getRentalStatus();
 
         validateRentalData(rentalDto);
         validateRentalDates(rentalDto);
@@ -192,9 +201,11 @@ public class RentalService {
         existingRental.setCustomerComment(rentalDto.getCustomerComment());
         existingRental.setCancellationReason(rentalDto.getCancellationReason());
 
+        RentalStatus newStatus = null;
         if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
             try {
-                existingRental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
+                newStatus = RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase());
+                existingRental.setRentalStatus(newStatus);
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("Invalid rental status: " + rentalDto.getRentalStatus() +
                         ". Accepted values: " + java.util.Arrays.toString(RentalStatus.values()));
@@ -242,6 +253,7 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
+        handleInvoiceStatusChanges(oldStatus, newStatus, savedRental, responsible);
 
         try {
             paymentService.recomputeRentalPaymentStatus(savedRental.getId());
@@ -256,6 +268,24 @@ public class RentalService {
         }
 
         return convertToDto(savedRental);
+    }
+
+    private void handleInvoiceStatusChanges(RentalStatus oldStatus, RentalStatus newStatus, Rental rental, User responsible) {
+        if (newStatus == null) return;
+
+        if (oldStatus != RentalStatus.CONFIRMED && newStatus == RentalStatus.CONFIRMED) {
+            invoiceService.generateInvoiceForRental(rental.getId(), responsible);
+        }
+
+        if (newStatus == RentalStatus.CANCELLED) {
+            try {
+                String cancellationReason = rental.getCancellationReason() != null ?
+                        rental.getCancellationReason() : "Rental cancelled";
+                invoiceService.cancelInvoicesForRental(rental.getId(), cancellationReason, responsible);
+                  } catch (Exception e) {
+                log.warn("Failed to cancel invoices for rental ID {}: {}", rental.getId(), e.getMessage());
+            }
+        }
     }
 
     public void deleteRental(Long id) {
@@ -327,6 +357,13 @@ public class RentalService {
         rental.setRentalStatus(RentalStatus.CANCELLED);
         rental.setCancellationReason(cancellationReason);
         Rental savedRental = rentalRepository.save(rental);
+
+        try {
+            invoiceService.cancelInvoicesForRental(rentalId, cancellationReason, rental.getResponsible());
+           } catch (Exception e) {
+            log.warn("Failed to cancel invoices for cancelled rental ID {}: {}", rentalId, e.getMessage());
+        }
+
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
         return rentalDto;

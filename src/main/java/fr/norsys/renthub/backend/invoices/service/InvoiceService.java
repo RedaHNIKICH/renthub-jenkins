@@ -1,0 +1,252 @@
+package fr.norsys.renthub.backend.invoices.service;
+
+import fr.norsys.renthub.backend.invoices.model.Invoice;
+import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
+import fr.norsys.renthub.backend.invoices.enums.InvoiceStatus;
+import fr.norsys.renthub.backend.invoices.repository.InvoiceRepository;
+import fr.norsys.renthub.backend.invoices.exceptions.InvoiceNotFoundException;
+import fr.norsys.renthub.backend.invoices.exceptions.InvoiceGenerationException;
+import fr.norsys.renthub.backend.rentals.model.Rental;
+import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
+import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
+import fr.norsys.renthub.backend.auth.models.User;
+import fr.norsys.renthub.backend.clients.model.Individual;
+import fr.norsys.renthub.backend.clients.model.LegalEntity;
+import fr.norsys.renthub.backend.auth.dtos.UserDto;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.Files;
+import java.io.IOException;
+
+@Service
+@Transactional
+@Slf4j
+public class InvoiceService {
+
+    @Autowired
+    private InvoiceRepository invoiceRepository;
+
+    @Autowired
+    private RentalRepository rentalRepository;
+
+    @Autowired
+    private InvoicePdfService invoicePdfService;
+
+    @Value("${app.file.upload-dir:uploads/invoices}")
+    private String uploadDir;
+
+    @Value("${app.invoice.save-files:true}")
+    private boolean saveFiles;
+
+    private static final int DEFAULT_DUE_DAYS = 30;
+
+    public InvoiceDto getInvoiceById(Long id) {
+        Invoice invoice = invoiceRepository.findById(id)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + id));
+        return convertToDto(invoice);
+    }
+
+    public List<InvoiceDto> getInvoicesByRentalId(Long rentalId) {
+        return invoiceRepository.findByRentalIdOrderByVersionDesc(rentalId).stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public InvoiceDto generateInvoiceForRental(Long rentalId, User currentUser) {
+        log.info("Generating invoice for rental ID: {}", rentalId);
+
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        if (!isValidForInvoiceGeneration(rental.getRentalStatus())) {
+            throw new InvoiceGenerationException(
+                    String.format("Cannot generate invoice for rental with status: %s. " +
+                                    "Invoice can only be generated for CONFIRMED, IN_PROGRESS, or COMPLETED rentals.",
+                            rental.getRentalStatus())
+            );
+        }
+
+        List<Invoice> activeInvoices = invoiceRepository.findActiveInvoicesByRentalId(rentalId);
+        if (!activeInvoices.isEmpty()) {
+            log.warn("Active invoice already exists for rental ID: {}", rentalId);
+            throw new InvoiceGenerationException("An active invoice already exists for this rental");
+        }
+
+        Integer version = invoiceRepository.findMaxVersionByRentalId(rentalId).orElse(0) + 1;
+        LocalDateTime dueDate = LocalDateTime.now().plusDays(DEFAULT_DUE_DAYS);
+        String invoiceReference = generateInvoiceReference();
+
+        Invoice invoice = Invoice.builder()
+                .invoiceReference(invoiceReference)
+                .version(version)
+                .status(InvoiceStatus.GENERATED)
+                .rental(rental)
+                .totalAmount(rental.getTotalAmount())
+                .dueDate(dueDate)
+                .generatedBy(currentUser)
+                .build();
+
+        try {
+            byte[] pdfBytes = invoicePdfService.generateInvoicePdf(invoice);
+            String fileName = "invoice-" + invoiceReference + ".pdf";
+            String filePath = saveInvoicePdf(pdfBytes, fileName);
+
+            invoice.setFileName(fileName);
+            invoice.setFilePath(filePath);
+        } catch (Exception e) {
+            log.error("Failed to generate PDF for invoice {}: {}", invoiceReference, e.getMessage());
+            throw new InvoiceGenerationException("Failed to generate PDF for invoice: " + e.getMessage());
+        }
+
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+        log.info("Invoice generated successfully with reference: {}", savedInvoice.getInvoiceReference());
+
+        return convertToDto(savedInvoice);
+    }
+
+    @Transactional
+    public void cancelInvoicesForRental(Long rentalId, String cancellationReason, User currentUser) {
+        log.info("Cancelling invoices for rental ID: {}", rentalId);
+
+        List<Invoice> activeInvoices = invoiceRepository.findActiveInvoicesByRentalId(rentalId);
+
+        for (Invoice invoice : activeInvoices) {
+            cancelInvoice(invoice, cancellationReason, currentUser);
+        }
+
+        log.info("Cancelled {} invoices for rental ID: {}", activeInvoices.size(), rentalId);
+    }
+
+    @Transactional
+    public InvoiceDto cancelInvoice(Long invoiceId, String cancellationReason, User currentUser) {
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + invoiceId));
+
+        return convertToDto(cancelInvoice(invoice, cancellationReason, currentUser));
+    }
+
+    private Invoice cancelInvoice(Invoice invoice, String cancellationReason, User currentUser) {
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            log.warn("Invoice {} is already cancelled", invoice.getInvoiceReference());
+            return invoice;
+        }
+
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            throw new InvoiceGenerationException("Cannot cancel a paid invoice");
+        }
+
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setCancellationReason(cancellationReason);
+        invoice.setCancelledAt(LocalDateTime.now());
+        invoice.setCancelledBy(currentUser);
+
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+        log.info("Invoice {} cancelled successfully", savedInvoice.getInvoiceReference());
+
+        return savedInvoice;
+    }
+
+    public byte[] getInvoicePdfContent(Long invoiceId) throws IOException {
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + invoiceId));
+
+        if (invoice.getFilePath() == null) {
+            throw new InvoiceNotFoundException("PDF file not found for invoice: " + invoice.getInvoiceReference());
+        }
+
+        Path filePath = Paths.get(invoice.getFilePath());
+        if (!Files.exists(filePath)) {
+            throw new InvoiceNotFoundException("PDF file not found on disk for invoice: " + invoice.getInvoiceReference());
+        }
+
+        return Files.readAllBytes(filePath);
+    }
+
+    private boolean isValidForInvoiceGeneration(RentalStatus status) {
+        return status == RentalStatus.CONFIRMED ||
+                status == RentalStatus.IN_PROGRESS ||
+                status == RentalStatus.COMPLETED;
+    }
+
+    private String generateInvoiceReference() {
+        LocalDateTime now = LocalDateTime.now();
+        String datePrefix = now.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        long dailyCount = invoiceRepository.countByIssueDate(now) + 1;
+        return String.format("INV-%s-%04d", datePrefix, dailyCount);
+    }
+
+    private String saveInvoicePdf(byte[] pdfBytes, String fileName) throws IOException {
+        if (!saveFiles) {
+            String mockPath = uploadDir + "/" + fileName;
+            log.info("Test mode: Skipping file creation for {}. Mock path: {}", fileName, mockPath);
+            return mockPath;
+        }
+
+        Path storageDir = Paths.get(uploadDir);
+        Files.createDirectories(storageDir);
+        Path filePath = storageDir.resolve(fileName);
+        Files.write(filePath, pdfBytes);
+
+        log.info("Invoice PDF saved to: {}", filePath.toString());
+        return filePath.toString();
+    }
+
+    private InvoiceDto convertToDto(Invoice invoice) {
+        String clientName = "";
+        if (invoice.getRental().getClient() instanceof Individual) {
+            Individual individual = (Individual) invoice.getRental().getClient();
+            clientName = individual.getFirstName() + " " + individual.getLastName();
+        } else if (invoice.getRental().getClient() instanceof LegalEntity) {
+            LegalEntity legalEntity = (LegalEntity) invoice.getRental().getClient();
+            clientName = legalEntity.getCompanyName();
+        }
+
+        return InvoiceDto.builder()
+                .id(invoice.getId())
+                .invoiceReference(invoice.getInvoiceReference())
+                .version(invoice.getVersion())
+                .fileName(invoice.getFileName())
+                .filePath(invoice.getFilePath())
+                .createdAt(invoice.getCreatedAt())
+                .updatedAt(invoice.getUpdatedAt())
+                .status(invoice.getStatus())
+                .rentalId(invoice.getRental().getId())
+                .totalAmount(invoice.getTotalAmount())
+                .issueDate(invoice.getIssueDate())
+                .dueDate(invoice.getDueDate())
+                .cancellationReason(invoice.getCancellationReason())
+                .cancelledAt(invoice.getCancelledAt())
+                .cancelledBy(invoice.getCancelledBy() != null ? convertUserToDto(invoice.getCancelledBy()) : null)
+                .generatedBy(invoice.getGeneratedBy() != null ? convertUserToDto(invoice.getGeneratedBy()) : null)
+                .notes(invoice.getNotes())
+                .clientName(clientName)
+                .vehicleBrand(invoice.getRental().getVehicle().getBrand())
+                .vehicleModel(String.valueOf(invoice.getRental().getVehicle().getModel()))
+                .rentalStartDate(invoice.getRental().getStartDate())
+                .rentalEndDate(invoice.getRental().getEndDate())
+                .build();
+    }
+
+    private UserDto convertUserToDto(User user) {
+        if (user == null) return null;
+
+        UserDto userDto = new UserDto();
+        userDto.setId((long) user.getId());
+        userDto.setKeycloakId(user.getKeycloakId());
+        userDto.setEmail(user.getEmail());
+        userDto.setFirstName(user.getFirstName());
+        userDto.setLastName(user.getLastName());
+        return userDto;
+    }
+}
