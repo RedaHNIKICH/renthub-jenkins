@@ -22,6 +22,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
+import fr.norsys.renthub.backend.contracts.service.ContractService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -67,6 +68,9 @@ public class RentalService {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @Autowired
+    private ContractService contractService;
 
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findByIsArchivedFalse().stream()
@@ -149,6 +153,10 @@ public class RentalService {
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
                 invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
+            }
+
+            if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
+                try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
             }
 
             try {
@@ -251,6 +259,12 @@ public class RentalService {
 
         Rental savedRental = rentalRepository.save(existingRental);
         handleInvoiceStatusChanges(oldStatus, newStatus, savedRental, responsible);
+
+        RentalStatus previousStatus = oldRentalDto.getRentalStatus() != null ? RentalStatus.valueOf(oldRentalDto.getRentalStatus()) : null;
+        if ((previousStatus == RentalStatus.CANCELLED || previousStatus == RentalStatus.IN_PROGRESS || previousStatus == RentalStatus.COMPLETED || previousStatus == RentalStatus.OVERDUE) &&
+                (savedRental.getRentalStatus() == RentalStatus.CONFIRMED)) {
+            try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
+        }
 
         try {
             paymentService.recomputeRentalPaymentStatus(savedRental.getId());
@@ -361,6 +375,7 @@ public class RentalService {
             log.warn("Failed to cancel invoices for cancelled rental ID {}: {}", rentalId, e.getMessage());
         }
 
+        try { contractService.cancelContractsForRental(savedRental.getId()); } catch (Exception ignored) {}
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
         return rentalDto;
@@ -410,6 +425,13 @@ public class RentalService {
 
         rental.setRentalStatus(target);
         Rental saved = rentalRepository.save(rental);
+
+        if (target == RentalStatus.CONFIRMED) {
+            try {
+                contractService.generateForRental(saved.getId());
+            } catch (Exception ignored) {}
+        }
+
         return convertToDto(saved);
     }
 
@@ -490,10 +512,10 @@ public class RentalService {
     private void checkVehicleAvailability(RentalDto rentalDto) {
         validateRentalDateOverlap(rentalDto, null);
     }
-    
+
     private void validateRentalDateOverlap(RentalDto rentalDto, Long excludeRentalId) {
         List<Rental> overlappingRentals;
-        
+
         if (excludeRentalId != null) {
             overlappingRentals = rentalRepository.findOverlappingRentals(
                     rentalDto.getVehicleId(),
@@ -508,7 +530,7 @@ public class RentalService {
                     rentalDto.getEndDate()
             );
         }
-        
+
         if (!overlappingRentals.isEmpty()) {
             StringBuilder errorMessage = new StringBuilder();
             errorMessage.append("The vehicle is not available for this period. ");
@@ -522,9 +544,9 @@ public class RentalService {
                     rental.getEndDate().toLocalDate()
                 ));
             }
-            
+
             errorMessage.setLength(errorMessage.length() - 2);
-            
+
             throw new RentalDateOverlapException(errorMessage.toString());
         }
     }

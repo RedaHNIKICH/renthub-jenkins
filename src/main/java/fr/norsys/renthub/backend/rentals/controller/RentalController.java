@@ -8,9 +8,12 @@ import fr.norsys.renthub.backend.rentals.dto.RentalExtensionResponse;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import fr.norsys.renthub.backend.contracts.service.ContractService;
+import fr.norsys.renthub.backend.contracts.dto.ContractDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -39,6 +42,9 @@ public class RentalController {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @Autowired
+    private ContractService contractService;
 
     @GetMapping
     public ResponseEntity<List<RentalDto>> getAllRentals() {
@@ -227,6 +233,12 @@ public class RentalController {
                     "message", e.getMessage()
             ));
         }
+    }
+
+    @PostMapping("/{id}/generate-contract")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<ContractDto> generateContract(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(contractService.generateForRental(id));
     }
 
     private String validateRentalDto(RentalDto rentalDto) {
