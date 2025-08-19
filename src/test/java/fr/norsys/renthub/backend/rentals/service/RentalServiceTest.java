@@ -18,6 +18,7 @@ import fr.norsys.renthub.backend.notifications.service.EmailService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
+import fr.norsys.renthub.backend.rentals.exceptions.RentalDateOverlapException;
 import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -167,7 +168,7 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Collections.emptyList());
+        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doNothing().when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
@@ -178,7 +179,7 @@ class RentalServiceTest {
         verify(clientRepository).findById(1L);
         verify(vehicleRepository).findById(1L);
         verify(userRepository).findById(1L);
-        verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+        verify(rentalRepository).findOverlappingRentalsForCreation(1L, startDate, endDate);
         verify(rentalRepository).save(any(Rental.class));
         verify(emailService).sendRentalConfirmationEmail(any(Rental.class));
     }
@@ -188,7 +189,7 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Collections.emptyList());
+        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doThrow(new RuntimeException("Email service failed")).when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
@@ -234,14 +235,14 @@ class RentalServiceTest {
 
     @Test
     void createRental_shouldThrowException_whenVehicleNotAvailable() {
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
+        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
 
-        VehicleNotAvailableException exception = assertThrows(VehicleNotAvailableException.class, () -> {
+        RentalDateOverlapException exception = assertThrows(RentalDateOverlapException.class, () -> {
             rentalService.createRental(rentalDto);
         });
 
-        assertEquals("Vehicle is not available for this period", exception.getMessage());
-        verify(rentalRepository).findOverlappingRentals(1L, startDate, endDate);
+        assertTrue(exception.getMessage().contains("Le véhicule n'est pas disponible pour cette période"));
+        verify(rentalRepository).findOverlappingRentalsForCreation(1L, startDate, endDate);
         verify(clientRepository, never()).findById(any());
         verify(vehicleRepository, never()).findById(any());
         verify(rentalRepository, never()).save(any(Rental.class));
@@ -279,7 +280,7 @@ class RentalServiceTest {
     void extendRental_shouldSucceed_whenValidAndNoConflict() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2)))
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2), 1L))
                 .thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -315,10 +316,24 @@ class RentalServiceTest {
     void extendRental_shouldThrow_whenConflictDetected() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
-        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2)))
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2), 1L))
                 .thenReturn(Arrays.asList(new Rental()));
 
         assertThrows(VehicleNotAvailableException.class, () -> rentalService.extendRental(1L, extensionRequest));
+        verify(rentalRepository, never()).save(any(Rental.class));
+    }
+
+    @Test
+    void updateRental_shouldThrow_whenConflictDetected() {
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        Rental overlapping = new Rental();
+        overlapping.setId(2L);
+        overlapping.setStartDate(startDate.plusDays(1));
+        overlapping.setEndDate(endDate.minusDays(1));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate, 1L))
+                .thenReturn(Arrays.asList(overlapping));
+
+        assertThrows(RentalDateOverlapException.class, () -> rentalService.updateRental(1L, rentalDto));
         verify(rentalRepository, never()).save(any(Rental.class));
     }
 

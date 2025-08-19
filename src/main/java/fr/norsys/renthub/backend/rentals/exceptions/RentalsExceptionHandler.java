@@ -41,6 +41,18 @@ public class RentalsExceptionHandler {
         body.put(TIMESTAMP, System.currentTimeMillis());
         return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
     }
+    
+    @ExceptionHandler(RentalDateOverlapException.class)
+    public ResponseEntity<Map<String, Object>> handleRentalDateOverlap(RentalDateOverlapException ex, WebRequest request) {
+        log.error("Rental date overlap detected", ex);
+        Map<String, Object> body = new HashMap<>();
+        body.put(STATUS, HttpStatus.CONFLICT.value());
+        body.put("error", "CONFLICT");
+        body.put(MESSAGE, ex.getMessage());
+        body.put("path", request.getDescription(false).replace("uri=", ""));
+        body.put(TIMESTAMP, System.currentTimeMillis());
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
 }
 
 
