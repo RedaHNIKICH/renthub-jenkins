@@ -511,9 +511,10 @@ public class RentalService {
         
         if (!overlappingRentals.isEmpty()) {
             StringBuilder errorMessage = new StringBuilder();
-            errorMessage.append("Le véhicule n'est pas disponible pour cette période. ");
-            errorMessage.append("Périodes déjà réservées : ");
-            
+            errorMessage.append("The vehicle is not available for this period. ");
+            errorMessage.append("Already booked periods: ");
+
+
             for (Rental rental : overlappingRentals) {
                 errorMessage.append(String.format(
                     "du %s au %s, ",
