@@ -20,6 +20,7 @@ import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
+import fr.norsys.renthub.backend.contracts.service.ContractService;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalNotFoundException;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
@@ -60,6 +61,9 @@ public class RentalService {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private ContractService contractService;
 
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findByIsArchivedFalse().stream()
@@ -139,6 +143,10 @@ public class RentalService {
             }
 
             Rental savedRental = rentalRepository.save(rental);
+
+            if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
+                try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
+            }
 
             try {
                 emailService.sendRentalConfirmationEmail(savedRental);
@@ -241,6 +249,12 @@ public class RentalService {
 
         Rental savedRental = rentalRepository.save(existingRental);
 
+        RentalStatus previousStatus = oldRentalDto.getRentalStatus() != null ? RentalStatus.valueOf(oldRentalDto.getRentalStatus()) : null;
+        if ((previousStatus == RentalStatus.CANCELLED || previousStatus == RentalStatus.IN_PROGRESS || previousStatus == RentalStatus.COMPLETED || previousStatus == RentalStatus.OVERDUE) &&
+                (savedRental.getRentalStatus() == RentalStatus.CONFIRMED)) {
+            try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
+        }
+
         try {
             paymentService.recomputeRentalPaymentStatus(savedRental.getId());
         } catch (Exception e) {
@@ -325,6 +339,7 @@ public class RentalService {
         rental.setRentalStatus(RentalStatus.CANCELLED);
         rental.setCancellationReason(cancellationReason);
         Rental savedRental = rentalRepository.save(rental);
+        try { contractService.cancelContractsForRental(savedRental.getId()); } catch (Exception ignored) {}
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
         return rentalDto;
@@ -374,6 +389,13 @@ public class RentalService {
 
         rental.setRentalStatus(target);
         Rental saved = rentalRepository.save(rental);
+
+        if (target == RentalStatus.CONFIRMED) {
+            try { 
+                contractService.generateForRental(saved.getId()); 
+            } catch (Exception ignored) {}
+        }
+
         return convertToDto(saved);
     }
 

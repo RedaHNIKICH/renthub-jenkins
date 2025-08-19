@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Contrat de Location - RentHub</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+            background-color: #ffffff;
+        }
+
+        .header {
+            border-bottom: 2px solid #10b981;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .header-table {
+            width: 100%;
+        }
+
+        .agency-info {
+            vertical-align: top;
+        }
+
+        .agency-info h1 {
+            margin: 0 0 10px 0;
+            font-size: 28px;
+            font-weight: bold;
+            color: #10b981;
+            letter-spacing: 1px;
+        }
+
+        .agency-subtitle {
+            color: #666;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        .contract-info {
+            text-align: right;
+            vertical-align: top;
+        }
+
+        .contract-title {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .contract-title h2 {
+            margin: 0 0 10px 0;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .contract-number {
+            font-size: 12px;
+            color: #666;
+            background-color: #f5f5f5;
+            padding: 8px 15px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .section {
+            margin: 25px 0;
+        }
+
+        .section-title {
+            margin: 30px 0 15px 0;
+            font-weight: bold;
+            font-size: 14px;
+            color: #333;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #10b981;
+            padding-bottom: 5px;
+        }
+
+        .info-table {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .info-box {
+            border: 1px solid #ddd;
+            padding: 20px;
+            vertical-align: top;
+            width: 48%;
+            background-color: #fafafa;
+        }
+
+        .info-box h3 {
+            margin: 0 0 15px 0;
+            font-weight: bold;
+            font-size: 13px;
+            color: #10b981;
+            text-transform: uppercase;
+        }
+
+        .party-details {
+            line-height: 1.6;
+        }
+
+        .party-details div {
+            margin: 8px 0;
+        }
+
+        .field-label {
+            font-weight: 600;
+            color: #333;
+            min-width: 120px;
+            display: inline-block;
+        }
+
+        .field-value {
+            color: #666;
+            font-weight: normal;
+        }
+
+        .emphasis-text {
+            margin-top: 15px;
+            font-style: italic;
+            color: #666;
+            font-size: 11px;
+        }
+
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background-color: #fff;
+        }
+
+        .details-table th,
+        .details-table td {
+            border-bottom: 1px solid #ddd;
+            padding: 12px 8px;
+            text-align: left;
+        }
+
+        .details-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            color: #333;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .details-table tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+
+        .articles {
+            margin: 30px 0;
+        }
+
+        .article {
+            margin: 15px 0;
+            text-align: justify;
+            line-height: 1.6;
+            padding: 15px;
+            background-color: #fafafa;
+            border-left: 3px solid #10b981;
+            border-radius: 0 4px 4px 0;
+        }
+
+        .article-number {
+            font-weight: bold;
+            color: #10b981;
+        }
+
+        .signatures {
+            margin: 40px 0 30px 0;
+        }
+
+        .signatures-table {
+            width: 100%;
+        }
+
+        .signature-box {
+            border: 1px solid #ddd;
+            padding: 25px;
+            text-align: center;
+            vertical-align: top;
+            width: 48%;
+            background-color: #fafafa;
+        }
+
+        .signature-line {
+            border-bottom: 1px solid #333;
+            height: 60px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .signature-line:after {
+            content: "Signature";
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            color: #666;
+            background: #fafafa;
+            padding: 0 10px;
+        }
+
+        .signature-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .signature-name {
+            color: #666;
+            font-size: 11px;
+        }
+
+        .conclusion {
+            text-align: center;
+            margin: 30px 0;
+            font-style: italic;
+            color: #666;
+            font-size: 11px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-top: 1px solid #ddd;
+            font-size: 10px;
+            color: #666;
+        }
+
+        .footer-text {
+            line-height: 1.5;
+        }
+
+        strong {
+            color: #333;
+        }
+
+        @media print {
+            body {
+                margin: 0;
+                font-size: 11px;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:; img-src data:; style-src 'self' 'unsafe-inline'" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="X-Frame-Options" content="DENY" />
+    <meta http-equiv="Referrer-Policy" content="no-referrer" />
+</head>
+<body>
+
+<div class="header">
+    <table class="header-table">
+        <tr>
+            <td class="agency-info">
+                <h1>RENTHUB</h1>
+                <div>Agence RentHub - Casablanca, Maroc</div>
+                <div>Tél: +212 522 XX XX XX</div>
+                <div>Email: renthubnorsys@gmail.com</div>
+                <div class="agency-subtitle">Agence de location de véhicules</div>
+            </td>
+            <td class="contract-info">
+                <div><strong>Date:</strong> <span th:text="${#temporals.format(rental.startDate, 'dd/MM/yyyy')}">Date</span></div>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="contract-title">
+    <h2>CONTRAT DE LOCATION DE VÉHICULE</h2>
+    <div class="contract-number">
+        <strong>N° Contrat:</strong> RENT-<span th:text="${#temporals.format(rental.createdAt, 'yyyy')}">2025</span>-<span th:text="${rental.id}">001</span>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-title">ENTRE LES SOUSSIGNÉS</div>
+    <table class="info-table">
+        <tr>
+            <td class="info-box">
+                <h3>1. D'une part - Le Locataire</h3>
+                <div class="party-details">
+                    <div th:if="${rental.client.legalStatus != null and rental.client.legalStatus.name() == 'INDIVIDUAL'}">
+                        <div><span class="field-label">Nom complet:</span> <span class="field-value" th:text="${rental.client.firstName + ' ' + rental.client.lastName}">Prénom Nom</span></div>
+                        <div><span class="field-label">CIN:</span> <span class="field-value" th:text="${rental.client.cin}">CIN</span></div>
+                        <div><span class="field-label">Adresse:</span> <span class="field-value" th:text="${rental.client.address}">Adresse</span></div>
+                        <div><span class="field-label">Téléphone:</span> <span class="field-value" th:text="${rental.client.phone}">Téléphone</span></div>
+                        <div><span class="field-label">Email:</span> <span class="field-value" th:text="${rental.client.email}">Email</span></div>
+                        <div>
+                            <span class="field-label">Permis de conduire:</span>
+                            <span class="field-value" th:text="${rental.client.drivingLicense ? 'Oui' : 'Non'}">Oui/Non</span>
+                            <span th:if="${rental.client.licenseExpiryDate}" class="field-value">, valide jusqu'au <span th:text="${#temporals.format(rental.client.licenseExpiryDate, 'dd/MM/yyyy')}">Date expiration</span></span>
+                        </div>
+                    </div>
+
+                    <div th:if="${rental.client.legalStatus != null and rental.client.legalStatus.name() == 'LEGAL_ENTITY'}">
+                        <div><span class="field-label">Société:</span> <span class="field-value" th:text="${rental.client.companyName}">Nom de l'entreprise</span></div>
+                        <div><span class="field-label">Siège social:</span> <span class="field-value" th:text="${rental.client.headquartersAddress}">Adresse siège</span></div>
+                        <div><span class="field-label">Registre du Commerce:</span> <span class="field-value" th:text="${rental.client.tradeRegister}">RC</span></div>
+                        <div><span class="field-label">Identifiant Fiscal:</span> <span class="field-value" th:text="${rental.client.taxId}">IF</span></div>
+                        <div><span class="field-label">Représentant légal:</span> <span class="field-value" th:text="${rental.client.legalRepresentativeName}">Nom du représentant</span></div>
+                        <div><span class="field-label">Fonction:</span> <span class="field-value" th:text="${rental.client.representativePosition}">Fonction</span></div>
+                        <div><span class="field-label">Téléphone:</span> <span class="field-value" th:text="${rental.client.businessPhone}">Téléphone</span></div>
+                        <div><span class="field-label">Email:</span> <span class="field-value" th:text="${rental.client.businessEmail}">Email</span></div>
+                    </div>
+
+                    <div th:if="${rental.client.legalStatus == null or (rental.client.legalStatus.name() != 'INDIVIDUAL' and rental.client.legalStatus.name() != 'LEGAL_ENTITY')}">
+                        <div><span class="field-label">Nom:</span> <span class="field-value" th:text="${rental.client.firstName != null ? (rental.client.firstName + ' ' + rental.client.lastName) : rental.client.companyName}">Nom du client</span></div>
+                        <div th:if="${rental.client.cin}"><span class="field-label">CIN:</span> <span class="field-value" th:text="${rental.client.cin}">CIN</span></div>
+                        <div th:if="${rental.client.address}"><span class="field-label">Adresse:</span> <span class="field-value" th:text="${rental.client.address}">Adresse</span></div>
+                        <div th:if="${rental.client.phone}"><span class="field-label">Téléphone:</span> <span class="field-value" th:text="${rental.client.phone}">Téléphone</span></div>
+                        <div th:if="${rental.client.email}"><span class="field-label">Email:</span> <span class="field-value" th:text="${rental.client.email}">Email</span></div>
+                    </div>
+
+                    <div class="emphasis-text">Ci-après dénommé(e) <strong>LOCATAIRE</strong></div>
+                </div>
+            </td>
+            <td class="info-box">
+                <h3>2. D'autre part - Le Propriétaire</h3>
+                <div class="party-details">
+                    <div><span class="field-label">Société:</span> <span class="field-value">RentHub</span></div>
+                    <div><span class="field-label">Adresse:</span> <span class="field-value">Agence RentHub - Casablanca, Maroc</span></div>
+                    <div><span class="field-label">Téléphone:</span> <span class="field-value">+212 522 XX XX XX</span></div>
+                    <div><span class="field-label">Email:</span> <span class="field-value">renthubnorsys@gmail.com</span></div>
+                    <div><span class="field-label">Représentant:</span> <span class="field-value" th:text="${rental.responsible != null ? (rental.responsible.firstName + ' ' + rental.responsible.lastName) : 'RentHub'}">Nom responsable</span></div>
+                    <div class="emphasis-text">Ci-après dénommé(e) <strong>PROPRIÉTAIRE</strong></div>
+                </div>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="section">
+    <div class="section-title">CARACTÉRISTIQUES DU VÉHICULE</div>
+    <table class="details-table">
+        <tr>
+            <th>Marque</th>
+            <td th:text="${rental.vehicle.brand}">Marque</td>
+            <th>Modèle</th>
+            <td th:text="${rental.vehicle.model}">Modèle</td>
+        </tr>
+        <tr>
+            <th>Plaque d'immatriculation</th>
+            <td th:text="${rental.vehicle.plateNumber}">Plaque</td>
+            <th>Couleur</th>
+            <td th:text="${rental.vehicle.color}">Couleur</td>
+        </tr>
+        <tr>
+            <th>Type de carrosserie</th>
+            <td th:switch="${rental.vehicle.bodyType}">
+                <span th:case="'SUV'">SUV</span>
+                <span th:case="'BERLINE'">BERLINE</span>
+                <span th:case="'CITADINE'">CITADINE</span>
+                <span th:case="'CABRIOLET'">CABRIOLET</span>
+                <span th:case="'MONOSPACE'">MONOSPACE</span>
+                <span th:case="'UTILITAIRE'">UTILITAIRE</span>
+                <span th:case="*" th:text="${rental.vehicle.bodyType}">Type</span>
+            </td>
+            <th>Nombre de sièges</th>
+            <td th:text="${rental.vehicle.seatsNumber}">Sièges</td>
+        </tr>
+        <tr>
+            <th>Type de moteur</th>
+            <td th:switch="${rental.vehicle.engineType}">
+                <span th:case="'FUEL'">ESSENCE</span>
+                <span th:case="'DIESEL'">DIESEL</span>
+                <span th:case="'ELECTRIC'">ÉLECTRIQUE</span>
+                <span th:case="'HYBRID'">HYBRIDE</span>
+                <span th:case="*" th:text="${rental.vehicle.engineType}">Moteur</span>
+            </td>
+            <th>Transmission</th>
+            <td th:switch="${rental.vehicle.transmissionType}">
+                <span th:case="'AUTOMATIC'">AUTOMATIQUE</span>
+                <span th:case="'MANUAL'">MANUELLE</span>
+                <span th:case="'SEMI_AUTOMATIC'">SEMI-AUTOMATIQUE</span>
+                <span th:case="*" th:text="${rental.vehicle.transmissionType}">Transmission</span>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="section">
+    <div class="section-title">DÉTAILS DE LA LOCATION</div>
+    <table class="details-table">
+        <tr>
+            <th>Description</th>
+            <th>Valeur</th>
+        </tr>
+        <tr>
+            <td>Date de début</td>
+            <td th:text="${#temporals.format(rental.startDate, 'dd/MM/yyyy HH:mm')}">Date début</td>
+        </tr>
+        <tr>
+            <td>Date de fin</td>
+            <td th:text="${#temporals.format(rental.endDate, 'dd/MM/yyyy HH:mm')}">Date fin</td>
+        </tr>
+        <tr>
+            <td>Durée</td>
+            <td th:text="${T(java.time.temporal.ChronoUnit).DAYS.between(rental.startDate, rental.endDate) + ' jours'}">Durée</td>
+        </tr>
+        <tr>
+            <td>Tarif journalier</td>
+            <td th:text="${rental.vehicle.dailyRentalPrice != null ? rental.vehicle.dailyRentalPrice + ' MAD' : '0 MAD'}">Tarif</td>
+        </tr>
+        <tr style="font-weight: bold; background-color: #f0f8f0;">
+            <td><strong>Montant total</strong></td>
+            <td><strong th:text="${rental.totalAmount != null ? rental.totalAmount + ' MAD' : '0 MAD'}">Total</strong></td>
+        </tr>
+        <tr>
+            <td>Dépôt de garantie</td>
+            <td th:text="${rental.depositAmount != null ? rental.depositAmount + ' MAD' : '0 MAD'}">Dépôt</td>
+        </tr>
+        <tr>
+            <td>Mode de paiement</td>
+            <td th:switch="${rental.paymentMethod}">
+                <span th:case="'CARD'">CARTE</span>
+                <span th:case="'CASH'">ESPÈCES</span>
+                <span th:case="'ONLINE'">EN LIGNE</span>
+                <span th:case="'TRANSFER'">VIRMENT</span>
+                <span th:case="*" th:text="${rental.paymentMethod}">Mode paiement</span>
+            </td>
+        </tr>
+        <tr>
+            <td>Statut</td>
+            <td th:switch="${rental.rentalStatus}">
+                <span th:case="'CONFIRMED'">CONFIRMÉ</span>
+                <span th:case="'CANCELLED'">ANNULÉ</span>
+                <span th:case="'COMPLETED'">TERMINÉ</span>
+                <span th:case="'IN_PROGRESS'">EN COURS</span>
+                <span th:case="'OVERDUE'">EN RETARD</span>
+                <span th:case="*" th:text="${rental.rentalStatus}">Statut</span>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="section articles">
+    <div class="section-title">CONDITIONS GÉNÉRALES</div>
+    <div class="article">
+        <span class="article-number">Article 1 :</span> <strong>Objet du contrat</strong><br/>
+        Le propriétaire loue au locataire le véhicule <strong th:text="${rental.vehicle.brand}">Marque</strong> <strong th:text="${rental.vehicle.model}">Modèle</strong>, plaque <strong th:text="${rental.vehicle.plateNumber}">Plaque</strong>, couleur <strong th:text="${rental.vehicle.color}">Couleur</strong>, pour la période définie ci-dessus.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 2 :</span> <strong>Durée de la location</strong><br/>
+        La location commence le <strong th:text="${#temporals.format(rental.startDate, 'dd/MM/yyyy à HH:mm')}">Date début</strong> et se termine le <strong th:text="${#temporals.format(rental.endDate, 'dd/MM/yyyy à HH:mm')}">Date fin</strong>.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 3 :</span> <strong>Prix et modalités de paiement</strong><br/>
+        Le tarif journalier est de <strong th:text="${rental.vehicle.dailyRentalPrice != null ? rental.vehicle.dailyRentalPrice + ' MAD' : '0 MAD'}">Tarif</strong>. Le montant total s'élève à <strong th:text="${rental.totalAmount != null ? rental.totalAmount + ' MAD' : '0 MAD'}">Total</strong>. Paiement par <strong>
+            <th:block th:switch="${rental.paymentMethod}">
+                <th:block th:case="'CARD'">CARTE</th:block>
+                <th:block th:case="'CASH'">ESPÈCES</th:block>
+                <th:block th:case="'ONLINE'">EN LIGNE</th:block>
+                <th:block th:case="'TRANSFER'">VIRMENT</th:block>
+                <th:block th:case="*" th:text="${rental.paymentMethod}">Mode paiement</th:block>
+            </th:block>
+        </strong>.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 4 :</span> <strong>Dépôt de garantie</strong><br/>
+        Un dépôt de garantie de <strong th:text="${rental.depositAmount != null ? rental.depositAmount + ' MAD' : '0 MAD'}">Dépôt</strong> est exigé. Ce dépôt sera restitué dans les 48h après vérification de l'état du véhicule.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 5 :</span> <strong>Utilisation du véhicule</strong><br/>
+        Le locataire s'engage à utiliser le véhicule conformément à son usage prévu et à respecter le code de la route marocain.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 6 :</span> <strong>Conducteurs autorisés</strong><br/>
+        Seuls le locataire et les conducteurs explicitement autorisés peuvent conduire le véhicule. Chaque conducteur doit être titulaire d'un permis de conduire valide.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 7 :</span> <strong>Entretien et maintenance</strong><br/>
+        Le locataire s'engage à maintenir le véhicule en bon état et à signaler immédiatement tout dysfonctionnement. En cas de panne non due à une mauvaise utilisation, le propriétaire s'engage à fournir un véhicule de remplacement.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 8 :</span> <strong>Responsabilité en cas d'accident</strong><br/>
+        Le véhicule est assuré par le propriétaire. En cas d'accident, le locataire doit immédiatement contacter la police et l'assurance, et informer le propriétaire dans les plus brefs délais.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 9 :</span> <strong>Restitution du véhicule</strong><br/>
+        Le véhicule doit être restitué le <strong th:text="${#temporals.format(rental.endDate, 'dd/MM/yyyy à HH:mm')}">Date fin</strong> dans l'état initial, sauf usure normale. En cas de retard, une majoration de <strong th:text="${rental.vehicle.dailyRentalPrice != null ? rental.vehicle.dailyRentalPrice + ' MAD' : '0 MAD'}">Tarif</strong> par heure sera appliquée.
+    </div>
+    <div class="article">
+        <span class="article-number">Article 10 :</span> <strong>Loi applicable</strong><br/>
+        Ce contrat est régi par les lois marocaines. Tout litige sera soumis aux tribunaux de Casablanca.
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-title">SIGNATURES</div>
+    <div class="signatures">
+        <table class="info-table">
+            <tr>
+                <td class="signature-box">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">POUR LE PROPRIÉTAIRE</div>
+                    <div class="signature-name" th:text="${rental.responsible != null ? (rental.responsible.firstName + ' ' + rental.responsible.lastName) : 'RentHub'}">Signature propriétaire</div>
+                </td>
+                <td class="signature-box">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">POUR LE LOCATAIRE</div>
+                    <div class="signature-name">
+                        <span th:if="${rental.client.legalStatus != null and rental.client.legalStatus.name() == 'INDIVIDUAL'}" th:text="${rental.client.firstName + ' ' + rental.client.lastName}">Signature locataire</span>
+                        <span th:if="${rental.client.legalStatus != null and rental.client.legalStatus.name() == 'LEGAL_ENTITY'}" th:text="${rental.client.companyName}">Signature entreprise</span><br/>
+                        <span th:if="${rental.client.legalStatus != null and rental.client.legalStatus.name() == 'LEGAL_ENTITY'}" th:text="${rental.client.legalRepresentativeName}">Nom du représentant légal</span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<div class="conclusion">
+    Fait à <strong>Casablanca</strong>, le <strong th:text="${#temporals.format(rental.startDate, 'dd/MM/yyyy')}">Date</strong><br/>
+    En deux exemplaires originaux, chaque partie reconnaissant avoir reçu le sien.
+</div>
+
+<div class="footer">
+    <div class="footer-text">
+        <strong>RentHub</strong> - Agence de location de véhicules<br/>
+        Adresse : Agence RentHub - Casablanca, Maroc | Tél : +212 522 XX XX XX | Email : renthubnorsys@gmail.com<br/>
+        Ce contrat a été généré automatiquement le <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy')}">Date génération</span>
+    </div>
+</div>
+
+</body>
+</html>

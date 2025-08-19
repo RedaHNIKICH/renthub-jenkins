@@ -12,6 +12,10 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.FetchType;
+import fr.norsys.renthub.backend.rentals.model.Rental;
+import fr.norsys.renthub.backend.contracts.enums.ContractStatus;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -57,6 +61,14 @@ public class Contract {
     @Column(name = "archived_at")
     private LocalDateTime archivedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private ContractStatus status = ContractStatus.ACTIVE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rental_id", nullable = false)
+    private Rental rental;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -71,5 +83,3 @@ public class Contract {
         updatedAt = LocalDateTime.now();
     }
 }
-
-
