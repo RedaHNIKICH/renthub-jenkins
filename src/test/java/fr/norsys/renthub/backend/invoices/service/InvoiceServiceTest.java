@@ -72,6 +72,7 @@ class InvoiceServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(invoiceService, "uploadDir", "test-uploads/invoices");
+        ReflectionTestUtils.setField(invoiceService, "saveFiles", false);
 
         user = new User();
         user.setId(1);

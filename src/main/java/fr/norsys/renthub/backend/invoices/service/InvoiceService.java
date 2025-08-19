@@ -45,6 +45,9 @@ public class InvoiceService {
     @Value("${app.file.upload-dir:uploads/invoices}")
     private String uploadDir;
 
+    @Value("${app.invoice.save-files:true}")
+    private boolean saveFiles;
+
     private static final int DEFAULT_DUE_DAYS = 30;
 
     public InvoiceDto getInvoiceById(Long id) {
@@ -184,6 +187,12 @@ public class InvoiceService {
     }
 
     private String saveInvoicePdf(byte[] pdfBytes, String fileName) throws IOException {
+        if (!saveFiles) {
+            String mockPath = uploadDir + "/" + fileName;
+            log.info("Test mode: Skipping file creation for {}. Mock path: {}", fileName, mockPath);
+            return mockPath;
+        }
+
         Path storageDir = Paths.get(uploadDir);
         Files.createDirectories(storageDir);
         Path filePath = storageDir.resolve(fileName);
