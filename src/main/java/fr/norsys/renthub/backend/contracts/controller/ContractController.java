@@ -109,6 +109,12 @@ public class ContractController {
         return new ResponseEntity<>(bytes, headersHttp, HttpStatus.OK);
     }
 
+    @PostMapping("/archive/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Void> archive(@PathVariable Long id) {
+        contractService.archiveContract(id);
+        return ResponseEntity.noContent().build();
+    }
 }
 
 

@@ -16,7 +16,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -173,5 +172,25 @@ class ContractServiceTest {
         assertEquals(1, result.size());
         assertEquals("CTR-1", result.get(0).getReference());
         assertEquals(3, result.get(0).getVersion());
+    }
+
+    @Test
+    void archiveContract_shouldArchiveContract_whenIdExists() {
+        when(contractRepository.findById(1L)).thenReturn(Optional.of(contract));
+        contractService.archiveContract(1L);
+        assertEquals(true, contract.getIsArchived());
+        assertNotNull(contract.getArchivedAt());
+        verify(contractRepository).findById(1L);
+        verify(contractRepository).save(contract);
+    }
+
+    @Test
+    void archiveContract_shouldThrowException_whenIdDoesNotExist() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.archiveContract(999L);
+        });
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
     }
 }

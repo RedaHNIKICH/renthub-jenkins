@@ -133,4 +133,24 @@ class ContractControllerTest {
                 .andExpect(header().string("Content-Disposition", containsString("contracts.xlsx")))
                 .andExpect(header().string("Content-Type", startsWith("application/octet-stream")));
     }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void archive_shouldReturnNoContent_whenContractExists() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/api/contract/archive/1")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNoContent());
+        verify(contractService).archiveContract(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void archive_shouldReturnNotFound_whenContractDoesNotExist() throws Exception {
+        org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found"))
+                .when(contractService).archiveContract(999L);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/api/contract/archive/999")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNotFound());
+        verify(contractService).archiveContract(999L);
+    }
 }

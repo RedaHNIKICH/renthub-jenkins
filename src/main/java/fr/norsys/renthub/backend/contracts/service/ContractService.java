@@ -17,6 +17,7 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -126,4 +127,11 @@ public class ContractService {
         }).collect(Collectors.toList());
     }
 
+    public void archiveContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contract.setIsArchived(true);
+        contract.setArchivedAt(LocalDateTime.now());
+        contractRepository.save(contract);
+    }
 }
