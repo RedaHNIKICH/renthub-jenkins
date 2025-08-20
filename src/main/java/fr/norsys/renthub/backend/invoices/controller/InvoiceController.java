@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
@@ -39,6 +40,28 @@ public class InvoiceController {
             return ResponseEntity.ok(invoices);
         } catch (Exception e) {
             log.error("Error fetching all invoices: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<List<InvoiceDto>> getAllActiveInvoices() {
+        try {
+            List<InvoiceDto> invoices = invoiceService.getAllActiveInvoices();
+            return ResponseEntity.ok(invoices);
+        } catch (Exception e) {
+            log.error("Error fetching active invoices: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<InvoiceDto>> getAllArchivedInvoices() {
+        try {
+            List<InvoiceDto> invoices = invoiceService.getAllArchivedInvoices();
+            return ResponseEntity.ok(invoices);
+        } catch (Exception e) {
+            log.error("Error fetching archived invoices: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -147,6 +170,58 @@ public class InvoiceController {
             return ResponseEntity.badRequest().build();
         } catch (Exception e) {
             log.error("Unexpected error cancelling invoice {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @PutMapping("/{id}/archive")
+    public ResponseEntity<InvoiceDto> archiveInvoice(@PathVariable Long id) {
+        try {
+            InvoiceDto invoice = invoiceService.archiveInvoice(id, null);
+            return ResponseEntity.ok(invoice);
+        } catch (InvoiceNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (InvoiceGenerationException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("Unexpected error archiving invoice {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<InvoiceDto> restoreInvoice(@PathVariable Long id) {
+        try {
+            InvoiceDto invoice = invoiceService.restoreInvoice(id, null);
+            return ResponseEntity.ok(invoice);
+        } catch (InvoiceNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (InvoiceGenerationException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("Unexpected error restoring invoice {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, String>> deleteInvoice(@PathVariable Long id) {
+        try {
+            invoiceService.deleteInvoice(id, null);
+
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "Invoice deleted successfully");
+            response.put("invoiceId", id.toString());
+
+            return ResponseEntity.ok(response);
+        } catch (InvoiceNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (InvoiceGenerationException e) {
+            Map<String, String> errorResponse = new HashMap<>();
+            errorResponse.put("error", e.getMessage());
+            return ResponseEntity.badRequest().body(errorResponse);
+        } catch (Exception e) {
+            log.error("Unexpected error deleting invoice {}: {}", id, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

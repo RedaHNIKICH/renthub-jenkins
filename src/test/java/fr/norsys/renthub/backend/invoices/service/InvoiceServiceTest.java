@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.any;
@@ -867,5 +868,358 @@ class InvoiceServiceTest {
         }
 
         verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void getAllActiveInvoices_shouldReturnOnlyActiveInvoices() {
+        Invoice archivedInvoice = Invoice.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .status(InvoiceStatus.ARCHIVED)
+                .rental(rental)
+                .build();
+
+        Invoice activeInvoice = Invoice.builder()
+                .id(3L)
+                .invoiceReference("INV-20250101-0003")
+                .status(InvoiceStatus.GENERATED)
+                .rental(rental)
+                .build();
+
+        List<Invoice> allInvoices = Arrays.asList(invoice, archivedInvoice, activeInvoice);
+        when(invoiceRepository.findAll()).thenReturn(allInvoices);
+
+        List<InvoiceDto> result = invoiceService.getAllActiveInvoices();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertTrue(result.stream().noneMatch(inv -> inv.getStatus() == InvoiceStatus.ARCHIVED));
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void getAllActiveInvoices_shouldReturnEmptyList_whenOnlyArchivedInvoicesExist() {
+        Invoice archivedInvoice = Invoice.builder()
+                .id(2L)
+                .status(InvoiceStatus.ARCHIVED)
+                .rental(rental)
+                .build();
+
+        when(invoiceRepository.findAll()).thenReturn(Arrays.asList(archivedInvoice));
+
+        List<InvoiceDto> result = invoiceService.getAllActiveInvoices();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void getAllArchivedInvoices_shouldReturnOnlyArchivedInvoices() {
+        Invoice archivedInvoice1 = Invoice.builder()
+                .id(2L)
+                .invoiceReference("INV-20250101-0002")
+                .status(InvoiceStatus.ARCHIVED)
+                .rental(rental)
+                .build();
+
+        Invoice archivedInvoice2 = Invoice.builder()
+                .id(3L)
+                .invoiceReference("INV-20250101-0003")
+                .status(InvoiceStatus.ARCHIVED)
+                .rental(rental)
+                .build();
+
+        List<Invoice> allInvoices = Arrays.asList(invoice, archivedInvoice1, archivedInvoice2);
+        when(invoiceRepository.findAll()).thenReturn(allInvoices);
+
+        List<InvoiceDto> result = invoiceService.getAllArchivedInvoices();
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertTrue(result.stream().allMatch(inv -> inv.getStatus() == InvoiceStatus.ARCHIVED));
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void getAllArchivedInvoices_shouldReturnEmptyList_whenNoArchivedInvoicesExist() {
+        when(invoiceRepository.findAll()).thenReturn(Arrays.asList(invoice));
+
+        List<InvoiceDto> result = invoiceService.getAllArchivedInvoices();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        verify(invoiceRepository).findAll();
+    }
+
+    @Test
+    void archiveInvoice_shouldReturnArchivedInvoice_whenInvoiceIsPaid() {
+        invoice.setStatus(InvoiceStatus.PAID);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
+            Invoice archivedInvoice = invocation.getArgument(0);
+            archivedInvoice.setStatus(InvoiceStatus.ARCHIVED);
+            archivedInvoice.setUpdatedAt(LocalDateTime.now());
+            return archivedInvoice;
+        });
+
+        InvoiceDto result = invoiceService.archiveInvoice(1L, user);
+
+        assertNotNull(result);
+        assertEquals(InvoiceStatus.ARCHIVED, result.getStatus());
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).save(any(Invoice.class));
+    }
+
+    @Test
+    void archiveInvoice_shouldReturnArchivedInvoice_whenInvoiceIsCancelled() {
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
+            Invoice archivedInvoice = invocation.getArgument(0);
+            archivedInvoice.setStatus(InvoiceStatus.ARCHIVED);
+            archivedInvoice.setUpdatedAt(LocalDateTime.now());
+            return archivedInvoice;
+        });
+
+        InvoiceDto result = invoiceService.archiveInvoice(1L, user);
+
+        assertNotNull(result);
+        assertEquals(InvoiceStatus.ARCHIVED, result.getStatus());
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).save(any(Invoice.class));
+    }
+
+    @Test
+    void archiveInvoice_shouldThrowException_whenInvoiceNotFound() {
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        InvoiceNotFoundException exception = assertThrows(InvoiceNotFoundException.class, () -> {
+            invoiceService.archiveInvoice(999L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Invoice not found with ID: 999"));
+        verify(invoiceRepository).findById(999L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void archiveInvoice_shouldReturnSameInvoice_whenAlreadyArchived() {
+        invoice.setStatus(InvoiceStatus.ARCHIVED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceDto result = invoiceService.archiveInvoice(1L, user);
+
+        assertNotNull(result);
+        assertEquals(InvoiceStatus.ARCHIVED, result.getStatus());
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void archiveInvoice_shouldThrowException_whenInvoiceIsGenerated() {
+        invoice.setStatus(InvoiceStatus.GENERATED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceGenerationException exception = assertThrows(InvoiceGenerationException.class, () -> {
+            invoiceService.archiveInvoice(1L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Cannot archive invoice with status: GENERATED"));
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void archiveInvoice_shouldThrowException_whenInvoiceIsSent() {
+        invoice.setStatus(InvoiceStatus.SENT);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceGenerationException exception = assertThrows(InvoiceGenerationException.class, () -> {
+            invoiceService.archiveInvoice(1L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Cannot archive invoice with status: SENT"));
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void restoreInvoice_shouldRestoreToCancelled_whenInvoiceWasCancelled() {
+        invoice.setStatus(InvoiceStatus.ARCHIVED);
+        invoice.setCancelledAt(LocalDateTime.now());
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
+            Invoice restoredInvoice = invocation.getArgument(0);
+            restoredInvoice.setStatus(InvoiceStatus.CANCELLED);
+            restoredInvoice.setUpdatedAt(LocalDateTime.now());
+            return restoredInvoice;
+        });
+
+        InvoiceDto result = invoiceService.restoreInvoice(1L, user);
+
+        assertNotNull(result);
+        assertEquals(InvoiceStatus.CANCELLED, result.getStatus());
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).save(any(Invoice.class));
+    }
+
+    @Test
+    void restoreInvoice_shouldRestoreToPaid_whenInvoiceWasNotCancelled() {
+        invoice.setStatus(InvoiceStatus.ARCHIVED);
+        invoice.setCancelledAt(null);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
+            Invoice restoredInvoice = invocation.getArgument(0);
+            restoredInvoice.setStatus(InvoiceStatus.PAID);
+            restoredInvoice.setUpdatedAt(LocalDateTime.now());
+            return restoredInvoice;
+        });
+
+        InvoiceDto result = invoiceService.restoreInvoice(1L, user);
+
+        assertNotNull(result);
+        assertEquals(InvoiceStatus.PAID, result.getStatus());
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).save(any(Invoice.class));
+    }
+
+    @Test
+    void restoreInvoice_shouldThrowException_whenInvoiceNotFound() {
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        InvoiceNotFoundException exception = assertThrows(InvoiceNotFoundException.class, () -> {
+            invoiceService.restoreInvoice(999L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Invoice not found with ID: 999"));
+        verify(invoiceRepository).findById(999L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void restoreInvoice_shouldThrowException_whenInvoiceIsNotArchived() {
+        invoice.setStatus(InvoiceStatus.GENERATED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceGenerationException exception = assertThrows(InvoiceGenerationException.class, () -> {
+            invoiceService.restoreInvoice(1L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Cannot restore invoice with status: GENERATED"));
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).save(any(Invoice.class));
+    }
+
+    @Test
+    void deleteInvoice_shouldDeleteInvoice_whenInvoiceIsCancelled() throws IOException {
+        Path tempFile = Files.createTempFile("test-invoice", ".pdf");
+        Files.write(tempFile, samplePdfBytes);
+
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setFilePath(tempFile.toString());
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        invoiceService.deleteInvoice(1L, user);
+
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).delete(invoice);
+        assertFalse(Files.exists(tempFile));
+    }
+
+    @Test
+    void deleteInvoice_shouldDeleteInvoice_whenInvoiceIsArchived() {
+        invoice.setStatus(InvoiceStatus.ARCHIVED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        invoiceService.deleteInvoice(1L, user);
+
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).delete(invoice);
+    }
+
+    @Test
+    void deleteInvoice_shouldThrowException_whenInvoiceNotFound() {
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        InvoiceNotFoundException exception = assertThrows(InvoiceNotFoundException.class, () -> {
+            invoiceService.deleteInvoice(999L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Invoice not found with ID: 999"));
+        verify(invoiceRepository).findById(999L);
+        verify(invoiceRepository, never()).delete(any(Invoice.class));
+    }
+
+    @Test
+    void deleteInvoice_shouldThrowException_whenInvoiceIsGenerated() {
+        invoice.setStatus(InvoiceStatus.GENERATED);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceGenerationException exception = assertThrows(InvoiceGenerationException.class, () -> {
+            invoiceService.deleteInvoice(1L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Cannot delete invoice with status: GENERATED"));
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).delete(any(Invoice.class));
+    }
+
+    @Test
+    void deleteInvoice_shouldThrowException_whenInvoiceIsPaid() {
+        invoice.setStatus(InvoiceStatus.PAID);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        InvoiceGenerationException exception = assertThrows(InvoiceGenerationException.class, () -> {
+            invoiceService.deleteInvoice(1L, user);
+        });
+
+        assertTrue(exception.getMessage().contains("Cannot delete invoice with status: PAID"));
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository, never()).delete(any(Invoice.class));
+    }
+
+    @Test
+    void deleteInvoice_shouldHandleNullFilePath() {
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setFilePath(null);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        invoiceService.deleteInvoice(1L, user);
+
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).delete(invoice);
+    }
+
+    @Test
+    void deleteInvoice_shouldHandleNonExistentFile() {
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setFilePath("non-existent-file.pdf");
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        invoiceService.deleteInvoice(1L, user);
+
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).delete(invoice);
+    }
+
+    @Test
+    void deleteInvoice_shouldContinueWhenFileDeleteFails() throws IOException {
+        Path tempDir = Files.createTempDirectory("test");
+        Path tempFile = tempDir.resolve("readonly.pdf");
+        Files.write(tempFile, samplePdfBytes);
+        tempFile.toFile().setReadOnly();
+
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setFilePath(tempFile.toString());
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        invoiceService.deleteInvoice(1L, user);
+
+        verify(invoiceRepository).findById(1L);
+        verify(invoiceRepository).delete(invoice);
+        tempFile.toFile().setWritable(true);
+        Files.deleteIfExists(tempFile);
+        Files.deleteIfExists(tempDir);
     }
 }

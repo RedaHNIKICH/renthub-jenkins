@@ -64,6 +64,20 @@ public class InvoiceService {
                 .collect(Collectors.toList());
     }
 
+    public List<InvoiceDto> getAllActiveInvoices() {
+        return invoiceRepository.findAll().stream()
+                .filter(invoice -> invoice.getStatus() != InvoiceStatus.ARCHIVED)
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    public List<InvoiceDto> getAllArchivedInvoices() {
+        return invoiceRepository.findAll().stream()
+                .filter(invoice -> invoice.getStatus() == InvoiceStatus.ARCHIVED)
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
     public InvoiceDto getInvoiceById(Long id) {
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + id));
@@ -150,6 +164,84 @@ public class InvoiceService {
         return convertToDto(cancelInvoice(invoice, cancellationReason, currentUser));
     }
 
+    @Transactional
+    public InvoiceDto archiveInvoice(Long invoiceId, User currentUser) {
+        log.info("Archiving invoice with ID: {}", invoiceId);
+
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + invoiceId));
+
+        if (invoice.getStatus() == InvoiceStatus.ARCHIVED) {
+            log.warn("Invoice {} is already archived", invoice.getInvoiceReference());
+            return convertToDto(invoice);
+        }
+        if (invoice.getStatus() != InvoiceStatus.PAID && invoice.getStatus() != InvoiceStatus.CANCELLED) {
+            throw new InvoiceGenerationException("Cannot archive invoice with status: " + invoice.getStatus() +
+                    ". Only PAID or CANCELLED invoices can be archived.");
+        }
+
+        invoice.setStatus(InvoiceStatus.ARCHIVED);
+        invoice.setUpdatedAt(LocalDateTime.now());
+
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+        log.info("Invoice {} archived successfully", savedInvoice.getInvoiceReference());
+
+        return convertToDto(savedInvoice);
+    }
+
+    @Transactional
+    public InvoiceDto restoreInvoice(Long invoiceId, User currentUser) {
+        log.info("Restoring invoice with ID: {}", invoiceId);
+
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + invoiceId));
+
+        if (invoice.getStatus() != InvoiceStatus.ARCHIVED) {
+            throw new InvoiceGenerationException("Cannot restore invoice with status: " + invoice.getStatus() +
+                    ". Only ARCHIVED invoices can be restored.");
+        }
+        InvoiceStatus restoreStatus;
+        if (invoice.getCancelledAt() != null) {
+            restoreStatus = InvoiceStatus.CANCELLED;
+        } else {
+            restoreStatus = InvoiceStatus.PAID;
+        }
+
+        invoice.setStatus(restoreStatus);
+        invoice.setUpdatedAt(LocalDateTime.now());
+
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+        log.info("Invoice {} restored successfully to status: {}", savedInvoice.getInvoiceReference(), restoreStatus);
+
+        return convertToDto(savedInvoice);
+    }
+
+    @Transactional
+    public void deleteInvoice(Long invoiceId, User currentUser) {
+        log.info("Deleting invoice with ID: {}", invoiceId);
+
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException("Invoice not found with ID: " + invoiceId));
+        if (invoice.getStatus() != InvoiceStatus.CANCELLED && invoice.getStatus() != InvoiceStatus.ARCHIVED) {
+            throw new InvoiceGenerationException("Cannot delete invoice with status: " + invoice.getStatus() +
+                    ". Only CANCELLED or ARCHIVED invoices can be permanently deleted.");
+        }
+        if (invoice.getFilePath() != null) {
+            try {
+                Path filePath = Paths.get(invoice.getFilePath());
+                if (Files.exists(filePath)) {
+                    Files.delete(filePath);
+                    log.info("PDF file deleted: {}", invoice.getFilePath());
+                }
+            } catch (IOException e) {
+                log.warn("Failed to delete PDF file for invoice {}: {}", invoice.getInvoiceReference(), e.getMessage());
+            }
+        }
+
+        invoiceRepository.delete(invoice);
+        log.info("Invoice {} deleted permanently", invoice.getInvoiceReference());
+    }
+
     private Invoice cancelInvoice(Invoice invoice, String cancellationReason, User currentUser) {
         if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
             log.warn("Invoice {} is already cancelled", invoice.getInvoiceReference());
@@ -158,6 +250,10 @@ public class InvoiceService {
 
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             throw new InvoiceGenerationException("Cannot cancel a paid invoice");
+        }
+
+        if (invoice.getStatus() == InvoiceStatus.ARCHIVED) {
+            throw new InvoiceGenerationException("Cannot cancel an archived invoice");
         }
 
         invoice.setStatus(InvoiceStatus.CANCELLED);
