@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.contracts.service;
 
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
+import fr.norsys.renthub.backend.contracts.dto.ContractListDto;
 import fr.norsys.renthub.backend.contracts.enums.ContractStatus;
 import fr.norsys.renthub.backend.contracts.model.Contract;
 import fr.norsys.renthub.backend.contracts.repository.ContractRepository;
@@ -17,6 +18,7 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -110,4 +112,18 @@ public class ContractService {
             throw new RuntimeException("Failed to render contract PDF", e);
         }
     }
+
+    public List<ContractListDto> getCurrentContracts() {
+        return contractRepository.findByIsArchivedFalse().stream().map(contract -> {
+            ContractListDto dto = new ContractListDto();
+            dto.setId(contract.getId());
+            dto.setReference(contract.getReference());
+            dto.setVersion(contract.getVersion());
+            String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
+            dto.setAuthorName(authorName.trim());
+            dto.setCreatedAt(contract.getCreatedAt());
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
 }
