@@ -18,11 +18,7 @@ import org.springframework.http.ResponseEntity;
 
 
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.*;
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
 
 import java.io.ByteArrayOutputStream;
@@ -53,6 +49,12 @@ public class ContractController {
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<List<ContractListDto>> getCurrentContracts() {
         return ResponseEntity.ok(contractService.getCurrentContracts());
+    }
+
+    @GetMapping("/archived")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<ContractListDto>> getArchivedContracts() {
+        return ResponseEntity.ok(contractService.getArchivedContracts());
     }
 
     @GetMapping("/export")
@@ -115,6 +117,18 @@ public class ContractController {
         contractService.archiveContract(id);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/restore/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Void> restoreContract(@PathVariable Long id) {
+        contractService.restoreContract(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteContract(@PathVariable Long id) {
+        contractService.deleteContract(id);
+        return ResponseEntity.noContent().build();
+    }
 }
-
-

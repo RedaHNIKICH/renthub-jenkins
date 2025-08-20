@@ -153,4 +153,63 @@ class ContractControllerTest {
                 .andExpect(status().isNotFound());
         verify(contractService).archiveContract(999L);
     }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void getArchivedContracts_shouldReturnArchivedList() throws Exception {
+        ContractListDto dto = new ContractListDto();
+        dto.setId(1L);
+        dto.setReference("ARCH-001");
+        dto.setVersion(2);
+        dto.setAuthorName("John Doe");
+        dto.setCreatedAt(LocalDateTime.now());
+        when(contractService.getArchivedContracts()).thenReturn(List.of(dto));
+        mockMvc.perform(get("/v1/api/contract/archived"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].reference", is("ARCH-001")))
+                .andExpect(jsonPath("$[0].version", is(2)))
+                .andExpect(jsonPath("$[0].authorName", is("John Doe")));
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void restoreContract_shouldReturnNoContent_whenContractExists() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/v1/api/contract/restore/1")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNoContent());
+        verify(contractService).restoreContract(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void restoreContract_shouldReturnNotFound_whenContractDoesNotExist() throws Exception {
+        org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found"))
+                .when(contractService).restoreContract(999L);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/v1/api/contract/restore/999")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNotFound());
+        verify(contractService).restoreContract(999L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void deleteContract_shouldReturnNoContent_whenContractExists() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/api/contract/1")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNoContent());
+        verify(contractService).deleteContract(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void deleteContract_shouldReturnNotFound_whenContractDoesNotExist() throws Exception {
+        org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found"))
+                .when(contractService).deleteContract(999L);
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/api/contract/999")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNotFound());
+        verify(contractService).deleteContract(999L);
+    }
 }

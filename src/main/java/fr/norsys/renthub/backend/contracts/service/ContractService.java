@@ -134,4 +134,32 @@ public class ContractService {
         contract.setArchivedAt(LocalDateTime.now());
         contractRepository.save(contract);
     }
+
+    public List<ContractListDto> getArchivedContracts() {
+        return contractRepository.findByIsArchivedTrue().stream().map(contract -> {
+            ContractListDto dto = new ContractListDto();
+            dto.setId(contract.getId());
+            dto.setReference(contract.getReference());
+            dto.setVersion(contract.getVersion());
+            String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
+            dto.setAuthorName(authorName.trim());
+            dto.setCreatedAt(contract.getCreatedAt());
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    public void restoreContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contract.setIsArchived(false);
+        contract.setArchivedAt(null);
+        contract.setStatus(ContractStatus.ACTIVE);
+        contractRepository.save(contract);
+    }
+
+    public void deleteContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contractRepository.delete(contract);
+    }
 }

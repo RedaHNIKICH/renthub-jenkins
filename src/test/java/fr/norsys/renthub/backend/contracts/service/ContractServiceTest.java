@@ -193,4 +193,63 @@ class ContractServiceTest {
         assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
         verify(contractRepository).findById(999L);
     }
+
+    @Test
+    void getArchivedContracts_shouldReturnArchivedContractListDto() {
+        contract.setIsArchived(true);
+        contract.setStatus(ContractStatus.CANCELLED);
+        List<Contract> archivedContracts = List.of(contract);
+        when(contractRepository.findByIsArchivedTrue()).thenReturn(archivedContracts);
+        List<ContractListDto> result = contractService.getArchivedContracts();
+        assertEquals(1, result.size());
+        ContractListDto dto = result.get(0);
+        assertEquals(contract.getId(), dto.getId());
+        assertEquals(contract.getReference(), dto.getReference());
+        assertEquals(contract.getVersion(), dto.getVersion());
+        assertEquals("John Doe", dto.getAuthorName());
+        assertEquals(contract.getCreatedAt(), dto.getCreatedAt());
+        verify(contractRepository).findByIsArchivedTrue();
+    }
+
+    @Test
+    void restoreContract_shouldRestoreArchivedContract_whenIdExists() {
+        contract.setIsArchived(true);
+        contract.setArchivedAt(LocalDateTime.now());
+        contract.setStatus(ContractStatus.CANCELLED);
+        when(contractRepository.findById(1L)).thenReturn(Optional.of(contract));
+        contractService.restoreContract(1L);
+        assertEquals(false, contract.getIsArchived());
+        assertEquals(null, contract.getArchivedAt());
+        assertEquals(ContractStatus.ACTIVE, contract.getStatus());
+        verify(contractRepository).findById(1L);
+        verify(contractRepository).save(contract);
+    }
+
+    @Test
+    void restoreContract_shouldThrowException_whenIdDoesNotExist() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.restoreContract(999L);
+        });
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
+    }
+
+    @Test
+    void deleteContract_shouldDeleteContract_whenIdExists() {
+        when(contractRepository.findById(1L)).thenReturn(Optional.of(contract));
+        contractService.deleteContract(1L);
+        verify(contractRepository).findById(1L);
+        verify(contractRepository).delete(contract);
+    }
+
+    @Test
+    void deleteContract_shouldThrowException_whenIdDoesNotExist() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.deleteContract(999L);
+        });
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
+    }
 }
