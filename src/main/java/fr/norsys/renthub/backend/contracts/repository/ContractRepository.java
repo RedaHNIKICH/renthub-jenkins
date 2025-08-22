@@ -11,6 +11,7 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
     Optional<Contract> findByReference(String reference);
     List<Contract> findByIsArchivedFalse();
     List<Contract> findByRentalIdAndIsArchivedFalse(Long rentalId);
+    List<Contract> findByIsArchivedTrue();
 }
 
 

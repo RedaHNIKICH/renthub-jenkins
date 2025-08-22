@@ -21,6 +21,7 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -143,5 +144,40 @@ public class ContractService {
         headers.setContentDispositionFormData("attachment", contract.getFileName());
         headers.setContentLength(fileBytes.length);
         return ResponseEntity.ok().headers(headers).body(fileBytes);
+    }
+    public void archiveContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contract.setIsArchived(true);
+        contract.setArchivedAt(LocalDateTime.now());
+        contractRepository.save(contract);
+    }
+
+    public List<ContractListDto> getArchivedContracts() {
+        return contractRepository.findByIsArchivedTrue().stream().map(contract -> {
+            ContractListDto dto = new ContractListDto();
+            dto.setId(contract.getId());
+            dto.setReference(contract.getReference());
+            dto.setVersion(contract.getVersion());
+            String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
+            dto.setAuthorName(authorName.trim());
+            dto.setCreatedAt(contract.getCreatedAt());
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    public void restoreContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contract.setIsArchived(false);
+        contract.setArchivedAt(null);
+        contract.setStatus(ContractStatus.ACTIVE);
+        contractRepository.save(contract);
+    }
+
+    public void deleteContract(Long contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        contractRepository.delete(contract);
     }
 }
