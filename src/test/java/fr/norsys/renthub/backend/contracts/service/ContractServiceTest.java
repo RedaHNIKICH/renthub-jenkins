@@ -305,4 +305,20 @@ class ContractServiceTest {
         assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
         verify(contractRepository).findById(999L);
     }
+
+    @Test
+    void countContracts_shouldReturnContractCount() {
+        when(contractRepository.countByIsArchivedFalse()).thenReturn(5L);
+        long count = contractService.countContracts();
+        assertEquals(5L, count);
+        verify(contractRepository).countByIsArchivedFalse();
+    }
+
+    @Test
+    void countArchivedContracts_shouldReturnArchivedContractCount() {
+        when(contractRepository.countByIsArchivedTrue()).thenReturn(2L);
+        long count = contractService.countArchivedContracts();
+        assertEquals(2L, count);
+        verify(contractRepository).countByIsArchivedTrue();
+    }
 }

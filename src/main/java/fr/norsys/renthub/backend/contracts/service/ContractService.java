@@ -180,4 +180,12 @@ public class ContractService {
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
         contractRepository.delete(contract);
     }
+
+    public long countContracts() {
+        return contractRepository.countByIsArchivedFalse();
+    }
+
+    public long countArchivedContracts() {
+        return contractRepository.countByIsArchivedTrue();
+    }
 }

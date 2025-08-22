@@ -264,4 +264,24 @@ class ContractControllerTest {
                 .andExpect(header().string("Content-Disposition", containsString("test.pdf")))
                 .andExpect(content().bytes(fileContent));
     }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void shouldReturnContractCount() throws Exception {
+        when(contractService.countContracts()).thenReturn(5L);
+        mockMvc.perform(get("/v1/api/contract/count"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("5"));
+        verify(contractService).countContracts();
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void shouldReturnArchivedContractCount() throws Exception {
+        when(contractService.countArchivedContracts()).thenReturn(2L);
+        mockMvc.perform(get("/v1/api/contract/count/archived"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("2"));
+        verify(contractService).countArchivedContracts();
+    }
 }

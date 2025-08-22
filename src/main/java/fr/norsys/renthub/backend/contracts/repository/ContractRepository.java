@@ -10,8 +10,11 @@ import java.util.Optional;
 public interface ContractRepository extends JpaRepository<Contract, Long> {
     Optional<Contract> findByReference(String reference);
     List<Contract> findByIsArchivedFalse();
-    List<Contract> findByRentalIdAndIsArchivedFalse(Long rentalId);
     List<Contract> findByIsArchivedTrue();
+    List<Contract> findByRentalIdAndIsArchivedFalse(Long rentalId);
+    long countByIsArchivedFalse();
+    long countByIsArchivedTrue();
+
 }
 
 
