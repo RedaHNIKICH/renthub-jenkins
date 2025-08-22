@@ -143,4 +143,16 @@ public class ContractController {
         contractService.deleteContract(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/count")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Long> countContracts() {
+        return ResponseEntity.ok(contractService.countContracts());
+    }
+
+    @GetMapping("/count/archived")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Long> countArchivedContracts() {
+        return ResponseEntity.ok(contractService.countArchivedContracts());
+    }
 }

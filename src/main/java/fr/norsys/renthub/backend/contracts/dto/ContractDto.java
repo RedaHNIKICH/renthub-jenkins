@@ -11,6 +11,7 @@ public class ContractDto {
     private String authorName;
     private LocalDateTime createdAt;
     private String fileName;
+    private Boolean isArchived;
 }
 
 
