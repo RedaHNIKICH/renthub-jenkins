@@ -117,6 +117,12 @@ public class ContractController {
         return new ResponseEntity<>(bytes, headersHttp, HttpStatus.OK);
     }
 
+    @GetMapping("/download/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<byte[]> download(@PathVariable Long id) throws IOException {
+        return contractService.downloadContractFile(id);
+    }
+
     @PostMapping("/archive/{id}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Void> archive(@PathVariable Long id) {

@@ -9,12 +9,16 @@ import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -127,6 +131,20 @@ public class ContractService {
         }).collect(Collectors.toList());
     }
 
+    public ResponseEntity<byte[]> downloadContractFile(Long contractId) throws IOException, IOException {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        Path filePath = Path.of(contract.getFilePath());
+        if (!Files.exists(filePath)) {
+            throw new ResponseStatusException(NOT_FOUND, "File not found");
+        }
+        byte[] fileBytes = Files.readAllBytes(filePath);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", contract.getFileName());
+        headers.setContentLength(fileBytes.length);
+        return ResponseEntity.ok().headers(headers).body(fileBytes);
+    }
     public void archiveContract(Long contractId) {
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
