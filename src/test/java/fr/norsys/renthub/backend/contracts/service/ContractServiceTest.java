@@ -16,8 +16,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Files;
@@ -31,6 +34,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -173,5 +177,53 @@ class ContractServiceTest {
         assertEquals(1, result.size());
         assertEquals("CTR-1", result.get(0).getReference());
         assertEquals(3, result.get(0).getVersion());
+    }
+
+    @Test
+    void downloadContractFile_shouldReturnFileBytes_whenContractAndFileExist() throws Exception {
+        contract.setFilePath(tempFile.toString());
+        when(contractRepository.findById(1L)).thenReturn(Optional.of(contract));
+
+        ResponseEntity<byte[]> response = contractService.downloadContractFile(1L);
+
+        assertNotNull(response);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().length > 0);
+
+        HttpHeaders headers = response.getHeaders();
+        assertEquals(MediaType.APPLICATION_PDF, headers.getContentType());
+        assertTrue(headers.getContentDisposition().toString().contains(contract.getFileName()));
+
+        verify(contractRepository).findById(1L);
+    }
+
+    @Test
+    void downloadContractFile_shouldThrowException_whenContractNotFound() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.downloadContractFile(999L);
+        });
+
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
+    }
+
+    @Test
+    void downloadContractFile_shouldThrowException_whenFileNotFound() throws Exception {
+        Contract contractWithInvalidPath = new Contract();
+        contractWithInvalidPath.setId(2L);
+        contractWithInvalidPath.setFileName("non-existent.pdf");
+        contractWithInvalidPath.setFilePath("non/existent/path.pdf");
+
+        when(contractRepository.findById(2L)).thenReturn(Optional.of(contractWithInvalidPath));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            contractService.downloadContractFile(2L);
+        });
+
+        assertEquals("404 NOT_FOUND \"File not found\"", exception.getMessage());
+        verify(contractRepository).findById(2L);
     }
 }

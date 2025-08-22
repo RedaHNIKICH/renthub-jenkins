@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -132,5 +133,56 @@ class ContractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", containsString("contracts.xlsx")))
                 .andExpect(header().string("Content-Type", startsWith("application/octet-stream")));
+    }
+
+    @Test
+    void download_shouldReturnFileBytes_whenIdExists() throws Exception {
+        byte[] fileContent = "PDF content".getBytes();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", "test.pdf");
+        ResponseEntity<byte[]> expectedResponse = new ResponseEntity<>(fileContent, headers, HttpStatus.OK);
+
+        when(contractService.downloadContractFile(1L)).thenReturn(expectedResponse);
+
+        ResponseEntity<byte[]> response = new ContractController(contractService).download(1L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(fileContent.length, response.getBody().length);
+        assertEquals(MediaType.APPLICATION_PDF, response.getHeaders().getContentType());
+        verify(contractService).downloadContractFile(1L);
+    }
+
+    @Test
+    void download_shouldThrowException_whenIdDoesNotExist() throws Exception {
+        when(contractService.downloadContractFile(999L))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Contract not found"));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            new ContractController(contractService).download(999L);
+        });
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals("Contract not found", exception.getReason());
+        verify(contractService).downloadContractFile(999L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void download_withMockMvc_shouldReturnFileBytes() throws Exception {
+        byte[] fileContent = "PDF content".getBytes();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", "test.pdf");
+        ResponseEntity<byte[]> expectedResponse = new ResponseEntity<>(fileContent, headers, HttpStatus.OK);
+
+        when(contractService.downloadContractFile(1L)).thenReturn(expectedResponse);
+
+        mockMvc.perform(get("/v1/api/contract/download/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", containsString("test.pdf")))
+                .andExpect(content().bytes(fileContent));
     }
 }
