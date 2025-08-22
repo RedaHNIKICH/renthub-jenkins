@@ -1,21 +1,27 @@
 package fr.norsys.renthub.backend.contracts.service;
 
+import com.itextpdf.io.exceptions.IOException;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
+import fr.norsys.renthub.backend.contracts.dto.ContractListDto;
 import fr.norsys.renthub.backend.contracts.enums.ContractStatus;
 import fr.norsys.renthub.backend.contracts.model.Contract;
 import fr.norsys.renthub.backend.contracts.repository.ContractRepository;
 import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -47,9 +53,12 @@ class ContractServiceTest {
     private Contract contract;
     private Rental rental;
     private User author;
+    private Path tempFile;
+
+
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException, java.io.IOException {
         author = new User();
         author.setId(1);
         author.setFirstName("John");
@@ -73,6 +82,17 @@ class ContractServiceTest {
         contract.setRental(rental);
         contract.setStatus(ContractStatus.ACTIVE);
         contract.setIsArchived(false);
+
+        tempFile = Files.createTempFile("contract-test-", ".pdf");
+        Files.writeString(tempFile, "dummy");
+
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (tempFile != null) {
+            Files.deleteIfExists(tempFile);
+        }
     }
 
     @Test
@@ -138,5 +158,20 @@ class ContractServiceTest {
 
         verify(contractRepository).findByRentalIdAndIsArchivedFalse(1L);
         verify(contractRepository, never()).save(any(Contract.class));
+    }
+
+    @Test
+    void getCurrentContracts_mapsFields() {
+        Contract c = new Contract();
+        c.setId(1L);
+        c.setReference("CTR-1");
+        c.setVersion(3);
+        c.setCreatedAt(LocalDateTime.now());
+        when(contractRepository.findByIsArchivedFalse()).thenReturn(List.of(c));
+
+        List<ContractListDto> result = contractService.getCurrentContracts();
+        assertEquals(1, result.size());
+        assertEquals("CTR-1", result.get(0).getReference());
+        assertEquals(3, result.get(0).getVersion());
     }
 }
