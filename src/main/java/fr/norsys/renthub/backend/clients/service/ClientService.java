@@ -414,4 +414,17 @@ public class ClientService {
             throw new ClientDocumentConflictException("Trade Register", tradeRegister);
         }
     }
+
+    public String getClientTypeById(Long id) {
+        // Vérifier d'abord dans la table individual
+        if (individualRepository.existsById(id)) {
+            return "INDIVIDUAL";
+        }
+        // Vérifier ensuite dans la table legal_entity
+        if (legalEntityRepository.existsById(id)) {
+            return "LEGAL_ENTITY";
+        }
+        // Si aucun des deux, lancer une exception
+        throw new ClientNotFoundException("Client not found with ID: " + id);
+    }
 }
