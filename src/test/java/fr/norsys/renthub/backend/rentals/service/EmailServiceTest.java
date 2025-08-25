@@ -71,7 +71,7 @@ class EmailServiceTest {
         legalEntityClient.setBusinessEmail("contact@techcorp.com");
 
         vehicle = new Vehicle();
-        vehicle.setId(1);
+        vehicle.setId(1L);
         vehicle.setBrand("Toyota");
         vehicle.setModel(2020L);
         vehicle.setDailyRentalPrice(100L);

@@ -64,7 +64,7 @@ class ContractServiceTest {
     @BeforeEach
     void setUp() throws IOException, java.io.IOException {
         author = new User();
-        author.setId(1);
+        author.setId(1L);
         author.setFirstName("John");
         author.setLastName("Doe");
         author.setEmail("john.doe@example.com");

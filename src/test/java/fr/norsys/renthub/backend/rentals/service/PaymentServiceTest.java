@@ -52,7 +52,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         testUser = new User();
-        testUser.setId(1);
+        testUser.setId(1L);
         testUser.setKeycloakId("testuser");
 
         testRental = new Rental();
