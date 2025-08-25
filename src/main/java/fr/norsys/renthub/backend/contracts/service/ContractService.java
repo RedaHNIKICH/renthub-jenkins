@@ -266,6 +266,7 @@ public class ContractService {
             String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
             dto.setAuthorName(authorName.trim());
             dto.setCreatedAt(contract.getCreatedAt());
+            dto.setStatus(contract.getStatus() != null ? contract.getStatus().name() : null);
             return dto;
         }).collect(Collectors.toList());
     }
