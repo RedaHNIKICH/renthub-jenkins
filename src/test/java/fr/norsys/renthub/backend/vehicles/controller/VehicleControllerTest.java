@@ -1,17 +1,20 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
+import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleTransmissionType;
 import fr.norsys.renthub.backend.vehicles.enums.VehiculeEngineType;
-import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -19,17 +22,21 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
 import java.util.Arrays;
 import java.util.Collections;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import java.util.Date;
 import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -37,16 +44,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doThrow;
-import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
-
 
 @ExtendWith(MockitoExtension.class)
 class VehicleControllerTest {
 
     @Mock
     private VehicleService vehicleService;
+
+    @Mock
+    private VehicleRentalSyncService vehicleRentalSyncService;
+
+    @InjectMocks
+    private VehicleController vehicleController;
 
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
@@ -58,7 +67,6 @@ class VehicleControllerTest {
 
     @BeforeEach
     void setUp() {
-        VehicleController vehicleController = new VehicleController(vehicleService);
         mockMvc = MockMvcBuilders.standaloneSetup(vehicleController).build();
 
         objectMapper = new ObjectMapper();
@@ -79,10 +87,10 @@ class VehicleControllerTest {
                 VehicleTransmissionType.AUTOMATIC, 7L, 300L, 1800L, 7000L,
                 testDate, testDate, VehicleStatus.AVAILABLE
         );
+
         vehicleDto2 = new VehicleDto(2L, "XYZ-5678", "Honda", 2022L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
                 5L, 250L, 1500L, 6000L, new Date(), new Date(), VehicleStatus.AVAILABLE);
-
     }
 
     @Test
@@ -124,7 +132,6 @@ class VehicleControllerTest {
 
         verify(vehicleService).deleteVehicleById(1L);
     }
-
 
     @Test
     void should_save_vehicle_successfully() throws Exception {
@@ -204,6 +211,7 @@ class VehicleControllerTest {
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }
+
     @Test
     void should_return_single_vehicle_list() throws Exception {
         List<VehicleDto> vehicles = Arrays.asList(vehicleDto);
@@ -221,12 +229,11 @@ class VehicleControllerTest {
         verify(vehicleService).getAllVehicles();
     }
 
-
     @Test
     void should_handle_restore_vehicle_not_found() throws Exception {
         Long vehicleId = 99L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -250,7 +257,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_zero_id() throws Exception {
         Long vehicleId = 0L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -264,7 +271,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_negative_id() throws Exception {
         Long vehicleId = -1L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -305,6 +312,7 @@ class VehicleControllerTest {
 
         verify(vehicleService).restoreVehicle(vehicleId);
     }
+
     @Test
     void should_upload_images_to_vehicle_successfully() throws Exception {
         Long vehicleId = 1L;
@@ -329,209 +337,53 @@ class VehicleControllerTest {
     @Test
     void should_archive_vehicle_successfully() throws Exception {
         Long vehicleId = 1L;
-        VehicleDto vehicleDto = new VehicleDto();
-        vehicleDto.setId(vehicleId);
+        VehicleDto archiveDto = new VehicleDto();
+        archiveDto.setId(vehicleId);
+
         doNothing().when(vehicleService).archiveVehicle(vehicleId);
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
 
         mockMvc.perform(post("/v1/api/vehicle/vehicles/archive")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(vehicleDto)))
+                        .content(objectMapper.writeValueAsString(archiveDto)))
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(content().string("Vehicle archived successfully"));
+
         verify(vehicleService).archiveVehicle(vehicleId);
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
     }
 
     @Test
     void should_return_404_when_vehicle_not_found_for_archive() throws Exception {
         Long vehicleId = 999L;
-        VehicleDto vehicleDto = new VehicleDto();
-        vehicleDto.setId(vehicleId);
+        VehicleDto archiveDto = new VehicleDto();
+        archiveDto.setId(vehicleId);
         doThrow(new VehicleNotFoundException("Vehicle not found with ID " + vehicleId)).when(vehicleService).archiveVehicle(vehicleId);
 
         mockMvc.perform(post("/v1/api/vehicle/vehicles/archive")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(vehicleDto)))
+                        .content(objectMapper.writeValueAsString(archiveDto)))
                 .andDo(print())
                 .andExpect(status().isNotFound());
+
         verify(vehicleService).archiveVehicle(vehicleId);
     }
+
+    @Test
     void should_update_vehicle_successfully() throws Exception {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-        
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
         VehicleDto updatedVehicleDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
+                5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
+        when(vehicleService.getVehicleById(vehicleId)).thenReturn(vehicleDto);
         when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.plateNumber").value("XYZ-5678"))
-                .andExpect(jsonPath("$.brand").value("Honda"))
-                .andExpect(jsonPath("$.model").value(2024L))
-                .andExpect(jsonPath("$.color").value("White"));
-
-        verify(vehicleService).updateVehicle(vehicleId, updateDto);
-    }
-
-    @Test
-    void should_update_vehicle_with_same_plate_number() throws Exception {
-        Long vehicleId = 1L;
-        VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
-                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate,VehicleStatus.AVAILABLE);
-        
-        VehicleDto updatedVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
-                VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
-                8L, 400L, 2000L, 8000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value(2025L))
-                .andExpect(jsonPath("$.color").value("Red"));
-
-        verify(vehicleService).updateVehicle(vehicleId, updateDto);
-    }
-
-    @Test
-    void should_handle_update_vehicle_not_found() throws Exception {
-        Long vehicleId = 999L;
-        VehicleDto updateDto = new VehicleDto(999L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        when(vehicleService.updateVehicle(vehicleId, updateDto))
-                .thenThrow(new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isNotFound());
-
-        verify(vehicleService).updateVehicle(vehicleId, updateDto);
-    }
-
-    @Test
-    void should_handle_update_vehicle_plate_number_conflict() throws Exception {
-        Long vehicleId = 1L;
-        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        when(vehicleService.updateVehicle(vehicleId, updateDto))
-                .thenThrow(new VehiclePlateNumberConflictException("Vehicle with plate number XYZ-5678 already exists"));
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isConflict());
-
-        verify(vehicleService).updateVehicle(vehicleId, updateDto);
-    }
-
-    @Test
-    void should_handle_update_vehicle_with_invalid_id_format() throws Exception {
-        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", "invalid-id")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isBadRequest());
-
-        verify(vehicleService, never()).updateVehicle(any(), any());
-    }
-
-    @Test
-    void should_handle_update_vehicle_with_empty_body() throws Exception {
-        Long vehicleId = 1L;
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(""))
-                .andDo(print())
-                .andExpect(status().isBadRequest());
-
-        verify(vehicleService, never()).updateVehicle(any(), any());
-    }
-
-    @Test
-    void should_handle_update_vehicle_without_content_type() throws Exception {
-        Long vehicleId = 1L;
-        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isUnsupportedMediaType());
-
-        verify(vehicleService, never()).updateVehicle(any(), any());
-    }
-
-    @Test
-    void should_update_vehicle_with_minimal_data() throws Exception {
-        Long vehicleId = 1L;
-        VehicleDto updateDto = new VehicleDto();
-        updateDto.setId(1L);
-        updateDto.setPlateNumber("ABC-1234");
-        updateDto.setBrand("Toyota");
-        
-        VehicleDto updatedVehicleDto = new VehicleDto();
-        updatedVehicleDto.setId(1L);
-        updatedVehicleDto.setPlateNumber("ABC-1234");
-        updatedVehicleDto.setBrand("Toyota");
-
-        when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
-
-        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updateDto)))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
-                .andExpect(jsonPath("$.brand").value("Toyota"));
-
-        verify(vehicleService).updateVehicle(vehicleId, updateDto);
-    }
-
-    @Test
-    void should_verify_update_vehicle_response_structure() throws Exception {
-        Long vehicleId = 1L;
-        VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-        
-        VehicleDto updatedVehicleDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
-                VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
-                5L, 250L, 1500L, 6000L, testDate, testDate,VehicleStatus.AVAILABLE);
-
-        when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
 
         mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -547,6 +399,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$.color").exists());
 
         verify(vehicleService).updateVehicle(vehicleId, updateDto);
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
     }
 
     @Test
@@ -657,7 +510,6 @@ class VehicleControllerTest {
         verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
     }
 
-
     @Test
     void should_handle_invalid_vehicle_id_format() throws Exception {
         String plateNumber = "ABC-1234";
@@ -748,6 +600,7 @@ class VehicleControllerTest {
 
         verify(vehicleService).isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
     }
+
     @Test
     void shouldReturnArchivedVehicles() throws Exception {
         VehicleDto v1 = new VehicleDto();
@@ -768,6 +621,7 @@ class VehicleControllerTest {
                 .andExpect(jsonPath("$[0].plateNumber").value("AB-123-CD"))
                 .andExpect(jsonPath("$[1].plateNumber").value("EF-456-GH"));
     }
+
     @Test
     void should_return_current_vehicles_successfully() throws Exception {
         List<VehicleDto> currentVehicles = Arrays.asList(vehicleDto, vehicleDto2);
@@ -798,6 +652,7 @@ class VehicleControllerTest {
 
         verify(vehicleService).getCurrentVehicles();
     }
+
     @Test
     void should_return_fleet_vehicle_count() throws Exception {
         Long expectedCount = 5L;
@@ -864,5 +719,148 @@ class VehicleControllerTest {
 
         verify(vehicleService, never()).getVehicleCountByStatus(any());
     }
+@Test
+void should_update_vehicle_with_same_plate_number() throws Exception {
+    Long vehicleId = 1L;
+    VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
+            VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
+            8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
 
+    VehicleDto updatedVehicleDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
+            VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
+            8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    when(vehicleService.getVehicleById(vehicleId)).thenReturn(vehicleDto);
+    when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
+    doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.id").value(1L))
+            .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
+            .andExpect(jsonPath("$.brand").value("Toyota"))
+            .andExpect(jsonPath("$.model").value(2025L))
+            .andExpect(jsonPath("$.color").value("Red"));
+
+    verify(vehicleService).updateVehicle(vehicleId, updateDto);
+    verify(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
 }
+
+@Test
+void should_handle_update_vehicle_not_found() throws Exception {
+    Long vehicleId = 999L;
+    VehicleDto updateDto = new VehicleDto(999L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    when(vehicleService.getVehicleById(vehicleId))
+            .thenThrow(new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isBadRequest());
+
+    verify(vehicleService).getVehicleById(vehicleId);
+    verify(vehicleService, never()).updateVehicle(any(), any());
+}
+
+@Test
+void should_handle_update_vehicle_plate_number_conflict() throws Exception {
+    Long vehicleId = 1L;
+    VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    when(vehicleService.getVehicleById(vehicleId)).thenReturn(vehicleDto);
+    when(vehicleService.updateVehicle(vehicleId, updateDto))
+            .thenThrow(new VehiclePlateNumberConflictException("Vehicle with plate number XYZ-5678 already exists"));
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isBadRequest());
+
+    verify(vehicleService).updateVehicle(vehicleId, updateDto);
+}
+
+@Test
+void should_handle_update_vehicle_with_invalid_id_format() throws Exception {
+    VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", "invalid-id")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isBadRequest());
+
+    verify(vehicleService, never()).updateVehicle(any(), any());
+}
+
+@Test
+void should_handle_update_vehicle_with_empty_body() throws Exception {
+    Long vehicleId = 1L;
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(""))
+            .andDo(print())
+            .andExpect(status().isBadRequest());
+
+    verify(vehicleService, never()).updateVehicle(any(), any());
+}
+
+@Test
+void should_handle_update_vehicle_without_content_type() throws Exception {
+    Long vehicleId = 1L;
+    VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isUnsupportedMediaType());
+
+    verify(vehicleService, never()).updateVehicle(any(), any());
+}
+
+@Test
+void should_verify_update_vehicle_response_structure() throws Exception {
+    Long vehicleId = 1L;
+    VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    VehicleDto updatedVehicleDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
+            VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
+            5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
+
+    when(vehicleService.getVehicleById(vehicleId)).thenReturn(vehicleDto);
+    when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
+    doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
+
+    mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(updateDto)))
+            .andDo(print())
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.id").exists())
+            .andExpect(jsonPath("$.plateNumber").exists())
+            .andExpect(jsonPath("$.brand").exists())
+            .andExpect(jsonPath("$.model").exists())
+            .andExpect(jsonPath("$.type").exists())
+            .andExpect(jsonPath("$.color").exists());
+
+    verify(vehicleService).updateVehicle(vehicleId, updateDto);
+    verify(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
+}}

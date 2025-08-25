@@ -19,6 +19,7 @@ import fr.norsys.renthub.backend.clients.model.LegalEntity;
 import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
@@ -32,6 +33,7 @@ import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -72,6 +74,9 @@ public class RentalService {
     @Autowired
     private ContractService contractService;
 
+    @Autowired
+    private VehicleRentalSyncService vehicleRentalSyncService;
+
     public List<RentalDto> getAllRentals() {
         return rentalRepository.findByIsArchivedFalse().stream()
                 .map(this::convertToDto)
@@ -88,13 +93,21 @@ public class RentalService {
         try {
             validateRentalData(rentalDto);
             validateRentalDates(rentalDto);
-            checkVehicleAvailability(rentalDto);
+
+            vehicleRentalSyncService.validateVehicleAvailability(rentalDto.getVehicleId());
+            validateVehicleAvailabilityWithLock(rentalDto);
 
             Client client = clientRepository.findById(rentalDto.getClientId())
                     .orElseThrow(() -> new RuntimeException("Client not found with ID: " + rentalDto.getClientId()));
 
             Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
                     .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + rentalDto.getVehicleId()));
+
+            if (vehicle.getStatus() != VehicleStatus.AVAILABLE) {
+                throw new VehicleNotAvailableException(
+                        String.format("Vehicle %s is not available (status: %s)",
+                                vehicle.getPlateNumber(), vehicle.getStatus()));
+            }
 
             User responsible = null;
             if (rentalDto.getResponsibleId() != null) {
@@ -150,24 +163,69 @@ public class RentalService {
             }
 
             Rental savedRental = rentalRepository.save(rental);
+            vehicleRentalSyncService.synchronizeVehicleStatusOnRentalCreation(savedRental);
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
-                invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
+                try {
+                    invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
+                } catch (Exception e) {
+                    log.warn("Failed to generate invoice for rental {}: {}", savedRental.getId(), e.getMessage());
+                }
             }
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
-                try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
+                try {
+                    contractService.generateForRental(savedRental.getId());
+                } catch (Exception e) {
+                    log.warn("Failed to generate contract for rental {}: {}", savedRental.getId(), e.getMessage());
+                }
             }
 
             try {
                 emailService.sendRentalConfirmationEmail(savedRental);
             } catch (Exception e) {
+                log.warn("Failed to send confirmation email for rental {}: {}", savedRental.getId(), e.getMessage());
             }
 
             return convertToDto(savedRental);
 
-        } catch (Exception e) {
+        } catch (VehicleNotAvailableException | InvalidRentalDatesException | RentalDateOverlapException e) {
+            try {
+                vehicleRentalSyncService.forceSyncVehicleStatus(rentalDto.getVehicleId());
+            } catch (Exception syncError) {
+                log.warn("Failed to sync vehicle status after rental creation error: {}", syncError.getMessage());
+            }
             throw e;
+        } catch (Exception e) {
+            log.error("Unexpected error creating rental", e);
+            throw e;
+        }
+    }
+
+    private void validateVehicleAvailabilityWithLock(RentalDto rentalDto) {
+        List<Rental> overlappingRentals = rentalRepository.findOverlappingRentalsForCreationWithLock(
+                rentalDto.getVehicleId(),
+                rentalDto.getStartDate(),
+                rentalDto.getEndDate()
+        );
+
+        if (!overlappingRentals.isEmpty()) {
+            StringBuilder errorMessage = new StringBuilder();
+            errorMessage.append("Vehicle is not available for this period. ");
+            errorMessage.append("Conflicting rentals: ");
+
+            for (Rental rental : overlappingRentals) {
+                errorMessage.append(String.format(
+                        "Rental #%d (%s to %s, status: %s), ",
+                        rental.getId(),
+                        rental.getStartDate().toLocalDate(),
+                        rental.getEndDate().toLocalDate(),
+                        rental.getRentalStatus()
+                ));
+            }
+
+            errorMessage.setLength(errorMessage.length() - 2);
+            throw new RentalDateOverlapException(errorMessage.toString());
         }
     }
 
@@ -182,6 +240,11 @@ public class RentalService {
         validateRentalDates(rentalDto);
         validateRentalUpdateByStatus(existingRental, rentalDto);
 
+        if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId())) {
+            vehicleRentalSyncService.validateVehicleAvailability(rentalDto.getVehicleId());
+            validateVehicleChangeWithLock(rentalDto, existingRental.getId());
+        }
+
         validateRentalDateOverlap(rentalDto, existingRental.getId());
 
         Client client = clientRepository.findById(rentalDto.getClientId())
@@ -190,10 +253,20 @@ public class RentalService {
         Vehicle vehicle = vehicleRepository.findById(rentalDto.getVehicleId())
                 .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + rentalDto.getVehicleId()));
 
+        if (!Objects.equals(existingRental.getVehicle().getId(), rentalDto.getVehicleId())) {
+            if (vehicle.getStatus() != VehicleStatus.AVAILABLE) {
+                throw new VehicleNotAvailableException(
+                        String.format("Cannot change to vehicle %s - it is not available (status: %s)",
+                                vehicle.getPlateNumber(), vehicle.getStatus()));
+            }
+        }
+
         User responsible = null;
         if (rentalDto.getResponsibleId() != null) {
             responsible = userRepository.findById(rentalDto.getResponsibleId()).orElse(null);
         }
+
+        Vehicle oldVehicle = existingRental.getVehicle();
 
         existingRental.setClient(client);
         existingRental.setVehicle(vehicle);
@@ -258,12 +331,24 @@ public class RentalService {
         }
 
         Rental savedRental = rentalRepository.save(existingRental);
+
+        vehicleRentalSyncService.synchronizeVehicleStatusOnRentalUpdate(savedRental, oldStatus);
+        if (!Objects.equals(oldVehicle.getId(), vehicle.getId())) {
+            vehicleRentalSyncService.forceSyncVehicleStatus(oldVehicle.getId());
+        }
+
         handleInvoiceStatusChanges(oldStatus, newStatus, savedRental, responsible);
 
-        RentalStatus previousStatus = oldRentalDto.getRentalStatus() != null ? RentalStatus.valueOf(oldRentalDto.getRentalStatus()) : null;
-        if ((previousStatus == RentalStatus.CANCELLED || previousStatus == RentalStatus.IN_PROGRESS || previousStatus == RentalStatus.COMPLETED || previousStatus == RentalStatus.OVERDUE) &&
+        RentalStatus previousStatus = oldRentalDto.getRentalStatus() != null ?
+                RentalStatus.valueOf(oldRentalDto.getRentalStatus()) : null;
+        if ((previousStatus == RentalStatus.CANCELLED || previousStatus == RentalStatus.IN_PROGRESS ||
+                previousStatus == RentalStatus.COMPLETED || previousStatus == RentalStatus.OVERDUE) &&
                 (savedRental.getRentalStatus() == RentalStatus.CONFIRMED)) {
-            try { contractService.generateForRental(savedRental.getId()); } catch (Exception ignored) {}
+            try {
+                contractService.generateForRental(savedRental.getId());
+            } catch (Exception e) {
+                log.warn("Failed to generate contract for updated rental {}: {}", savedRental.getId(), e.getMessage());
+            }
         }
 
         try {
@@ -281,6 +366,32 @@ public class RentalService {
         return convertToDto(savedRental);
     }
 
+    private void validateVehicleChangeWithLock(RentalDto rentalDto, Long excludeRentalId) {
+        List<Rental> overlappingRentals = rentalRepository.findOverlappingRentalsWithLock(
+                rentalDto.getVehicleId(),
+                rentalDto.getStartDate(),
+                rentalDto.getEndDate(),
+                excludeRentalId
+        );
+
+        if (!overlappingRentals.isEmpty()) {
+            StringBuilder errorMessage = new StringBuilder();
+            errorMessage.append("Cannot change to this vehicle - it has conflicting rentals: ");
+
+            for (Rental rental : overlappingRentals) {
+                errorMessage.append(String.format(
+                        "Rental #%d (%s to %s), ",
+                        rental.getId(),
+                        rental.getStartDate().toLocalDate(),
+                        rental.getEndDate().toLocalDate()
+                ));
+            }
+
+            errorMessage.setLength(errorMessage.length() - 2);
+            throw new VehicleNotAvailableException(errorMessage.toString());
+        }
+    }
+
     private void handleInvoiceStatusChanges(RentalStatus oldStatus, RentalStatus newStatus, Rental rental, User responsible) {
         if (newStatus == null) return;
 
@@ -293,16 +404,17 @@ public class RentalService {
                 String cancellationReason = rental.getCancellationReason() != null ?
                         rental.getCancellationReason() : "Rental cancelled";
                 invoiceService.cancelInvoicesForRental(rental.getId(), cancellationReason, responsible);
-                  } catch (Exception e) {
+            } catch (Exception e) {
                 log.warn("Failed to cancel invoices for rental ID {}: {}", rental.getId(), e.getMessage());
             }
         }
     }
 
     public void deleteRental(Long id) {
-        if (!rentalRepository.existsById(id)) {
-            throw new RentalNotFoundException("Rental not found with ID: " + id);
-        }
+        Rental rental = rentalRepository.findById(id)
+                .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + id));
+        vehicleRentalSyncService.synchronizeVehicleStatusOnRentalDeletion(rental);
+
         rentalRepository.deleteById(id);
     }
 
@@ -357,6 +469,9 @@ public class RentalService {
     public RentalDto cancelRental(Long rentalId, String cancellationReason) {
         Rental rental = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
+
+        RentalStatus oldStatus = rental.getRentalStatus();
+
         if (rental.getRentalStatus() != RentalStatus.CONFIRMED &&
                 rental.getRentalStatus() != RentalStatus.IN_PROGRESS &&
                 rental.getRentalStatus() != RentalStatus.OVERDUE) {
@@ -365,17 +480,22 @@ public class RentalService {
         if (cancellationReason == null || cancellationReason.trim().isEmpty()) {
             throw new RentalCancellationException("Cancellation reason is required");
         }
+
         rental.setRentalStatus(RentalStatus.CANCELLED);
         rental.setCancellationReason(cancellationReason);
         Rental savedRental = rentalRepository.save(rental);
+        vehicleRentalSyncService.synchronizeVehicleStatusOnRentalUpdate(savedRental, oldStatus);
 
         try {
             invoiceService.cancelInvoicesForRental(rentalId, cancellationReason, rental.getResponsible());
-           } catch (Exception e) {
+        } catch (Exception e) {
             log.warn("Failed to cancel invoices for cancelled rental ID {}: {}", rentalId, e.getMessage());
         }
 
-        try { contractService.cancelContractsForRental(savedRental.getId()); } catch (Exception ignored) {}
+        try {
+            contractService.cancelContractsForRental(savedRental.getId());
+        } catch (Exception ignored) {}
+
         RentalDto rentalDto = convertToDto(savedRental);
         emailService.sendCancellationEmail(rentalDto, cancellationReason);
         return rentalDto;
@@ -425,6 +545,7 @@ public class RentalService {
 
         rental.setRentalStatus(target);
         Rental saved = rentalRepository.save(rental);
+        vehicleRentalSyncService.synchronizeVehicleStatusOnRentalUpdate(saved, current);
 
         if (target == RentalStatus.CONFIRMED) {
             try {
@@ -536,12 +657,11 @@ public class RentalService {
             errorMessage.append("The vehicle is not available for this period. ");
             errorMessage.append("Already booked periods: ");
 
-
             for (Rental rental : overlappingRentals) {
                 errorMessage.append(String.format(
-                    "du %s au %s, ",
-                    rental.getStartDate().toLocalDate(),
-                    rental.getEndDate().toLocalDate()
+                        "du %s au %s, ",
+                        rental.getStartDate().toLocalDate(),
+                        rental.getEndDate().toLocalDate()
                 ));
             }
 
@@ -657,6 +777,7 @@ public class RentalService {
                 .orElseThrow(() -> new RentalNotFoundException("Rental not found with ID: " + rentalId));
         rental.setIsArchived(true);
         rentalRepository.save(rental);
+        vehicleRentalSyncService.forceSyncVehicleStatus(rental.getVehicle().getId());
     }
 
     public RentalDto restoreRental(Long rentalId) {
@@ -664,6 +785,8 @@ public class RentalService {
                 .orElseThrow(() -> new RentalNotFoundException("Archived rental not found with ID: " + rentalId));
         rental.setIsArchived(false);
         Rental savedRental = rentalRepository.save(rental);
+        vehicleRentalSyncService.forceSyncVehicleStatus(savedRental.getVehicle().getId());
+
         return convertToDto(savedRental);
     }
 
@@ -891,4 +1014,15 @@ public class RentalService {
                 .extendedAt(LocalDateTime.now())
                 .build();
     }
+
+    @Scheduled(fixedDelay = 300000)
+    public void cleanupStatusInconsistencies() {
+        try {
+            log.debug("Starting periodic status consistency cleanup");
+            vehicleRentalSyncService.validateStatusConsistency();
+        } catch (Exception e) {
+            log.error("Error during periodic status cleanup", e);
+        }
+    }
+
 }

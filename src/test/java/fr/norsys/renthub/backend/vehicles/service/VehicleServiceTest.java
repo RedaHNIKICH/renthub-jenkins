@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.vehicles.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import fr.norsys.renthub.backend.vehicles.controller.VehicleController;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleBodyType;
@@ -54,8 +55,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 
-
-
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
     @Mock
@@ -64,6 +63,8 @@ class VehicleServiceTest {
     private ModelMapper modelMapper;
     @Mock
     private ImageRepository imageRepository;
+    @Mock
+    private VehicleRentalSyncService vehicleRentalSyncService;
     @InjectMocks
     private VehicleService vehicleService;
 
@@ -82,7 +83,7 @@ class VehicleServiceTest {
     void setUp() {
         testDate = new Date();
         vehicleService = new VehicleService(vehicleRepository, modelMapper, imageRepository);
-        VehicleController vehicleController = new VehicleController(vehicleService);
+        VehicleController vehicleController = new VehicleController(vehicleService, vehicleRentalSyncService);
         mockMvc = MockMvcBuilders.standaloneSetup(vehicleController).build();
         objectMapper = new ObjectMapper();
 
@@ -113,13 +114,21 @@ class VehicleServiceTest {
 
     @Test
     void should_save_vehicle() throws Exception {
-        when(vehicleService.saveVehicle(vehicleDto)).thenReturn(vehicleDto);
+        VehicleDto vehicleDto = new VehicleDto();
+        Vehicle vehicle = new Vehicle();
+        Vehicle savedVehicle = new Vehicle();
+        savedVehicle.setStatus(VehicleStatus.AVAILABLE);
+        VehicleDto expectedResponse = new VehicleDto();
+        expectedResponse.setStatus(VehicleStatus.AVAILABLE);
+        when(modelMapper.map(vehicleDto, Vehicle.class)).thenReturn(vehicle);
+        when(vehicleRepository.save(any(Vehicle.class))).thenReturn(savedVehicle);
+        when(modelMapper.map(savedVehicle, VehicleDto.class)).thenReturn(expectedResponse);
         mockMvc.perform(post("/v1/api/vehicle/save")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(vehicleDto)))
                 .andDo(print())
                 .andExpect(status().isCreated())
-                .andExpect(content().json(objectMapper.writeValueAsString(vehicleDto)));
+                .andExpect(content().json(objectMapper.writeValueAsString(expectedResponse)));
     }
 
     @Test
@@ -194,12 +203,14 @@ class VehicleServiceTest {
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.getVehicleById(999L));
     }
+
     @Test
     void should_delete_vehicle_when_exists() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         vehicleService.deleteVehicleById(1L);
         verify(vehicleRepository).delete(vehicle);
     }
+
     @Test
     void should_throw_exception_when_deleting_non_existing_vehicle() {
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
@@ -207,7 +218,7 @@ class VehicleServiceTest {
         assertThrows(VehicleNotFoundException.class, () -> vehicleService.deleteVehicleById(999L));
     }
 
-        @Test
+    @Test
     void shouldReturnVehicleDto_whenPlateNumberExists() {
         String plateNumber = "ABC-123";
         Vehicle vehicle = new Vehicle();
@@ -237,7 +248,6 @@ class VehicleServiceTest {
         assertThrows(ResponseStatusException.class, () -> {
             vehicleService.getVehicleByPlateNumber(plateNumber);
         });
-
     }
 
     @Test
@@ -370,6 +380,7 @@ class VehicleServiceTest {
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper, never()).map(any(), eq(VehicleDto.class));
     }
+
     @Test
     void should_addImagesToVehicle_successfully() throws IOException {
         MockMultipartFile file = new MockMultipartFile(
@@ -431,7 +442,6 @@ class VehicleServiceTest {
     }
 
     @Test
-
     void should_archive_vehicle_successfully() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         vehicleService.archiveVehicle(1L);
@@ -448,16 +458,17 @@ class VehicleServiceTest {
         verify(vehicleRepository, never()).save(any(Vehicle.class));
     }
 
+    @Test
     void should_update_vehicle_successfully() {
         Long vehicleId = 1L;
         VehicleDto updateDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
                 5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
-        
+
         Vehicle updatedVehicle = new Vehicle(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
                 5L, 250L, 1500L, 6000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
-        
+
         VehicleDto expectedDto = new VehicleDto(1L, "XYZ-5678", "Honda", 2024L, "Sedan", 1500L, "White", 4L, 4L,
                 VehiculeEngineType.ELECTRIC, VehicleBodyType.SEDAN, 6L, VehicleTransmissionType.MANUAL,
                 5L, 250L, 1500L, 6000L, testDate, testDate, VehicleStatus.AVAILABLE);
@@ -473,7 +484,7 @@ class VehicleServiceTest {
         assertEquals("XYZ-5678", result.getPlateNumber());
         assertEquals("Honda", result.getBrand());
         assertEquals(2024L, result.getModel());
-        
+
         verify(vehicleRepository).findById(vehicleId);
         verify(vehicleRepository).findByPlateNumber("XYZ-5678");
         verify(vehicleRepository).save(any(Vehicle.class));
@@ -486,11 +497,11 @@ class VehicleServiceTest {
         VehicleDto updateDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
                 8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
-        
+
         Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
                 8L, 400L, 2000L, 8000L, testDate, testDate, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
-        
+
         VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", 2025L, "SUV", 2500L, "Red", 7L, 5L,
                 VehiculeEngineType.HYBRID, VehicleBodyType.SUV, 10L, VehicleTransmissionType.AUTOMATIC,
                 8L, 400L, 2000L, 8000L, testDate, testDate, VehicleStatus.AVAILABLE);
@@ -506,7 +517,7 @@ class VehicleServiceTest {
         assertEquals("Toyota", result.getBrand());
         assertEquals(2025L, result.getModel());
         assertEquals("Red", result.getColor());
-        
+
         verify(vehicleRepository).findById(vehicleId);
         verify(vehicleRepository, never()).findByPlateNumber("ABC-1234");
         verify(vehicleRepository).save(any(Vehicle.class));
@@ -567,10 +578,10 @@ class VehicleServiceTest {
         updateDto.setId(1L);
         updateDto.setPlateNumber("ABC-1234");
         updateDto.setBrand("Toyota");
-        
+
         Vehicle updatedVehicle = new Vehicle(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, false, VehicleStatus.AVAILABLE, new ArrayList<Image>());
-        
+
         VehicleDto expectedDto = new VehicleDto(1L, "ABC-1234", "Toyota", null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, VehicleStatus.AVAILABLE);
 
@@ -583,12 +594,13 @@ class VehicleServiceTest {
         assertNotNull(result);
         assertEquals("ABC-1234", result.getPlateNumber());
         assertEquals("Toyota", result.getBrand());
-        
+
         verify(vehicleRepository).findById(vehicleId);
         verify(vehicleRepository, never()).findByPlateNumber("ABC-1234");
         verify(vehicleRepository).save(any(Vehicle.class));
         verify(modelMapper).map(updatedVehicle, VehicleDto.class);
     }
+
     @Test
     void should_return_true_when_plate_number_exists() {
         String plateNumber = "ABC-1234";
@@ -701,6 +713,7 @@ class VehicleServiceTest {
         assertTrue(result);
         verify(vehicleRepository).existsByPlateNumberAndIdNotAndIsArchivedFalse("ABC-1234", vehicleId);
     }
+
     @Test
     void shouldReturnListOfArchivedVehicles() {
         Vehicle v1 = new Vehicle();
@@ -738,6 +751,7 @@ class VehicleServiceTest {
         verify(modelMapper, times(1)).map(v1, VehicleDto.class);
         verify(modelMapper, times(1)).map(v2, VehicleDto.class);
     }
+
     @Test
     void should_return_current_vehicles_only() {
 
@@ -787,6 +801,7 @@ class VehicleServiceTest {
         verify(vehicleRepository).findByIsArchivedFalse();
         verifyNoInteractions(modelMapper);
     }
+
     @Test
     void should_delete_vehicle_images_successfully() {
         Image image1 = new Image();
@@ -805,6 +820,7 @@ class VehicleServiceTest {
         verify(imageRepository).deleteAll(images);
         assertTrue(vehicle.getImages().isEmpty());
     }
+
     @Test
     void should_handle_vehicle_with_no_images() {
         vehicle.setImages(null);
@@ -813,6 +829,7 @@ class VehicleServiceTest {
 
         verify(imageRepository, never()).deleteAll(any());
     }
+
     @Test
     void should_handle_vehicle_with_empty_images_list() {
         vehicle.setImages(new ArrayList<>());
@@ -820,6 +837,7 @@ class VehicleServiceTest {
         verify(imageRepository, never()).deleteAll(any());
         assertTrue(vehicle.getImages().isEmpty());
     }
+
     @Test
     void should_delete_images_even_when_file_deletion_fails() {
         Image image = new Image();
@@ -832,6 +850,7 @@ class VehicleServiceTest {
         verify(imageRepository).deleteAll(images);
         assertTrue(vehicle.getImages().isEmpty());
     }
+
     @Test
     void should_delete_vehicle_and_images_when_vehicle_exists() {
         Image image = new Image();
@@ -850,7 +869,6 @@ class VehicleServiceTest {
         verify(vehicleRepository).delete(vehicle);
         assertTrue(vehicle.getImages().isEmpty());
     }
-
 
     @Test
     void should_handle_repository_exception_during_image_deletion() {
@@ -882,6 +900,7 @@ class VehicleServiceTest {
         verify(vehicleRepository).findById(1L);
         verify(vehicleRepository).delete(vehicle);
     }
+
     @Test
     void should_return_fleet_vehicle_count() {
         Long expectedCount = 5L;
@@ -938,6 +957,4 @@ class VehicleServiceTest {
         assertEquals(0L, actualCount);
         verify(vehicleRepository).countByIsArchivedFalse();
     }
-
-
 }
