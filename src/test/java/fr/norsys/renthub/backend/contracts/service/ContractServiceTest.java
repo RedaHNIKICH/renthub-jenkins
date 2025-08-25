@@ -321,4 +321,12 @@ class ContractServiceTest {
         assertEquals(2L, count);
         verify(contractRepository).countByIsArchivedTrue();
     }
+
+    @Test
+    void getContractDetailById_shouldThrowException_whenIdDoesNotExist() {
+        when(contractRepository.findById(999L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> contractService.getContractDetailById(999L));
+        assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
+        verify(contractRepository).findById(999L);
+    }
 }

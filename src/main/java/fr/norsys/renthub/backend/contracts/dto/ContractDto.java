@@ -13,5 +13,3 @@ public class ContractDto {
     private String fileName;
     private Boolean isArchived;
 }
-
-

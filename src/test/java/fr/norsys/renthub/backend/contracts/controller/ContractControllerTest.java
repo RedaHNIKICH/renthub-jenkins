@@ -284,4 +284,53 @@ class ContractControllerTest {
                 .andExpect(content().string("2"));
         verify(contractService).countArchivedContracts();
     }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void shouldReturnContractDetailById() throws Exception {
+        var dto = new fr.norsys.renthub.backend.contracts.dto.ContractDetailDto();
+        dto.setId(4L);
+        dto.setReference("RENT-2025-4");
+        dto.setVersion(1);
+        dto.setAuthorName("John Doe");
+        dto.setCreatedAt(java.time.LocalDateTime.of(2025, 8, 19, 12, 0));
+        dto.setFileName("RENT-2025-4.pdf");
+        dto.setIsArchived(false);
+        dto.setStatus(fr.norsys.renthub.backend.contracts.enums.ContractStatus.ACTIVE);
+        dto.setRentalId(3L);
+        dto.setRentalStartDate(java.time.LocalDateTime.of(2025, 8, 20, 10, 0));
+        dto.setRentalEndDate(java.time.LocalDateTime.of(2025, 8, 25, 10, 0));
+        dto.setTotalAmount(java.math.BigDecimal.valueOf(5000));
+        dto.setClientId(2L);
+        dto.setClientName("Alice Smith");
+        dto.setClientType("INDIVIDUAL");
+        dto.setClientPhone("0600000000");
+        dto.setClientEmail("alice.smith@example.com");
+        dto.setClientIdentifier("AB123456");
+        dto.setVehicleBrand("Audi");
+        dto.setVehicleModel("RS7");
+        dto.setVehiclePlateNumber("1234-AB-56");
+        dto.setVehicleColor("Noir");
+        dto.setVehicleYear(2025);
+
+        when(contractService.getContractDetailById(4L)).thenReturn(dto);
+
+        mockMvc.perform(get("/v1/api/contract/4/detail"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.reference").value("RENT-2025-4"))
+                .andExpect(jsonPath("$.authorName").value("John Doe"))
+                .andExpect(jsonPath("$.clientName").value("Alice Smith"))
+                .andExpect(jsonPath("$.vehicleBrand").value("Audi"));
+        verify(contractService).getContractDetailById(4L);
+    }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void shouldReturn404WhenContractDetailNotFound() throws Exception {
+        when(contractService.getContractDetailById(999L)).thenThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Contract not found"));
+        mockMvc.perform(get("/v1/api/contract/999/detail"))
+                .andExpect(status().isNotFound());
+        verify(contractService).getContractDetailById(999L);
+    }
 }

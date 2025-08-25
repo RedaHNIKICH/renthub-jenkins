@@ -1,6 +1,8 @@
 package fr.norsys.renthub.backend.contracts.controller;
 
 import fr.norsys.renthub.backend.contracts.dto.ContractListDto;
+import fr.norsys.renthub.backend.contracts.dto.ContractDto;
+import fr.norsys.renthub.backend.contracts.dto.ContractDetailDto;
 import fr.norsys.renthub.backend.contracts.service.ContractService;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -25,7 +27,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import fr.norsys.renthub.backend.contracts.dto.ContractDto;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -43,6 +44,12 @@ public class ContractController {
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<ContractDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(contractService.getById(id));
+    }
+
+    @GetMapping("/{id}/detail")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<ContractDetailDto> getContractDetailById(@PathVariable Long id) {
+        return ResponseEntity.ok(contractService.getContractDetailById(id));
     }
 
     @PostMapping("/generate/{rentalId}")

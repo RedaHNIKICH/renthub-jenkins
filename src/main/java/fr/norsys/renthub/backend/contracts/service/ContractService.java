@@ -2,6 +2,7 @@ package fr.norsys.renthub.backend.contracts.service;
 
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
 import fr.norsys.renthub.backend.contracts.dto.ContractListDto;
+import fr.norsys.renthub.backend.contracts.dto.ContractDetailDto;
 import fr.norsys.renthub.backend.contracts.enums.ContractStatus;
 import fr.norsys.renthub.backend.contracts.model.Contract;
 import fr.norsys.renthub.backend.contracts.repository.ContractRepository;
@@ -48,6 +49,73 @@ public class ContractService {
         dto.setAuthorName(authorName.trim());
         dto.setCreatedAt(contract.getCreatedAt());
         dto.setFileName(contract.getFileName());
+        dto.setIsArchived(contract.getIsArchived());
+        return dto;
+    }
+
+    public ContractDetailDto getContractDetailById(Long id) {
+        Contract contract = contractRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contract not found"));
+        
+        ContractDetailDto dto = new ContractDetailDto();
+        dto.setId(contract.getId());
+        dto.setReference(contract.getReference());
+        dto.setVersion(contract.getVersion());
+        String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
+        dto.setAuthorName(authorName.trim());
+        dto.setCreatedAt(contract.getCreatedAt());
+        dto.setFileName(contract.getFileName());
+        dto.setIsArchived(contract.getIsArchived());
+        dto.setStatus(contract.getStatus());
+        
+        if (contract.getRental() != null) {
+            Rental rental = contract.getRental();
+            dto.setRentalId(rental.getId());
+            dto.setRentalStartDate(rental.getStartDate());
+            dto.setRentalEndDate(rental.getEndDate());
+            dto.setTotalAmount(rental.getTotalAmount());
+            
+            if (rental.getClient() != null) {
+                var client = rental.getClient();
+                dto.setClientId(client.getId());
+                
+                String name = "";
+                String phone = "";
+                String email = "";
+                String identifier = "";
+                
+                if (client instanceof fr.norsys.renthub.backend.clients.model.Individual) {
+                    var individual = (fr.norsys.renthub.backend.clients.model.Individual) client;
+                    name = (individual.getFirstName() != null ? individual.getFirstName() + " " : "") + 
+                           (individual.getLastName() != null ? individual.getLastName() : "");
+                    phone = individual.getPhone();
+                    email = individual.getEmail();
+                    identifier = individual.getCin() != null ? individual.getCin() : individual.getPassport();
+                } else if (client instanceof fr.norsys.renthub.backend.clients.model.LegalEntity) {
+                    var legalEntity = (fr.norsys.renthub.backend.clients.model.LegalEntity) client;
+                    name = legalEntity.getCompanyName();
+                    phone = legalEntity.getBusinessPhone();
+                    email = legalEntity.getBusinessEmail();
+                    identifier = legalEntity.getTaxId() != null ? legalEntity.getTaxId() : legalEntity.getTradeRegister();
+                }
+                
+                dto.setClientName(name.trim());
+                dto.setClientType(client.getLegalStatus() != null ? client.getLegalStatus().name() : null);
+                dto.setClientPhone(phone);
+                dto.setClientEmail(email);
+                dto.setClientIdentifier(identifier);
+            }
+            
+            if (rental.getVehicle() != null) {
+                var vehicle = rental.getVehicle();
+                dto.setVehicleBrand(vehicle.getBrand());
+                dto.setVehicleModel(vehicle.getModel() != null ? vehicle.getModel().toString() : null);
+                dto.setVehiclePlateNumber(vehicle.getPlateNumber());
+                dto.setVehicleColor(vehicle.getColor());
+                dto.setVehicleYear(vehicle.getAcquisitionDate() != null ? vehicle.getAcquisitionDate().getYear() + 1900 : null);
+            }
+        }
+        
         return dto;
     }
 
