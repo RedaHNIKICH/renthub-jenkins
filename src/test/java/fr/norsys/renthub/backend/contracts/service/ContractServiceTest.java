@@ -64,7 +64,7 @@ class ContractServiceTest {
     @BeforeEach
     void setUp() throws IOException, java.io.IOException {
         author = new User();
-        author.setId(1);
+        author.setId(1L);
         author.setFirstName("John");
         author.setLastName("Doe");
         author.setEmail("john.doe@example.com");
@@ -328,5 +328,34 @@ class ContractServiceTest {
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> contractService.getContractDetailById(999L));
         assertEquals("404 NOT_FOUND \"Contract not found\"", exception.getMessage());
         verify(contractRepository).findById(999L);
+    }
+
+    @Test
+    void getContractsByRentalId_shouldReturnListWithStatus() {
+        Contract contract1 = new Contract();
+        contract1.setId(1L);
+        contract1.setReference("CTR-1");
+        contract1.setVersion(1);
+        contract1.setCreatedAt(LocalDateTime.now());
+        contract1.setStatus(ContractStatus.ACTIVE);
+        contract1.setAuthor(author);
+
+        Contract contract2 = new Contract();
+        contract2.setId(2L);
+        contract2.setReference("CTR-2");
+        contract2.setVersion(2);
+        contract2.setCreatedAt(LocalDateTime.now());
+        contract2.setStatus(ContractStatus.CANCELLED);
+        contract2.setAuthor(author);
+
+        when(contractRepository.findByRentalIdAndIsArchivedFalse(1L)).thenReturn(List.of(contract1, contract2));
+
+        List<ContractListDto> result = contractService.getContractsByRentalId(1L);
+        assertEquals(2, result.size());
+        assertEquals("CTR-1", result.get(0).getReference());
+        assertEquals("ACTIVE", result.get(0).getStatus());
+        assertEquals("CTR-2", result.get(1).getReference());
+        assertEquals("CANCELLED", result.get(1).getStatus());
+        verify(contractRepository).findByRentalIdAndIsArchivedFalse(1L);
     }
 }

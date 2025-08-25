@@ -11,4 +11,5 @@ public class ContractListDto {
     private Integer version;
     private String authorName;
     private LocalDateTime createdAt;
+    private String status;
 }

@@ -47,7 +47,7 @@ class UserControllerTest {
         user.setEmail("test@mail.com");
 
         User savedUser = new User();
-        savedUser.setId(1);
+        savedUser.setId(1L);
         savedUser.setFirstName("testuser");
         savedUser.setEmail("test@mail.com");
 
@@ -65,13 +65,13 @@ class UserControllerTest {
     @Test
     void should_return_list_of_users() throws Exception {
         User user1 = new User();
-        user1.setId(1);
+        user1.setId(1L);
         user1.setFirstName("Imane");
         user1.setLastName("Achir");
         user1.setEmail("imane@example.com");
 
         User user2 = new User();
-        user2.setId(2);
+        user2.setId(2L);
         user2.setFirstName("Mohamed");
         user2.setLastName("Benkirane");
         user2.setEmail("mohamed@example.com");

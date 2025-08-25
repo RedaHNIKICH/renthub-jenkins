@@ -81,14 +81,14 @@ class InvoiceServiceTest {
         ReflectionTestUtils.setField(invoiceService, "saveFiles", false);
 
         user = new User();
-        user.setId(1);
+        user.setId(1L);
         user.setKeycloakId("test-keycloak-id");
         user.setEmail("test@example.com");
         user.setFirstName("Test");
         user.setLastName("User");
 
         vehicle = new Vehicle();
-        vehicle.setId(1);
+        vehicle.setId(1L);
         vehicle.setBrand("Toyota");
         vehicle.setModel(2020L);
         vehicle.setPlateNumber("ABC-123");

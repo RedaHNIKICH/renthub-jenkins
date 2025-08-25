@@ -114,7 +114,7 @@ class RentalServiceTest {
         vehicle.setPlateNumber("ABC-123");
 
         user = new User();
-        user.setId(1);
+        user.setId(1L);
         user.setEmail("test@example.com");
         user.setFirstName("Test");
         user.setLastName("User");
