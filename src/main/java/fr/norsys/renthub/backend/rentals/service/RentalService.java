@@ -28,6 +28,7 @@ import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalCancellationException;
 import fr.norsys.renthub.backend.rentals.exceptions.RentalDateOverlapException;
+import fr.norsys.renthub.backend.rentals.exceptions.MissingFieldException;
 import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -111,26 +112,26 @@ public class RentalService {
             rental.setInternalNotes(rentalDto.getInternalNotes());
             rental.setCancellationReason(rentalDto.getCancellationReason());
 
+
             try {
                 rental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid rental status: " + rentalDto.getRentalStatus() +
-                        ". Accepted values: " + java.util.Arrays.toString(RentalStatus.values()));
+                throw new IllegalArgumentException("Invalid rental status: " + rentalDto.getRentalStatus());
             }
+
 
             try {
                 rental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid payment status: " + rentalDto.getPaymentStatus() +
-                        ". Accepted values: " + java.util.Arrays.toString(PaymentStatus.values()));
+                throw new IllegalArgumentException("Invalid payment status: " + rentalDto.getPaymentStatus());
             }
+
 
             if (rentalDto.getPaymentMethod() != null && !rentalDto.getPaymentMethod().trim().isEmpty()) {
                 try {
                     rental.setPaymentMethod(PaymentMethod.valueOf(rentalDto.getPaymentMethod().toUpperCase()));
                 } catch (IllegalArgumentException e) {
-                    throw new RuntimeException("Invalid payment method: " + rentalDto.getPaymentMethod() +
-                            ". Accepted values: " + java.util.Arrays.toString(PaymentMethod.values()));
+                    throw new IllegalArgumentException("Invalid payment method: " + rentalDto.getPaymentMethod());
                 }
             }
 
@@ -332,19 +333,19 @@ public class RentalService {
 
     private void validateRentalData(RentalDto rentalDto) {
         if (rentalDto == null) {
-            throw new IllegalArgumentException("Rental data is required");
+            throw new MissingFieldException("rentalData", "Rental data is required");
         }
         if (rentalDto.getClientId() == null) {
-            throw new IllegalArgumentException("Client ID is required");
+            throw new MissingFieldException("clientId", "Client ID is required");
         }
         if (rentalDto.getVehicleId() == null) {
-            throw new IllegalArgumentException("Vehicle ID is required");
+            throw new MissingFieldException("vehicleId", "Vehicle ID is required");
         }
         if (rentalDto.getRentalStatus() == null || rentalDto.getRentalStatus().trim().isEmpty()) {
-            throw new IllegalArgumentException("Rental status is required");
+            throw new MissingFieldException("rentalStatus", "Rental status is required");
         }
         if (rentalDto.getPaymentStatus() == null || rentalDto.getPaymentStatus().trim().isEmpty()) {
-            throw new IllegalArgumentException("Payment status is required");
+            throw new MissingFieldException("paymentStatus", "Payment status is required");
         }
     }
 
@@ -476,34 +477,34 @@ public class RentalService {
 
         for (AuthorizedDriverDto driver : drivers) {
             if (driver.getDriverName() == null || driver.getDriverName().trim().isEmpty()) {
-                throw new RuntimeException("Driver name is required");
+                throw new MissingFieldException("driverName", "Driver name is required");
             }
 
             if (driver.getDriverLicenseNumber() == null || driver.getDriverLicenseNumber().trim().isEmpty()) {
-                throw new RuntimeException("Driver license number is required");
+                throw new MissingFieldException("driverLicenseNumber", "Driver license number is required");
             }
 
             if (driver.getDriverLicenseNumber().length() < 8) {
-                throw new RuntimeException("Driver license number must contain at least 8 characters");
+                throw new IllegalArgumentException("Driver license number must contain at least 8 characters");
             }
 
             if (driver.getDriverLicenseExpiryDate() == null) {
-                throw new RuntimeException("Driver license expiry date is required");
+                throw new MissingFieldException("driverLicenseExpiryDate", "Driver license expiry date is required");
             }
 
             if (driver.getDriverLicenseExpiryDate().isBefore(LocalDate.now())) {
-                throw new RuntimeException("Driver license cannot be expired");
+                throw new IllegalArgumentException("Driver license cannot be expired");
             }
 
             if (driver.getDriverPhone() != null && !driver.getDriverPhone().trim().isEmpty()) {
                 if (!driver.getDriverPhone().matches("^[+]?[0-9]{8,15}$")) {
-                    throw new RuntimeException("Driver phone number must be valid");
+                    throw new IllegalArgumentException("Driver phone number must be valid");
                 }
             }
 
             if (driver.getDriverEmail() != null && !driver.getDriverEmail().trim().isEmpty()) {
                 if (!driver.getDriverEmail().matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-                    throw new RuntimeException("Driver email must be valid");
+                    throw new IllegalArgumentException("Driver email must be valid");
                 }
             }
         }
