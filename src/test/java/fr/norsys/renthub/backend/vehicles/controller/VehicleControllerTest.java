@@ -233,7 +233,7 @@ class VehicleControllerTest {
     void should_handle_restore_vehicle_not_found() throws Exception {
         Long vehicleId = 99L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -257,7 +257,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_zero_id() throws Exception {
         Long vehicleId = 0L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -271,7 +271,7 @@ class VehicleControllerTest {
     void should_restore_vehicle_with_negative_id() throws Exception {
         Long vehicleId = -1L;
         when(vehicleService.restoreVehicle(vehicleId))
-                .thenThrow(new IllegalArgumentException("Archived vehicle not found with the given ID: " + vehicleId));
+                .thenThrow(new VehicleNotFoundException("Archived vehicle not found with the given ID: " + vehicleId));
 
         mockMvc.perform(put("/v1/api/vehicle/{id}/restore", vehicleId)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -863,4 +863,32 @@ void should_verify_update_vehicle_response_structure() throws Exception {
 
     verify(vehicleService).updateVehicle(vehicleId, updateDto);
     verify(vehicleRentalSyncService).forceSyncVehicleStatus(vehicleId);
-}}
+}
+    @Test
+    void should_update_vehicle_with_minimal_data() throws Exception {
+        Long vehicleId = 1L;
+        VehicleDto updateDto = new VehicleDto();
+        updateDto.setId(1L);
+        updateDto.setPlateNumber("ABC-1234");
+        updateDto.setBrand("Toyota");
+
+        VehicleDto updatedVehicleDto = new VehicleDto();
+        updatedVehicleDto.setId(1L);
+        updatedVehicleDto.setPlateNumber("ABC-1234");
+        updatedVehicleDto.setBrand("Toyota");
+
+        when(vehicleService.updateVehicle(vehicleId, updateDto)).thenReturn(updatedVehicleDto);
+
+        mockMvc.perform(put("/v1/api/vehicle/{id}", vehicleId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateDto)))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.plateNumber").value("ABC-1234"))
+                .andExpect(jsonPath("$.brand").value("Toyota"));
+
+        verify(vehicleService).updateVehicle(vehicleId, updateDto);
+    }
+}

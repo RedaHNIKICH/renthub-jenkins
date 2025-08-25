@@ -167,11 +167,7 @@ public class RentalService {
             vehicleRentalSyncService.synchronizeVehicleStatusOnRentalCreation(savedRental);
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
-                try {
-                    invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
-                } catch (Exception e) {
-                    log.warn("Failed to generate invoice for rental {}: {}", savedRental.getId(), e.getMessage());
-                }
+                invoiceService.generateInvoiceForRental(savedRental.getId(), responsible);
             }
 
             if (savedRental.getRentalStatus() == RentalStatus.CONFIRMED) {
