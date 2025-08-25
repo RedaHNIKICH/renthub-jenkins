@@ -162,4 +162,10 @@ public class ContractController {
     public ResponseEntity<Long> countArchivedContracts() {
         return ResponseEntity.ok(contractService.countArchivedContracts());
     }
+
+    @GetMapping("/by-rental/{rentalId}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<ContractListDto>> getContractsByRentalId(@PathVariable Long rentalId) {
+        return ResponseEntity.ok(contractService.getContractsByRentalId(rentalId));
+    }
 }

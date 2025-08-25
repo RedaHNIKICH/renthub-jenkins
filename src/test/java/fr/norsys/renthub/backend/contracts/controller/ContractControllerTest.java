@@ -333,4 +333,36 @@ class ContractControllerTest {
                 .andExpect(status().isNotFound());
         verify(contractService).getContractDetailById(999L);
     }
+
+    @Test
+    @WithMockUser(roles = {"USER"})
+    void getContractsByRentalId_shouldReturnListWithStatus() throws Exception {
+        ContractListDto dto1 = new ContractListDto();
+        dto1.setId(1L);
+        dto1.setReference("CTR-1");
+        dto1.setVersion(1);
+        dto1.setAuthorName("John Doe");
+        dto1.setCreatedAt(LocalDateTime.now());
+        dto1.setStatus("ACTIVE");
+
+        ContractListDto dto2 = new ContractListDto();
+        dto2.setId(2L);
+        dto2.setReference("CTR-2");
+        dto2.setVersion(2);
+        dto2.setAuthorName("John Doe");
+        dto2.setCreatedAt(LocalDateTime.now());
+        dto2.setStatus("CANCELLED");
+
+        when(contractService.getContractsByRentalId(5L)).thenReturn(List.of(dto1, dto2));
+
+        mockMvc.perform(get("/v1/api/contract/by-rental/5"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].reference", is("CTR-1")))
+                .andExpect(jsonPath("$[0].status", is("ACTIVE")))
+                .andExpect(jsonPath("$[1].reference", is("CTR-2")))
+                .andExpect(jsonPath("$[1].status", is("CANCELLED")));
+        verify(contractService).getContractsByRentalId(5L);
+    }
 }

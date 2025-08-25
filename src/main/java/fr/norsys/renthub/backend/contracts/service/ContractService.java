@@ -256,4 +256,18 @@ public class ContractService {
     public long countArchivedContracts() {
         return contractRepository.countByIsArchivedTrue();
     }
+
+    public List<ContractListDto> getContractsByRentalId(Long rentalId) {
+        return contractRepository.findByRentalIdAndIsArchivedFalse(rentalId).stream().map(contract -> {
+            ContractListDto dto = new ContractListDto();
+            dto.setId(contract.getId());
+            dto.setReference(contract.getReference());
+            dto.setVersion(contract.getVersion());
+            String authorName = contract.getAuthor() != null ? (contract.getAuthor().getFirstName() + " " + contract.getAuthor().getLastName()) : "";
+            dto.setAuthorName(authorName.trim());
+            dto.setCreatedAt(contract.getCreatedAt());
+            dto.setStatus(contract.getStatus() != null ? contract.getStatus().name() : null);
+            return dto;
+        }).collect(Collectors.toList());
+    }
 }
