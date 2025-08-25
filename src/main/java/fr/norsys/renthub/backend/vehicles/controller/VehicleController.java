@@ -392,4 +392,35 @@ public class VehicleController {
         FleetStatisticsDto statistics = vehicleService.getFleetStatistics();
         return ResponseEntity.ok(statistics);
     }
+
+    @PostMapping("/sync-rental-vehicle-change")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncRentalVehicleChange(@RequestBody Map<String, Object> request) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Long oldVehicleId = Long.valueOf(request.get("oldVehicleId").toString());
+            Long newVehicleId = Long.valueOf(request.get("newVehicleId").toString());
+            String rentalStatus = request.get("rentalStatus").toString();
+
+            if (vehicleRentalSyncService != null) {
+                vehicleRentalSyncService.syncVehicleStatusAfterRentalChange(
+                        oldVehicleId,
+                        newVehicleId,
+                        rentalStatus
+                );
+            }
+
+            response.put("success", true);
+            response.put("message", "Vehicle statuses synchronized after rental change");
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Error synchronizing vehicle statuses: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 }

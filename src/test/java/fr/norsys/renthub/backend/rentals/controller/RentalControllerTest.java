@@ -132,6 +132,12 @@ class RentalControllerTest {
 
     @Test
     void updateRental_shouldReturnBadRequest_whenVehicleNotAvailableForChange() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+        rentalDto.setVehicleId(2L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new VehicleNotAvailableException("Cannot change to vehicle ABC-456 - it is not available (status: MAINTENANCE)"));
 
@@ -139,11 +145,19 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(response.getBody().toString().contains("Cannot change to vehicle ABC-456"));
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenVehicleHasActiveRentals() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        rentalDto.setVehicleId(2L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new VehicleNotAvailableException("Cannot change to this vehicle - it has conflicting rentals: Rental #3 (2025-01-12 to 2025-01-18)"));
 
@@ -151,6 +165,7 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(response.getBody().toString().contains("conflicting rentals"));
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
@@ -228,6 +243,10 @@ class RentalControllerTest {
 
     @Test
     void updateRental_shouldReturnUpdatedRental_whenValidInput() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class))).thenReturn(rentalDto);
 
         ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
@@ -235,6 +254,7 @@ class RentalControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(1L, ((RentalDto) response.getBody()).getId());
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
@@ -361,6 +381,13 @@ class RentalControllerTest {
 
     @Test
     void updateRental_shouldReturnBadRequest_whenStatusSyncError() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        rentalDto.setVehicleId(2L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new RuntimeException("Error synchronizing vehicle statuses: Vehicle not found"));
 
@@ -368,8 +395,10 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(response.getBody().toString().contains("Error synchronizing vehicle statuses"));
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
+
 
     @Test
     void getRentalDetailById_shouldReturnNotFound_whenIdDoesNotExist() {
@@ -498,18 +527,24 @@ class RentalControllerTest {
 
     @Test
     void updateRental_shouldReturnNotFound_whenRentalDoesNotExist() {
-        when(rentalService.updateRental(eq(999L), any(RentalDto.class)))
+        when(rentalService.getRentalById(eq(999L)))
                 .thenThrow(new RentalNotFoundException("Rental not found with ID: 999"));
 
         ResponseEntity<?> response = rentalController.updateRental(999L, rentalDto);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertNull(response.getBody());
-        verify(rentalService).updateRental(999L, rentalDto);
+        verify(rentalService).getRentalById(999L);
+        verify(rentalService, never()).updateRental(999L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenVehicleNotAvailable() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new VehicleNotAvailableException("Vehicle is not available"));
 
@@ -517,11 +552,18 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Vehicle not available: Vehicle is not available", response.getBody());
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
+
     @Test
     void updateRental_shouldReturnBadRequest_whenInvalidDates() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new InvalidRentalDatesException("Invalid dates"));
 
@@ -529,11 +571,17 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Invalid dates: Invalid dates", response.getBody());
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenIllegalArgumentException() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new IllegalArgumentException("Invalid status"));
 
@@ -541,11 +589,17 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Invalid value: Invalid status", response.getBody());
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
     @Test
     void updateRental_shouldReturnBadRequest_whenRuntimeException() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
         when(rentalService.updateRental(eq(1L), any(RentalDto.class)))
                 .thenThrow(new RuntimeException("Update error"));
 
@@ -553,6 +607,7 @@ class RentalControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("Error: Update error", response.getBody());
+        verify(rentalService).getRentalById(1L);
         verify(rentalService).updateRental(1L, rentalDto);
     }
 
@@ -910,5 +965,42 @@ class RentalControllerTest {
         assertEquals(false, responseBody.get("success"));
         assertEquals("Status change not allowed from COMPLETED", responseBody.get("message"));
         verify(rentalService).updateRentalStatus(statusUpdateRequest);
+    }
+
+    @Test
+    void updateRental_shouldSyncVehicleStatus_whenVehicleChanged() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        rentalDto.setVehicleId(2L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
+        when(rentalService.updateRental(eq(1L), any(RentalDto.class))).thenReturn(rentalDto);
+        ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        verify(rentalService).getRentalById(1L);
+        verify(rentalService).updateRental(1L, rentalDto);
+    }
+
+    @Test
+    void updateRental_shouldNotSyncVehicleStatus_whenVehicleNotChanged() {
+        RentalDto oldRental = new RentalDto();
+        oldRental.setId(1L);
+        oldRental.setVehicleId(1L);
+
+        rentalDto.setVehicleId(1L);
+
+        when(rentalService.getRentalById(1L)).thenReturn(oldRental);
+        when(rentalService.updateRental(eq(1L), any(RentalDto.class))).thenReturn(rentalDto);
+
+        ResponseEntity<?> response = rentalController.updateRental(1L, rentalDto);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        verify(rentalService).getRentalById(1L);
+        verify(rentalService).updateRental(1L, rentalDto);
     }
 }

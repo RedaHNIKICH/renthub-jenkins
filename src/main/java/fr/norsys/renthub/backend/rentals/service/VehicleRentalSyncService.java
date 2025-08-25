@@ -260,4 +260,54 @@ public class VehicleRentalSyncService {
                     return false;
                 });
     }
+
+    @Transactional
+    public void syncVehicleStatusAfterRentalChange(Long oldVehicleId, Long newVehicleId, String rentalStatus) {
+        log.info("Synchronizing vehicle statuses after rental change: old={}, new={}, status={}",
+                oldVehicleId, newVehicleId, rentalStatus);
+
+        try {
+            if (oldVehicleId != null) {
+                forceSyncVehicleStatus(oldVehicleId);
+                log.info("Old vehicle {} status synchronized", oldVehicleId);
+            }
+
+            if (newVehicleId != null) {
+                Vehicle newVehicle = vehicleRepository.findById(newVehicleId)
+                        .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + newVehicleId));
+
+                if (isActiveRentalStatus(rentalStatus) && newVehicle.getStatus() != VehicleStatus.RENTED) {
+
+                    if (newVehicle.getStatus() != VehicleStatus.MAINTENANCE &&
+                            newVehicle.getStatus() != VehicleStatus.ARCHIVED) {
+
+                        updateVehicleStatus(newVehicleId, VehicleStatus.RENTED);
+                        log.info("New vehicle {} status updated to RENTED", newVehicleId);
+                    } else {
+                        log.warn("Cannot rent vehicle {} - status is {}",
+                                newVehicle.getPlateNumber(), newVehicle.getStatus());
+                    }
+                } else {
+                    forceSyncVehicleStatus(newVehicleId);
+                }
+            }
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to sync vehicle statuses: " + e.getMessage(), e);
+        }
+    }
+
+    private boolean isActiveRentalStatus(String status) {
+        if (status == null) return false;
+
+        try {
+            RentalStatus rentalStatus = RentalStatus.valueOf(status.toUpperCase());
+            return rentalStatus == RentalStatus.CONFIRMED ||
+                    rentalStatus == RentalStatus.IN_PROGRESS ||
+                    rentalStatus == RentalStatus.OVERDUE;
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid rental status: {}", status);
+            return false;
+        }
+    }
 }
