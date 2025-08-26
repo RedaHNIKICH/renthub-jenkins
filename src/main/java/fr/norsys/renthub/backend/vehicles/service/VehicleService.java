@@ -1,5 +1,8 @@
 package fr.norsys.renthub.backend.vehicles.service;
 
+import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.model.Maintenance;
+import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
@@ -11,11 +14,17 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.Objects;
+import java.util.ArrayList;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import java.util.List;
+
 import java.util.stream.Collectors;
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
@@ -24,7 +33,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.UUID;
+
 import org.springframework.web.server.ResponseStatusException;
 
 @RequiredArgsConstructor
@@ -33,6 +42,7 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final ModelMapper modelMapper;
     private final ImageRepository imageRepository;
+    private final MaintenanceRepository maintenanceRepository;
     @Value("${renthub.upload.directory:uploads/vehicles}")
     private String uploadDirectory;
 
@@ -254,5 +264,73 @@ public class VehicleService {
                 .maintenanceVehicles(maintenanceVehicles)
                 .archivedVehicles(archivedVehicles)
                 .build();
+    }
+
+    public void recalculateVehicleStatus(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
+
+        VehicleStatus newStatus = calculateOptimalVehicleStatus(vehicleId);
+
+        if (vehicle.getStatus() != newStatus) {
+            vehicle.setStatus(newStatus);
+            vehicleRepository.save(vehicle);
+        }
+    }
+
+    private VehicleStatus calculateOptimalVehicleStatus(Long vehicleId) {
+        List<Maintenance> activeMaintenances = getActiveMaintenancesForVehicle(vehicleId);
+        if (!activeMaintenances.isEmpty()) {
+            return VehicleStatus.MAINTENANCE;
+        }
+
+        Vehicle vehicle = vehicleRepository.findById(vehicleId).orElse(null);
+        if (vehicle != null && vehicle.getIsArchived()) {
+            return VehicleStatus.ARCHIVED;
+        }
+
+        return VehicleStatus.AVAILABLE;
+    }
+
+    private List<Maintenance> getActiveMaintenancesForVehicle(Long vehicleId) {
+        List<Maintenance> allMaintenances = maintenanceRepository.findByVehicleId(vehicleId);
+
+        return allMaintenances.stream()
+                .filter(maintenance ->
+                        maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                                maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)
+                .collect(Collectors.toList());
+    }
+
+    public Map<String, Object> syncAllVehicleStatuses() {
+        List<Vehicle> allVehicles = vehicleRepository.findByIsArchivedFalse();
+        int updatedCount = 0;
+        List<Map<String, Object>> updates = new ArrayList<>();
+
+        for (Vehicle vehicle : allVehicles) {
+            VehicleStatus oldStatus = vehicle.getStatus();
+            VehicleStatus newStatus = calculateOptimalVehicleStatus(vehicle.getId());
+
+            if (oldStatus != newStatus) {
+                vehicle.setStatus(newStatus);
+                vehicleRepository.save(vehicle);
+                updatedCount++;
+
+                Map<String, Object> update = new HashMap<>();
+                update.put("vehicleId", vehicle.getId());
+                update.put("plateNumber", vehicle.getPlateNumber());
+                update.put("oldStatus", oldStatus);
+                update.put("newStatus", newStatus);
+                updates.add(update);
+            }
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("totalVehicles", allVehicles.size());
+        result.put("updatedCount", updatedCount);
+        result.put("updates", updates);
+        result.put("timestamp", System.currentTimeMillis());
+
+        return result;
     }
 }

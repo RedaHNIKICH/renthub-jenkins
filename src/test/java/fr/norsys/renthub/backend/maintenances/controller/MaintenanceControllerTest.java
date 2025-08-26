@@ -7,11 +7,15 @@ import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
+import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,8 +29,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Arrays;
+import java.util.Map;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -63,6 +70,13 @@ class MaintenanceControllerTest {
 
     @Mock
     private ModelMapper modelMapper;
+
+    @Mock
+    private MaintenanceRepository maintenanceRepository;
+    @Mock
+    private VehicleRepository vehicleRepository;
+    @Mock
+    private VehicleService vehicleService;
 
     @InjectMocks
     private MaintenanceController maintenanceController;
@@ -1138,4 +1152,80 @@ class MaintenanceControllerTest {
         verify(maintenanceService, times(1)).deletePaymentDocument(documentId);
     }
 
+    @Test
+    @DisplayName("Should delete maintenance successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldDeleteMaintenanceSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+
+        doNothing().when(maintenanceService).deleteMaintenance(maintenanceId);
+
+        mockMvc.perform(delete("/v1/api/maintenance/{id}", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        verify(maintenanceService, times(1)).deleteMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should get active maintenances for vehicle")
+    @WithMockUser(roles = "USER")
+    void shouldGetActiveMaintenancesForVehicle() throws Exception {
+        Long vehicleId = 1L;
+        List<MaintenanceDto> activeMaintenances = Arrays.asList(
+                MaintenanceDto.builder()
+                        .id(1L)
+                        .name("Active Maintenance")
+                        .status(MaintenanceStatus.IN_PROGRESS)
+                        .build()
+        );
+
+        when(maintenanceService.getActiveMaintenancesForVehicle(vehicleId))
+                .thenReturn(activeMaintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/vehicle/{vehicleId}/active", vehicleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("IN_PROGRESS"));
+
+        verify(maintenanceService, times(1)).getActiveMaintenancesForVehicle(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should sync all vehicle statuses successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldSyncAllVehicleStatusesSuccessfully() throws Exception {
+        Map<String, Object> syncResult = new HashMap<>();
+        syncResult.put("totalVehicles", 10);
+        syncResult.put("updatedCount", 3);
+
+        when(vehicleService.syncAllVehicleStatuses()).thenReturn(syncResult);
+
+        mockMvc.perform(post("/v1/api/maintenance/sync/all-vehicle-statuses")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.sync_details.totalVehicles").value(10))
+                .andExpect(jsonPath("$.sync_details.updatedCount").value(3));
+
+        verify(vehicleService, times(1)).syncAllVehicleStatuses();
+    }
+
+    @Test
+    @DisplayName("Should get status consistency report - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetStatusConsistencyReport() throws Exception {
+        Vehicle vehicle = Vehicle.builder().id(1L).plateNumber("ABC-123")
+                .status(VehicleStatus.AVAILABLE).build();
+
+        when(vehicleRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList(vehicle));
+        when(maintenanceRepository.findByVehicleId(1L)).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/v1/api/maintenance/report/status-consistency"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_vehicles").value(1))
+                .andExpect(jsonPath("$.consistent_vehicles").value(1))
+                .andExpect(jsonPath("$.inconsistent_vehicles").value(0));
+    }
 }
