@@ -1,4 +1,5 @@
 package fr.norsys.renthub.backend.vehicles.repository;
+
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,10 +19,5 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     long countByIsArchivedFalse();
     long countByStatusAndIsArchivedFalse(VehicleStatus status);
     long countByIsArchivedTrue();
+    List<Vehicle> findByStatusAndIsArchivedFalse(VehicleStatus status);
 }
-
-
-
-
-
-

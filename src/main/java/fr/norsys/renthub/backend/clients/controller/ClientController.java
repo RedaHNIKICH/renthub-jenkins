@@ -194,4 +194,14 @@ public class ClientController {
     public ResponseEntity<List<ClientListDto>> getAllClients() {
         return ResponseEntity.ok(clientService.getAllClients());
     }
+
+    @GetMapping("/type/{id}")
+    public ResponseEntity<Map<String, Object>> getClientTypeById(@PathVariable Long id) {
+        String clientType = clientService.getClientTypeById(id);
+        return ResponseEntity.ok(Map.of(
+                "id", id,
+                "type", clientType,
+                "message", "Client type retrieved successfully"
+        ));
+    }
 }

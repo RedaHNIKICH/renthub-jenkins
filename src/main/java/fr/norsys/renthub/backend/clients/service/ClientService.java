@@ -414,4 +414,14 @@ public class ClientService {
             throw new ClientDocumentConflictException("Trade Register", tradeRegister);
         }
     }
+
+    public String getClientTypeById(Long id) {
+        if (individualRepository.existsById(id)) {
+            return "INDIVIDUAL";
+        }
+        if (legalEntityRepository.existsById(id)) {
+            return "LEGAL_ENTITY";
+        }
+        throw new ClientNotFoundException("Client not found with ID: " + id);
+    }
 }

@@ -12,6 +12,7 @@ import fr.norsys.renthub.backend.clients.model.Individual;
 import fr.norsys.renthub.backend.clients.repositories.ClientRepository;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.auth.models.User;
 import fr.norsys.renthub.backend.auth.repositories.UserRepository;
 import fr.norsys.renthub.backend.notifications.service.EmailService;
@@ -22,13 +23,13 @@ import fr.norsys.renthub.backend.rentals.exceptions.RentalDateOverlapException;
 import fr.norsys.renthub.backend.rentals.dto.StatusUpdateRequest;
 import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
+import fr.norsys.renthub.backend.contracts.service.ContractService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import static org.mockito.ArgumentMatchers.eq;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -43,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
@@ -73,6 +75,12 @@ class RentalServiceTest {
     @Mock
     private InvoiceService invoiceService;
 
+    @Mock
+    private ContractService contractService;
+
+    @Mock
+    private VehicleRentalSyncService vehicleRentalSyncService;
+
     @InjectMocks
     private RentalService rentalService;
 
@@ -99,13 +107,15 @@ class RentalServiceTest {
         client.setEmail("john.doe@example.com");
 
         vehicle = new Vehicle();
-        vehicle.setId(1);
+        vehicle.setId(1L);
         vehicle.setDailyRentalPrice(100L);
         vehicle.setBrand("Toyota");
         vehicle.setModel(2020L);
+        vehicle.setStatus(VehicleStatus.AVAILABLE);
+        vehicle.setPlateNumber("ABC-123");
 
         user = new User();
-        user.setId(1);
+        user.setId(1L);
         user.setEmail("test@example.com");
         user.setFirstName("Test");
         user.setLastName("User");
@@ -185,9 +195,12 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Collections.emptyList());
+        doNothing().when(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        when(rentalRepository.findOverlappingRentalsForCreationWithLock(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalCreation(any(Rental.class));
         when(invoiceService.generateInvoiceForRental(eq(1L), eq(user))).thenReturn(invoiceDto);
+        when(contractService.generateForRental(eq(1L))).thenReturn(null);
         doNothing().when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
         RentalDto result = rentalService.createRental(rentalDto);
@@ -197,9 +210,12 @@ class RentalServiceTest {
         verify(clientRepository).findById(1L);
         verify(vehicleRepository).findById(1L);
         verify(userRepository).findById(1L);
-        verify(rentalRepository).findOverlappingRentalsForCreation(1L, startDate, endDate);
+        verify(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        verify(rentalRepository).findOverlappingRentalsForCreationWithLock(1L, startDate, endDate);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalCreation(any(Rental.class));
         verify(invoiceService).generateInvoiceForRental(1L, user);
+        verify(contractService).generateForRental(1L);
         verify(emailService).sendRentalConfirmationEmail(any(Rental.class));
     }
 
@@ -208,9 +224,12 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Collections.emptyList());
+        doNothing().when(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        when(rentalRepository.findOverlappingRentalsForCreationWithLock(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalCreation(any(Rental.class));
         when(invoiceService.generateInvoiceForRental(eq(1L), eq(user))).thenReturn(invoiceDto);
+        when(contractService.generateForRental(eq(1L))).thenReturn(null);
         doThrow(new RuntimeException("Email service failed")).when(emailService).sendRentalConfirmationEmail(any(Rental.class));
 
         RentalDto result = rentalService.createRental(rentalDto);
@@ -219,11 +238,14 @@ class RentalServiceTest {
         assertEquals(1L, result.getId());
         verify(emailService).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService).generateInvoiceForRental(1L, user);
+        verify(contractService).generateForRental(1L);
     }
 
     @Test
     void createRental_shouldThrowException_whenClientNotFound() {
         when(clientRepository.findById(999L)).thenReturn(Optional.empty());
+        doNothing().when(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        when(rentalRepository.findOverlappingRentalsForCreationWithLock(1L, startDate, endDate)).thenReturn(Collections.emptyList());
         rentalDto.setClientId(999L);
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
@@ -236,12 +258,15 @@ class RentalServiceTest {
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
     }
 
     @Test
     void createRental_shouldThrowException_whenVehicleNotFound() {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
+        doNothing().when(vehicleRentalSyncService).validateVehicleAvailability(999L);
+        when(rentalRepository.findOverlappingRentalsForCreationWithLock(999L, startDate, endDate)).thenReturn(Collections.emptyList());
         rentalDto.setVehicleId(999L);
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
@@ -254,23 +279,48 @@ class RentalServiceTest {
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
     }
 
     @Test
     void createRental_shouldThrowException_whenVehicleNotAvailable() {
-        when(rentalRepository.findOverlappingRentalsForCreation(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
+        doThrow(new VehicleNotAvailableException("Vehicle is not available")).when(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
 
-        RentalDateOverlapException exception = assertThrows(RentalDateOverlapException.class, () -> {
+        VehicleNotAvailableException exception = assertThrows(VehicleNotAvailableException.class, () -> {
             rentalService.createRental(rentalDto);
         });
 
-        assertTrue(exception.getMessage().contains("The vehicle is not available for this period"));
-        verify(rentalRepository).findOverlappingRentalsForCreation(1L, startDate, endDate);
+        assertTrue(exception.getMessage().contains("Vehicle is not available"));
+        verify(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
         verify(clientRepository, never()).findById(any());
         verify(vehicleRepository, never()).findById(any());
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
+    }
+
+    @Test
+    void createRental_shouldThrowException_whenOverlappingRentals() {
+        doNothing().when(vehicleRentalSyncService).validateVehicleAvailability(1L);
+        when(rentalRepository.findOverlappingRentalsForCreationWithLock(1L, startDate, endDate)).thenReturn(Arrays.asList(rental));
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
+
+        RentalDateOverlapException exception = assertThrows(RentalDateOverlapException.class, () -> {
+            rentalService.createRental(rentalDto);
+        });
+
+        assertTrue(exception.getMessage().contains("Vehicle is not available for this period"));
+        verify(rentalRepository).findOverlappingRentalsForCreationWithLock(1L, startDate, endDate);
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
+        verify(clientRepository, never()).findById(any());
+        verify(vehicleRepository, never()).findById(any());
+        verify(rentalRepository, never()).save(any(Rental.class));
+        verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
+        verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
     }
 
     @Test
@@ -286,6 +336,7 @@ class RentalServiceTest {
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
     }
 
     @Test
@@ -300,6 +351,7 @@ class RentalServiceTest {
         verify(rentalRepository, never()).save(any(Rental.class));
         verify(emailService, never()).sendRentalConfirmationEmail(any(Rental.class));
         verify(invoiceService, never()).generateInvoiceForRental(anyLong(), any());
+        verify(contractService, never()).generateForRental(anyLong());
     }
 
     @Test
@@ -309,6 +361,7 @@ class RentalServiceTest {
         when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2), 1L))
                 .thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doNothing().when(emailService).sendRentalExtensionEmail(any(Rental.class), any(LocalDateTime.class), any(LocalDateTime.class), any(BigDecimal.class));
 
         RentalExtensionResponse response = rentalService.extendRental(1L, extensionRequest);
 
@@ -341,9 +394,14 @@ class RentalServiceTest {
     @Test
     void extendRental_shouldThrow_whenConflictDetected() {
         rental.setRentalStatus(RentalStatus.CONFIRMED);
+        Rental conflictingRental = new Rental();
+        conflictingRental.setId(2L);
+        conflictingRental.setIsArchived(false);
+        conflictingRental.setRentalStatus(RentalStatus.CONFIRMED);
+
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.findOverlappingRentals(1L, startDate, endDate.plusDays(2), 1L))
-                .thenReturn(Arrays.asList(new Rental()));
+                .thenReturn(Arrays.asList(conflictingRental));
 
         assertThrows(VehicleNotAvailableException.class, () -> rentalService.extendRental(1L, extensionRequest));
         verify(rentalRepository, never()).save(any(Rental.class));
@@ -369,7 +427,9 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate, 1L)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
         doNothing().when(paymentService).recomputeRentalPaymentStatus(1L);
         doNothing().when(emailService).sendRentalUpdateEmail(any(RentalDto.class), any(RentalDto.class));
 
@@ -379,6 +439,7 @@ class RentalServiceTest {
         assertEquals(1L, result.getId());
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
         verify(paymentService).recomputeRentalPaymentStatus(1L);
         verify(emailService).sendRentalUpdateEmail(any(RentalDto.class), any(RentalDto.class));
     }
@@ -392,8 +453,11 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate, 1L)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         when(invoiceService.generateInvoiceForRental(eq(1L), eq(user))).thenReturn(invoiceDto);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
+        when(contractService.generateForRental(eq(1L))).thenReturn(null);
         doNothing().when(paymentService).recomputeRentalPaymentStatus(1L);
         doNothing().when(emailService).sendRentalUpdateEmail(any(RentalDto.class), any(RentalDto.class));
 
@@ -401,6 +465,7 @@ class RentalServiceTest {
 
         assertNotNull(result);
         verify(invoiceService).generateInvoiceForRental(1L, user);
+        verify(contractService).generateForRental(1L);
     }
 
     @Test
@@ -412,8 +477,10 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate, 1L)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doNothing().when(invoiceService).cancelInvoicesForRental(eq(1L), eq("Customer request"), eq(user));
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
         doNothing().when(paymentService).recomputeRentalPaymentStatus(1L);
         doNothing().when(emailService).sendRentalUpdateEmail(any(RentalDto.class), any(RentalDto.class));
 
@@ -432,11 +499,14 @@ class RentalServiceTest {
         when(clientRepository.findById(1L)).thenReturn(Optional.of(client));
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(rentalRepository.findOverlappingRentals(1L, startDate, endDate, 1L)).thenReturn(Collections.emptyList());
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doThrow(new RuntimeException("Invoice cancellation failed"))
                 .when(invoiceService).cancelInvoicesForRental(eq(1L), anyString(), eq(user));
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
         doNothing().when(paymentService).recomputeRentalPaymentStatus(1L);
         doNothing().when(emailService).sendRentalUpdateEmail(any(RentalDto.class), any(RentalDto.class));
+
         RentalDto result = rentalService.updateRental(1L, rentalDto);
 
         assertNotNull(result);
@@ -460,25 +530,27 @@ class RentalServiceTest {
 
     @Test
     void deleteRental_shouldDeleteRental_whenIdExists() {
-        when(rentalRepository.existsById(1L)).thenReturn(true);
+        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalDeletion(any(Rental.class));
         doNothing().when(rentalRepository).deleteById(1L);
 
         rentalService.deleteRental(1L);
 
-        verify(rentalRepository).existsById(1L);
+        verify(rentalRepository).findById(1L);
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalDeletion(rental);
         verify(rentalRepository).deleteById(1L);
     }
 
     @Test
     void deleteRental_shouldThrowException_whenIdDoesNotExist() {
-        when(rentalRepository.existsById(999L)).thenReturn(false);
+        when(rentalRepository.findById(999L)).thenReturn(Optional.empty());
 
         RentalNotFoundException exception = assertThrows(RentalNotFoundException.class, () -> {
             rentalService.deleteRental(999L);
         });
 
         assertTrue(exception.getMessage().contains("Rental not found with ID: 999"));
-        verify(rentalRepository).existsById(999L);
+        verify(rentalRepository).findById(999L);
         verify(rentalRepository, never()).deleteById(anyLong());
     }
 
@@ -547,12 +619,16 @@ class RentalServiceTest {
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doNothing().when(invoiceService).cancelInvoicesForRental(eq(1L), eq("Customer request"), eq(user));
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
+        doNothing().when(contractService).cancelContractsForRental(eq(1L));
         doNothing().when(emailService).sendCancellationEmail(any(RentalDto.class), eq("Customer request"));
 
         RentalDto result = rentalService.cancelRental(1L, "Customer request");
 
         assertNotNull(result);
         verify(invoiceService).cancelInvoicesForRental(1L, "Customer request", user);
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
+        verify(contractService).cancelContractsForRental(1L);
         verify(emailService).sendCancellationEmail(any(RentalDto.class), eq("Customer request"));
     }
 
@@ -563,11 +639,16 @@ class RentalServiceTest {
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
         doThrow(new RuntimeException("Invoice cancellation failed"))
                 .when(invoiceService).cancelInvoicesForRental(eq(1L), anyString(), any());
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
+        doNothing().when(contractService).cancelContractsForRental(eq(1L));
         doNothing().when(emailService).sendCancellationEmail(any(RentalDto.class), eq("Customer request"));
+
         RentalDto result = rentalService.cancelRental(1L, "Customer request");
 
         assertNotNull(result);
         verify(invoiceService).cancelInvoicesForRental(1L, "Customer request", user);
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
+        verify(contractService).cancelContractsForRental(1L);
     }
 
     @Test
@@ -579,12 +660,14 @@ class RentalServiceTest {
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
 
         RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), eq(RentalStatus.CONFIRMED));
     }
 
     @Test
@@ -613,12 +696,14 @@ class RentalServiceTest {
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
 
         RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), eq(RentalStatus.CONFIRMED));
     }
 
     @Test
@@ -646,12 +731,14 @@ class RentalServiceTest {
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
 
         RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), eq(RentalStatus.IN_PROGRESS));
     }
 
     @Test
@@ -680,12 +767,14 @@ class RentalServiceTest {
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
 
         RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), eq(RentalStatus.OVERDUE));
     }
 
     @Test
@@ -714,12 +803,14 @@ class RentalServiceTest {
 
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), any(RentalStatus.class));
 
         RentalDto result = rentalService.updateRentalStatus(statusUpdateRequest);
 
         assertNotNull(result);
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).synchronizeVehicleStatusOnRentalUpdate(any(Rental.class), eq(RentalStatus.OVERDUE));
     }
 
     @Test
@@ -791,11 +882,13 @@ class RentalServiceTest {
     void archiveRental_shouldArchiveRental_whenRentalExists() {
         when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
 
         rentalService.archiveRental(1L);
 
         verify(rentalRepository).findById(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
     }
 
     @Test
@@ -815,12 +908,14 @@ class RentalServiceTest {
     void restoreRental_shouldRestoreRental_whenRentalExists() {
         when(rentalRepository.findByIdAndIsArchivedTrue(1L)).thenReturn(Optional.of(rental));
         when(rentalRepository.save(any(Rental.class))).thenReturn(rental);
+        doNothing().when(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
 
         RentalDto result = rentalService.restoreRental(1L);
 
         assertNotNull(result);
         verify(rentalRepository).findByIdAndIsArchivedTrue(1L);
         verify(rentalRepository).save(any(Rental.class));
+        verify(vehicleRentalSyncService).forceSyncVehicleStatus(1L);
     }
 
     @Test

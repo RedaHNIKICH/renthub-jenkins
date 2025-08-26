@@ -9,37 +9,23 @@ import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-
 import java.util.Optional;
 import java.util.Objects;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-
-
 import java.util.List;
 import java.util.stream.Collectors;
-
 import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
-import java.util.Optional;
-import java.util.stream.Collectors;
-
 import org.springframework.web.server.ResponseStatusException;
-import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
-import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
-
 
 @RequiredArgsConstructor
 @Service
@@ -52,6 +38,10 @@ public class VehicleService {
 
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         Vehicle vehicle = modelMapper.map(vehicleDto, Vehicle.class);
+        if (vehicle.getStatus() == null) {
+            vehicle.setStatus(VehicleStatus.AVAILABLE);
+        }
+
         return modelMapper.map(vehicleRepository.save(vehicle), VehicleDto.class);
     }
 
@@ -106,6 +96,9 @@ public class VehicleService {
 
         Vehicle vehicle = vehicleOpt.get();
         vehicle.setIsArchived(false);
+        if (vehicle.getStatus() == VehicleStatus.ARCHIVED) {
+            vehicle.setStatus(VehicleStatus.AVAILABLE);
+        }
         Vehicle restoredVehicle = vehicleRepository.save(vehicle);
 
         return modelMapper.map(restoredVehicle, VehicleDto.class);
@@ -140,7 +133,12 @@ public class VehicleService {
         existingVehicle.setMonthlyRentalPrice(vehicleDto.getMonthlyRentalPrice());
         existingVehicle.setAcquisitionDate(vehicleDto.getAcquisitionDate());
         existingVehicle.setAgencyRegistrationDate(vehicleDto.getAgencyRegistrationDate());
-        existingVehicle.setStatus(vehicleDto.getStatus() != null ? vehicleDto.getStatus() : existingVehicle.getStatus());
+        if (vehicleDto.getStatus() != null) {
+            if (vehicleDto.getStatus() == VehicleStatus.RENTED && existingVehicle.getStatus() != VehicleStatus.RENTED) {
+                System.out.println("Warning: Manual update to RENTED status for vehicle " + existingVehicle.getPlateNumber());
+            }
+            existingVehicle.setStatus(vehicleDto.getStatus());
+        }
 
         Vehicle updatedVehicle = vehicleRepository.save(existingVehicle);
 
@@ -198,6 +196,7 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new VehicleNotFoundException("Vehicle not found with ID " + vehicleId));
         vehicle.setIsArchived(true);
+        vehicle.setStatus(VehicleStatus.ARCHIVED);
         vehicleRepository.save(vehicle);
     }
 
@@ -228,6 +227,13 @@ public class VehicleService {
                 .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
                 .collect(Collectors.toList());
     }
+    public List<VehicleDto> getAvailableVehiclesForRental() {
+        List<Vehicle> availableVehicles = vehicleRepository.findByStatusAndIsArchivedFalse(VehicleStatus.AVAILABLE);
+        return availableVehicles.stream()
+                .map(vehicle -> modelMapper.map(vehicle, VehicleDto.class))
+                .collect(Collectors.toList());
+    }
+
     public Long getFleetVehicleCount() {
         return vehicleRepository.countByIsArchivedFalse();
     }
@@ -249,7 +255,4 @@ public class VehicleService {
                 .archivedVehicles(archivedVehicles)
                 .build();
     }
-
-
-
 }
