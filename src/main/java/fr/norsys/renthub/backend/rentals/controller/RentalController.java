@@ -320,4 +320,21 @@ public class RentalController {
                     .body(createErrorResponse("Failed to generate invoice: " + e.getMessage()));
         }
     }
+
+    @PostMapping("/check-overlap")
+    public ResponseEntity<?> checkRentalOverlap(@RequestBody RentalDto rentalDto) {
+        try {
+            boolean hasOverlap = rentalService.checkRentalOverlap(rentalDto);
+            String message = hasOverlap ? "This vehicle is already rented for this period" : null;
+            return ResponseEntity.ok(Map.of(
+                "hasOverlap", hasOverlap,
+                "message", message
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                "hasOverlap", false,
+                "message", e.getMessage()
+            ));
+        }
+    }
 }

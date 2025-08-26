@@ -892,4 +892,24 @@ public class RentalService {
                 .extendedAt(LocalDateTime.now())
                 .build();
     }
+
+    public boolean checkRentalOverlap(RentalDto rentalDto) {
+        List<Rental> overlappingRentals;
+        Long excludeRentalId = rentalDto.getId();
+        if (excludeRentalId != null) {
+            overlappingRentals = rentalRepository.findOverlappingRentals(
+                rentalDto.getVehicleId(),
+                rentalDto.getStartDate(),
+                rentalDto.getEndDate(),
+                excludeRentalId
+            );
+        } else {
+            overlappingRentals = rentalRepository.findOverlappingRentalsForCreation(
+                rentalDto.getVehicleId(),
+                rentalDto.getStartDate(),
+                rentalDto.getEndDate()
+            );
+        }
+        return !overlappingRentals.isEmpty();
+    }
 }
