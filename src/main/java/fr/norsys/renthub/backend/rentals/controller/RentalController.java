@@ -326,15 +326,18 @@ public class RentalController {
         try {
             boolean hasOverlap = rentalService.checkRentalOverlap(rentalDto);
             String message = hasOverlap ? "This vehicle is already rented for this period" : null;
-            return ResponseEntity.ok(Map.of(
-                "hasOverlap", hasOverlap,
-                "message", message
-            ));
+
+            Map<String, Object> responseBody = new HashMap<>();
+            responseBody.put("hasOverlap", hasOverlap);
+            responseBody.put("message", message);
+
+            return ResponseEntity.ok(responseBody);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
-                "hasOverlap", false,
-                "message", e.getMessage()
-            ));
+            Map<String, Object> errorBody = new HashMap<>();
+            errorBody.put("hasOverlap", false);
+            errorBody.put("message", e.getMessage());
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorBody);
         }
     }
 }

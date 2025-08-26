@@ -875,4 +875,53 @@ void updateRentalStatus_shouldReturnBadRequest_whenStatusChangeNotAllowed() {
         assertEquals("Vehicle is not available for the requested period. Conflict with existing rental.", body.get("message"));
         verify(rentalService).extendRental(eq(rentalId), any(RentalExtensionRequest.class));
     }
+
+    @Test
+    void checkRentalOverlap_shouldReturnHasOverlapTrue_whenOverlappingRentalsExist() {
+        when(rentalService.checkRentalOverlap(any(RentalDto.class))).thenReturn(true);
+
+        ResponseEntity<?> response = rentalController.checkRentalOverlap(rentalDto);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(true, responseBody.get("hasOverlap"));
+        assertEquals("This vehicle is already rented for this period", responseBody.get("message"));
+        verify(rentalService).checkRentalOverlap(rentalDto);
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnHasOverlapFalse_whenNoOverlappingRentals() {
+        when(rentalService.checkRentalOverlap(any(RentalDto.class))).thenReturn(false);
+
+        ResponseEntity<?> response = rentalController.checkRentalOverlap(rentalDto);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("hasOverlap"));
+        assertNull(responseBody.get("message"));
+        verify(rentalService).checkRentalOverlap(rentalDto);
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnInternalServerError_whenExceptionOccurs() {
+        when(rentalService.checkRentalOverlap(any(RentalDto.class)))
+                .thenThrow(new RuntimeException("Test exception"));
+
+        ResponseEntity<?> response = rentalController.checkRentalOverlap(rentalDto);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = (Map<String, Object>) response.getBody();
+        assertEquals(false, responseBody.get("hasOverlap"));
+        assertEquals("Test exception", responseBody.get("message"));
+        verify(rentalService).checkRentalOverlap(rentalDto);
+    }
 }
