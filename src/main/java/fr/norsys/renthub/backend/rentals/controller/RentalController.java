@@ -10,6 +10,7 @@ import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException
 import fr.norsys.renthub.backend.rentals.exceptions.InvalidRentalDatesException;
 import fr.norsys.renthub.backend.contracts.service.ContractService;
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
+import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,8 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Objects;
+
 import fr.norsys.renthub.backend.invoices.service.InvoiceService;
 import fr.norsys.renthub.backend.invoices.dto.InvoiceDto;
 import fr.norsys.renthub.backend.invoices.exceptions.InvoiceGenerationException;
@@ -45,6 +48,9 @@ public class RentalController {
 
     @Autowired
     private ContractService contractService;
+
+    @Autowired
+    private VehicleRentalSyncService vehicleRentalSyncService;
 
     @GetMapping
     public ResponseEntity<List<RentalDto>> getAllRentals() {
@@ -100,7 +106,26 @@ public class RentalController {
                 return ResponseEntity.badRequest().body(validationError);
             }
 
+            RentalDto oldRental = rentalService.getRentalById(id);
+            Long oldVehicleId = oldRental.getVehicleId();
+            Long newVehicleId = rentalDto.getVehicleId();
+            boolean vehicleChanged = !Objects.equals(oldVehicleId, newVehicleId);
+
             RentalDto updatedRental = rentalService.updateRental(id, rentalDto);
+
+            if (vehicleChanged && vehicleRentalSyncService != null) {
+                try {
+                    vehicleRentalSyncService.syncVehicleStatusAfterRentalChange(
+                            oldVehicleId,
+                            newVehicleId,
+                            rentalDto.getRentalStatus()
+                    );
+
+                       } catch (Exception e) {
+
+                }
+            }
+
             return ResponseEntity.ok(updatedRental);
         } catch (RentalNotFoundException e) {
             return ResponseEntity.notFound().build();

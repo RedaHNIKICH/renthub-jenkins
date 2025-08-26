@@ -1,13 +1,14 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
+import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
+import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.util.CellRangeAddress;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,8 +22,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -37,9 +39,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
-
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -47,7 +47,7 @@ import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 public class VehicleController {
 
     private final VehicleService vehicleService;
-
+    private final VehicleRentalSyncService vehicleRentalSyncService;
     @PostMapping("/save")
     public ResponseEntity<VehicleDto> saveVehicle(@RequestBody VehicleDto vehicleDto) {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
@@ -58,6 +58,13 @@ public class VehicleController {
     public ResponseEntity<List<VehicleDto>> getAllVehicles() {
         List<VehicleDto> vehicles = vehicleService.getAllVehicles();
         return ResponseEntity.ok(vehicles);
+    }
+
+    @GetMapping("/available")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<List<VehicleDto>> getAvailableVehicles() {
+        List<VehicleDto> availableVehicles = vehicleService.getAvailableVehiclesForRental();
+        return ResponseEntity.ok(availableVehicles);
     }
 
     @GetMapping("/plate/{plateNumber}")
@@ -71,6 +78,46 @@ public class VehicleController {
     public ResponseEntity<VehicleDto> getVehicleById(@PathVariable Long id) {
         VehicleDto vehicle = vehicleService.getVehicleById(id);
         return ResponseEntity.ok(vehicle);
+    }
+
+    @GetMapping("/{id}/available-for-rental")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> isVehicleAvailableForRental(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            vehicleRentalSyncService.validateVehicleAvailability(id);
+            response.put("available", true);
+            response.put("message", "Vehicle is available for rental");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("available", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @GetMapping("/{id}/unavailability-reasons")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getVehicleUnavailabilityReasons(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            VehicleDto vehicle = vehicleService.getVehicleById(id);
+            if (vehicle.getStatus() == VehicleStatus.AVAILABLE) {
+                response.put("available", true);
+                response.put("reasons", List.of());
+            } else {
+                response.put("available", false);
+                List<String> reasons = List.of(
+                        "Vehicle status is: " + vehicle.getStatus().toString()
+                );
+                response.put("reasons", reasons);
+            }
+            return ResponseEntity.ok(response);
+        } catch (VehicleNotFoundException e) {
+            response.put("available", false);
+            response.put("reasons", List.of("Vehicle not found"));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
     }
 
     @DeleteMapping("/{id}")
@@ -90,9 +137,45 @@ public class VehicleController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<VehicleDto> updateVehicle(@PathVariable Long id, @RequestBody VehicleDto vehicleDto) {
-        VehicleDto updatedVehicle = vehicleService.updateVehicle(id, vehicleDto);
-        return ResponseEntity.ok(updatedVehicle);
+    public ResponseEntity<?> updateVehicle(@PathVariable Long id, @RequestBody VehicleDto vehicleDto) {
+        try {
+            if (vehicleDto.getStatus() != null) {
+                VehicleDto currentVehicle = vehicleService.getVehicleById(id);
+
+                if (currentVehicle.getStatus() == VehicleStatus.RENTED &&
+                        vehicleDto.getStatus() == VehicleStatus.AVAILABLE) {
+
+                    vehicleRentalSyncService.validateNoActiveRentals(id);
+                }
+                if (vehicleDto.getStatus() == VehicleStatus.RENTED &&
+                        currentVehicle.getStatus() != VehicleStatus.RENTED) {
+                    vehicleRentalSyncService.validateHasActiveRentals(id);
+                }
+            }
+
+            VehicleDto updatedVehicle = vehicleService.updateVehicle(id, vehicleDto);
+
+            if (vehicleRentalSyncService != null) {
+                vehicleRentalSyncService.forceSyncVehicleStatus(id);
+            }
+
+            return ResponseEntity.ok(updatedVehicle);
+
+        } catch (VehicleNotAvailableException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            errorResponse.put("code", "VEHICLE_HAS_ACTIVE_RENTALS");
+            errorResponse.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            errorResponse.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.badRequest().body(errorResponse);
+        }
     }
 
     @PostMapping("/{id}/images")
@@ -107,9 +190,15 @@ public class VehicleController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error uploading images: " + e.getMessage());
         }
     }
+
     @PostMapping("/vehicles/archive")
     public ResponseEntity<String> archiveVehicle(@RequestBody VehicleDto vehicleDto) {
         vehicleService.archiveVehicle(vehicleDto.getId());
+
+        if (vehicleRentalSyncService != null) {
+            vehicleRentalSyncService.forceSyncVehicleStatus(vehicleDto.getId());
+        }
+
         return ResponseEntity.ok("Vehicle archived successfully");
     }
 
@@ -131,12 +220,56 @@ public class VehicleController {
         boolean exists = vehicleService.isPlateNumberExistsForOtherVehicle(plateNumber, vehicleId);
         return ResponseEntity.ok(exists);
     }
+
     @GetMapping("/current")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<List<VehicleDto>> getCurrentVehicles() {
         List<VehicleDto> currentVehicles = vehicleService.getCurrentVehicles();
         return ResponseEntity.ok(currentVehicles);
     }
+
+    @PostMapping("/sync-statuses")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncVehicleStatuses() {
+        try {
+            if (vehicleRentalSyncService != null) {
+                vehicleRentalSyncService.validateStatusConsistency();
+            }
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Vehicle statuses synchronized successfully");
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "Error synchronizing vehicle statuses: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @PostMapping("/{id}/sync-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncVehicleStatus(@PathVariable Long id) {
+        try {
+            if (vehicleRentalSyncService != null) {
+                vehicleRentalSyncService.forceSyncVehicleStatus(id);
+            }
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Vehicle status synchronized successfully");
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "Error synchronizing vehicle status: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @GetMapping("/export")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<byte[]> exportVehiclesToExcel() throws IOException {
@@ -238,18 +371,21 @@ public class VehicleController {
 
         return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
     }
+
     @GetMapping("/fleet/count")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Long> getFleetVehicleCount() {
         Long count = vehicleService.getFleetVehicleCount();
         return ResponseEntity.ok(count);
     }
+
     @GetMapping("/fleet/count/status/{status}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Long> getVehicleCountByStatus(@PathVariable VehicleStatus status) {
         Long count = vehicleService.getVehicleCountByStatus(status);
         return ResponseEntity.ok(count);
     }
+
     @GetMapping("/fleet/statistics")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<FleetStatisticsDto> getFleetStatistics() {
@@ -257,6 +393,34 @@ public class VehicleController {
         return ResponseEntity.ok(statistics);
     }
 
+    @PostMapping("/sync-rental-vehicle-change")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncRentalVehicleChange(@RequestBody Map<String, Object> request) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Long oldVehicleId = Long.valueOf(request.get("oldVehicleId").toString());
+            Long newVehicleId = Long.valueOf(request.get("newVehicleId").toString());
+            String rentalStatus = request.get("rentalStatus").toString();
 
+            if (vehicleRentalSyncService != null) {
+                vehicleRentalSyncService.syncVehicleStatusAfterRentalChange(
+                        oldVehicleId,
+                        newVehicleId,
+                        rentalStatus
+                );
+            }
+
+            response.put("success", true);
+            response.put("message", "Vehicle statuses synchronized after rental change");
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Error synchronizing vehicle statuses: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 }
-
