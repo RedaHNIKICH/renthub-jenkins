@@ -500,4 +500,28 @@ public class VehicleController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+
+    @PostMapping("/sync-maintenance-statuses")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncVehicleMaintenanceStatuses() {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            Map<String, Object> syncResult = vehicleService.syncAllVehicleStatuses();
+
+            response.put("success", true);
+            response.put("message", "Vehicle maintenance statuses synchronized successfully");
+            response.put("sync_details", syncResult);
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Error during maintenance status synchronization: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 }

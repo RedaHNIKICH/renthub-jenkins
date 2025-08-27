@@ -1,5 +1,8 @@
 package fr.norsys.renthub.backend.rentals.service;
 
+import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.model.Maintenance;
+import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
@@ -13,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -25,6 +29,45 @@ public class VehicleRentalSyncService {
     @Autowired
     private RentalRepository rentalRepository;
 
+    @Autowired
+    private MaintenanceRepository maintenanceRepository;
+
+    public void validateNoMaintenanceConflicts(Long vehicleId, String rentalStatus) {
+        if (!isActiveRentalStatus(rentalStatus)) {
+            return;
+        }
+
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + vehicleId));
+
+        if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
+            List<Maintenance> activeMaintenances = getActiveMaintenancesForVehicle(vehicleId);
+            if (!activeMaintenances.isEmpty()) {
+                StringBuilder maintenanceDetails = new StringBuilder();
+                for (Maintenance maintenance : activeMaintenances) {
+                    maintenanceDetails.append("Entretien #").append(maintenance.getId())
+                            .append(" (").append(maintenance.getStatus()).append("), ");
+                }
+
+                throw new VehicleNotAvailableException(
+                        "Impossible de louer le véhicule " + vehicle.getPlateNumber() +
+                                ". Ce véhicule est actuellement en maintenance. " +
+                                "Entretiens actifs: " + maintenanceDetails.toString()
+                );
+            }
+        }
+    }
+
+    private List<Maintenance> getActiveMaintenancesForVehicle(Long vehicleId) {
+        List<Maintenance> allMaintenances = maintenanceRepository.findByVehicleId(vehicleId);
+
+        return allMaintenances.stream()
+                .filter(maintenance ->
+                        maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                                maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)
+                .collect(Collectors.toList());
+    }
+
     public void validateVehicleAvailability(Long vehicleId) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new RuntimeException("Vehicle not found with ID: " + vehicleId));
@@ -35,16 +78,46 @@ public class VehicleRentalSyncService {
             throw new VehicleNotAvailableException(message);
         }
 
-           if (hasActiveRentals(vehicleId, null)) {
+        if (hasActiveRentals(vehicleId, null)) {
             String message = String.format("Vehicle %s appears available but has active rentals. Status synchronization needed.",
                     vehicle.getPlateNumber());
             log.warn(message);
 
-                updateVehicleStatus(vehicleId, VehicleStatus.RENTED);
+            updateVehicleStatus(vehicleId, VehicleStatus.RENTED);
 
             throw new VehicleNotAvailableException(
                     String.format("Vehicle with plate number %s is not available - it has active rentals",
                             vehicle.getPlateNumber()));
+        }
+
+        validateNoMaintenanceConflicts(vehicleId, "CONFIRMED");
+    }
+
+    public void synchronizeVehicleStatusOnRentalCreation(Rental rental) {
+        if (rental.getRentalStatus() == RentalStatus.CONFIRMED ||
+                rental.getRentalStatus() == RentalStatus.IN_PROGRESS) {
+
+            VehicleStatus currentStatus = rental.getVehicle().getStatus();
+
+            if (currentStatus == VehicleStatus.MAINTENANCE) {
+                List<Maintenance> activeMaintenances = getActiveMaintenancesForVehicle(rental.getVehicle().getId());
+                if (!activeMaintenances.isEmpty()) {
+                    throw new VehicleNotAvailableException(
+                            "Cannot rent vehicle " + rental.getVehicle().getPlateNumber() +
+                                    " - it has active maintenance operations"
+                    );
+                }
+            }
+
+            if (currentStatus == VehicleStatus.ARCHIVED) {
+                log.warn("Cannot rent vehicle {} - status is {}",
+                        rental.getVehicle().getPlateNumber(), currentStatus);
+                return;
+            }
+
+            updateVehicleStatus(rental.getVehicle().getId(), VehicleStatus.RENTED);
+            log.info("Vehicle {} status updated to RENTED for rental {}",
+                    rental.getVehicle().getPlateNumber(), rental.getId());
         }
     }
 
@@ -81,25 +154,6 @@ public class VehicleRentalSyncService {
             throw new VehicleNotAvailableException(
                     "Cannot set vehicle " + vehicle.getPlateNumber() +
                             " to RENTED status - no active rentals found");
-        }
-    }
-
-    public void synchronizeVehicleStatusOnRentalCreation(Rental rental) {
-        if (rental.getRentalStatus() == RentalStatus.CONFIRMED ||
-                rental.getRentalStatus() == RentalStatus.IN_PROGRESS) {
-
-            VehicleStatus currentStatus = rental.getVehicle().getStatus();
-
-
-               if (currentStatus == VehicleStatus.MAINTENANCE || currentStatus == VehicleStatus.ARCHIVED) {
-                log.warn("Cannot rent vehicle {} - status is {}",
-                        rental.getVehicle().getPlateNumber(), currentStatus);
-                return;
-            }
-
-            updateVehicleStatus(rental.getVehicle().getId(), VehicleStatus.RENTED);
-            log.info("Vehicle {} status updated to RENTED for rental {}",
-                    rental.getVehicle().getPlateNumber(), rental.getId());
         }
     }
 

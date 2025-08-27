@@ -4,9 +4,9 @@ import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
 import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
-import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceVehicleConflictException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
-import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceStatusException;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceDateException;
 import fr.norsys.renthub.backend.maintenances.exceptions.VehicleInMaintenanceException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
@@ -17,6 +17,9 @@ import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
+import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
+import fr.norsys.renthub.backend.rentals.model.Rental;
+import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
@@ -52,8 +55,100 @@ public class MaintenanceService {
     private final PaymentDocumentRepository paymentDocumentRepository;
     private final FileStorageService fileStorageService;
     private final ModelMapper modelMapper;
+    private final RentalRepository rentalRepository;
+
+    public void validateMaintenanceConflicts(MaintenanceDto maintenanceDto) {
+        if (maintenanceDto.getVehicles() == null || maintenanceDto.getVehicles().isEmpty()) {
+            return;
+        }
+
+        for (VehicleDto vehicleDto : maintenanceDto.getVehicles()) {
+            if (vehicleDto.getId() == null) continue;
+
+            List<Rental> conflictingRentals = findConflictingRentals(vehicleDto.getId(),
+                    maintenanceDto.getScheduledDate(), maintenanceDto.getEstimatedEndDate());
+
+            if (!conflictingRentals.isEmpty()) {
+                Vehicle vehicle = vehicleRepository.findById(vehicleDto.getId()).orElse(null);
+                String plateNumber = vehicle != null ? vehicle.getPlateNumber() : "ID " + vehicleDto.getId();
+
+                StringBuilder conflictDetails = new StringBuilder();
+                for (Rental rental : conflictingRentals) {
+                    conflictDetails.append("Rental #").append(rental.getId())
+                            .append(" (").append(rental.getStartDate().toLocalDate())
+                            .append(" to ").append(rental.getEndDate().toLocalDate())
+                            .append("), ");
+                }
+
+                throw new MaintenanceVehicleConflictException(
+                        "Cannot schedule maintenance for vehicle " + plateNumber +
+                                ". This vehicle is already rented during this period. " +
+                                "Conflicts detected: " + conflictDetails.toString()
+                );
+            }
+        }
+    }
+
+    public void validateMaintenanceStatusChange(Long maintenanceId, MaintenanceStatus newStatus,
+                                                List<VehicleDto> vehicles) {
+        if (newStatus != MaintenanceStatus.IN_PROGRESS && newStatus != MaintenanceStatus.SCHEDULED) {
+            return;
+        }
+
+        if (vehicles == null || vehicles.isEmpty()) {
+            return;
+        }
+
+        for (VehicleDto vehicleDto : vehicles) {
+            if (vehicleDto.getId() == null) continue;
+
+            List<Rental> activeRentals = rentalRepository.findByVehicleId(vehicleDto.getId())
+                    .stream()
+                    .filter(rental -> !rental.getIsArchived() &&
+                            (rental.getRentalStatus() == RentalStatus.CONFIRMED ||
+                                    rental.getRentalStatus() == RentalStatus.IN_PROGRESS ||
+                                    rental.getRentalStatus() == RentalStatus.OVERDUE))
+                    .collect(Collectors.toList());
+
+            if (!activeRentals.isEmpty()) {
+                Vehicle vehicle = vehicleRepository.findById(vehicleDto.getId()).orElse(null);
+                String plateNumber = vehicle != null ? vehicle.getPlateNumber() : "ID " + vehicleDto.getId();
+
+                throw new MaintenanceVehicleConflictException(
+                        "Cannot start maintenance for vehicle " + plateNumber +
+                                ". This vehicle has active rentals."
+                );
+            }
+        }
+    }
+
+    private List<Rental> findConflictingRentals(Long vehicleId, LocalDateTime maintenanceStart,
+                                                LocalDateTime maintenanceEnd) {
+        if (maintenanceStart == null) {
+            return Collections.emptyList();
+        }
+
+        LocalDateTime effectiveEnd = maintenanceEnd != null ? maintenanceEnd : maintenanceStart.plusDays(1);
+
+        List<Rental> allRentals = rentalRepository.findByVehicleId(vehicleId);
+
+        return allRentals.stream()
+                .filter(rental -> !rental.getIsArchived())
+                .filter(rental -> rental.getRentalStatus() == RentalStatus.CONFIRMED ||
+                        rental.getRentalStatus() == RentalStatus.IN_PROGRESS ||
+                        rental.getRentalStatus() == RentalStatus.OVERDUE)
+                .filter(rental -> {
+                    LocalDateTime rentalStart = rental.getStartDate();
+                    LocalDateTime rentalEnd = rental.getEndDate();
+
+                    return !(effectiveEnd.isBefore(rentalStart) || maintenanceStart.isAfter(rentalEnd));
+                })
+                .collect(Collectors.toList());
+    }
 
     public MaintenanceDto saveMaintenance(MaintenanceDto maintenanceDto) {
+        validateMaintenanceConflicts(maintenanceDto);
+
         Maintenance maintenance = modelMapper.map(maintenanceDto, Maintenance.class);
 
         if (maintenanceDto.getVehicles() != null && !maintenanceDto.getVehicles().isEmpty()) {
@@ -110,6 +205,9 @@ public class MaintenanceService {
     public MaintenanceDto updateMaintenance(Long id, MaintenanceDto maintenanceDto) {
         Maintenance existingMaintenance = maintenanceRepository.findById(id)
                 .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+
+        validateMaintenanceConflicts(maintenanceDto);
+        validateMaintenanceStatusChange(id, maintenanceDto.getStatus(), maintenanceDto.getVehicles());
 
         List<Vehicle> oldVehicles = new ArrayList<>(existingMaintenance.getVehicles());
         MaintenanceStatus oldStatus = existingMaintenance.getStatus();
