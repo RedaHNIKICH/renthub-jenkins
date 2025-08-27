@@ -110,6 +110,12 @@ public class RentalService {
                                 vehicle.getPlateNumber(), vehicle.getStatus()));
             }
 
+            if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
+                throw new VehicleNotAvailableException(
+                        String.format("Vehicle %s is currently in maintenance and cannot be rented",
+                                vehicle.getPlateNumber()));
+            }
+
             User responsible = null;
             if (rentalDto.getResponsibleId() != null) {
                 responsible = userRepository.findById(rentalDto.getResponsibleId())
@@ -125,20 +131,17 @@ public class RentalService {
             rental.setInternalNotes(rentalDto.getInternalNotes());
             rental.setCancellationReason(rentalDto.getCancellationReason());
 
-
             try {
                 rental.setRentalStatus(RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase()));
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("Invalid rental status: " + rentalDto.getRentalStatus());
             }
 
-
             try {
                 rental.setPaymentStatus(PaymentStatus.valueOf(rentalDto.getPaymentStatus().toUpperCase()));
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("Invalid payment status: " + rentalDto.getPaymentStatus());
             }
-
 
             if (rentalDto.getPaymentMethod() != null && !rentalDto.getPaymentMethod().trim().isEmpty()) {
                 try {
@@ -256,6 +259,12 @@ public class RentalService {
                         String.format("Cannot change to vehicle %s - it is not available (status: %s)",
                                 vehicle.getPlateNumber(), vehicle.getStatus()));
             }
+
+            if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
+                throw new VehicleNotAvailableException(
+                        String.format("Cannot change to vehicle %s - it is currently in maintenance",
+                                vehicle.getPlateNumber()));
+            }
         }
 
         User responsible = null;
@@ -280,6 +289,14 @@ public class RentalService {
         if (rentalDto.getRentalStatus() != null && !rentalDto.getRentalStatus().trim().isEmpty()) {
             try {
                 newStatus = RentalStatus.valueOf(rentalDto.getRentalStatus().toUpperCase());
+
+                if ((newStatus == RentalStatus.CONFIRMED || newStatus == RentalStatus.IN_PROGRESS) &&
+                        vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
+                    throw new VehicleNotAvailableException(
+                            String.format("Cannot confirm/start rental for vehicle %s - it is currently in maintenance",
+                                    vehicle.getPlateNumber()));
+                }
+
                 existingRental.setRentalStatus(newStatus);
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("Invalid rental status: " + rentalDto.getRentalStatus() +

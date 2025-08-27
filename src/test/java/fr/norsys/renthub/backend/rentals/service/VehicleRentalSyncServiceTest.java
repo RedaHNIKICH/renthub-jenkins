@@ -7,6 +7,7 @@ import fr.norsys.renthub.backend.rentals.model.Rental;
 import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
 import fr.norsys.renthub.backend.rentals.enums.RentalStatus;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
+import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleRentalSyncServiceTest {
@@ -36,6 +38,9 @@ class VehicleRentalSyncServiceTest {
 
     @InjectMocks
     private VehicleRentalSyncService vehicleRentalSyncService;
+
+    @Mock
+    private MaintenanceRepository maintenanceRepository;
 
     private Vehicle vehicle;
     private Rental rental;
@@ -63,11 +68,10 @@ class VehicleRentalSyncServiceTest {
     void validateVehicleAvailability_shouldPass_whenVehicleIsAvailable() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
         when(rentalRepository.findByVehicleId(1L)).thenReturn(Collections.emptyList());
-
         vehicleRentalSyncService.validateVehicleAvailability(1L);
-
-        verify(vehicleRepository).findById(1L);
+        verify(vehicleRepository, times(2)).findById(1L);
         verify(rentalRepository).findByVehicleId(1L);
+        verify(maintenanceRepository, never()).findByVehicleId(1L);
     }
 
     @Test

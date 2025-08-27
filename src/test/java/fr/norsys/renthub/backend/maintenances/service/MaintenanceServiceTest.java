@@ -16,6 +16,7 @@ import fr.norsys.renthub.backend.providers.dto.ProviderDto;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
+import fr.norsys.renthub.backend.rentals.repository.RentalRepository;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
@@ -77,6 +78,9 @@ class MaintenanceServiceTest {
 
     @Mock
     private FileStorageService fileStorageService;
+
+    @Mock
+    private RentalRepository rentalRepository;
 
     @InjectMocks
     private MaintenanceService maintenanceService;
@@ -236,6 +240,7 @@ class MaintenanceServiceTest {
     void shouldThrowExceptionWhenVehicleNotFound() {
         when(modelMapper.map(maintenanceDto, Maintenance.class)).thenReturn(maintenance);
         when(vehicleRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Collections.singletonList(vehicle1));
+        when(rentalRepository.findByVehicleId(any())).thenReturn(Collections.emptyList());
 
         assertThatThrownBy(() -> maintenanceService.saveMaintenance(maintenanceDto))
                 .isInstanceOf(VehicleNotFoundException.class)
@@ -244,6 +249,7 @@ class MaintenanceServiceTest {
         verify(vehicleRepository, times(1)).findAllById(Arrays.asList(1L, 2L));
         verify(maintenanceRepository, never()).save(any());
     }
+
 
     @Test
     @DisplayName("Should throw exception when provider not found")

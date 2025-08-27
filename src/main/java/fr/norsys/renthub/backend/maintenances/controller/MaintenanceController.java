@@ -4,6 +4,7 @@ import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
 import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
+import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceVehicleConflictException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,8 +55,12 @@ public class MaintenanceController {
     @PostMapping("/save")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MaintenanceDto> saveMaintenance(@Valid @RequestBody MaintenanceDto maintenanceDto) {
-        MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
+        try {
+            MaintenanceDto savedMaintenance = maintenanceService.saveMaintenance(maintenanceDto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(savedMaintenance);
+        } catch (MaintenanceVehicleConflictException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+        }
     }
 
     @GetMapping("/{maintenanceId}/vehicles")
@@ -149,8 +155,12 @@ public class MaintenanceController {
     @PutMapping("/update/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MaintenanceDto> updateMaintenance(@PathVariable Long id, @Valid @RequestBody MaintenanceDto maintenanceDto) {
-        MaintenanceDto updatedMaintenance = maintenanceService.updateMaintenance(id, maintenanceDto);
-        return ResponseEntity.ok(updatedMaintenance);
+        try {
+            MaintenanceDto updatedMaintenance = maintenanceService.updateMaintenance(id, maintenanceDto);
+            return ResponseEntity.ok(updatedMaintenance);
+        } catch (MaintenanceVehicleConflictException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+        }
     }
 
     @PostMapping("/sync/all-vehicle-statuses")
@@ -236,5 +246,36 @@ public class MaintenanceController {
                         maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
                                 maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)
                 .collect(Collectors.toList());
+    }
+
+    @PostMapping("/validate-vehicle-conflicts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> validateVehicleConflicts(@Valid @RequestBody MaintenanceDto maintenanceDto) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            maintenanceService.validateMaintenanceConflicts(maintenanceDto);
+
+            response.put("valid", true);
+            response.put("message", "No conflicts detected");
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+
+        } catch (MaintenanceVehicleConflictException e) {
+            response.put("valid", false);
+            response.put("message", e.getMessage());
+            response.put("conflict_type", "RENTAL_CONFLICT");
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+
+        } catch (Exception e) {
+            response.put("valid", false);
+            response.put("message", "Error validating conflicts: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 }
