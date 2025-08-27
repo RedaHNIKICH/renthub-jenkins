@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Collections;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -972,5 +973,107 @@ class RentalServiceTest {
 
         assertEquals(10L, result);
         verify(rentalRepository).countByIsArchivedFalse();
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnTrue_whenOverlappingRentalsExist_withExcludeId() {
+        RentalDto rentalDto = new RentalDto();
+        rentalDto.setId(1L);
+        rentalDto.setVehicleId(1L);
+        rentalDto.setStartDate(LocalDateTime.now());
+        rentalDto.setEndDate(LocalDateTime.now().plusDays(5));
+
+        List<Rental> overlappingRentals = Arrays.asList(new Rental());
+        when(rentalRepository.findOverlappingRentals(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate()), 
+            eq(1L)
+        )).thenReturn(overlappingRentals);
+
+        boolean result = rentalService.checkRentalOverlap(rentalDto);
+
+        assertTrue(result);
+        verify(rentalRepository).findOverlappingRentals(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate()), 
+            eq(1L)
+        );
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnFalse_whenNoOverlappingRentals_withExcludeId() {
+        RentalDto rentalDto = new RentalDto();
+        rentalDto.setId(1L);
+        rentalDto.setVehicleId(1L);
+        rentalDto.setStartDate(LocalDateTime.now());
+        rentalDto.setEndDate(LocalDateTime.now().plusDays(5));
+
+        List<Rental> overlappingRentals = Collections.emptyList();
+        when(rentalRepository.findOverlappingRentals(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate()), 
+            eq(1L)
+        )).thenReturn(overlappingRentals);
+
+        boolean result = rentalService.checkRentalOverlap(rentalDto);
+
+        assertFalse(result);
+        verify(rentalRepository).findOverlappingRentals(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate()), 
+            eq(1L)
+        );
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnTrue_whenOverlappingRentalsExist_withoutExcludeId() {
+        RentalDto rentalDto = new RentalDto();
+        rentalDto.setVehicleId(1L);
+        rentalDto.setStartDate(LocalDateTime.now());
+        rentalDto.setEndDate(LocalDateTime.now().plusDays(5));
+
+        List<Rental> overlappingRentals = Arrays.asList(new Rental());
+        when(rentalRepository.findOverlappingRentalsForCreation(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate())
+        )).thenReturn(overlappingRentals);
+
+        boolean result = rentalService.checkRentalOverlap(rentalDto);
+
+        assertTrue(result);
+        verify(rentalRepository).findOverlappingRentalsForCreation(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate())
+        );
+    }
+
+    @Test
+    void checkRentalOverlap_shouldReturnFalse_whenNoOverlappingRentals_withoutExcludeId() {
+        RentalDto rentalDto = new RentalDto();
+        rentalDto.setVehicleId(1L);
+        rentalDto.setStartDate(LocalDateTime.now());
+        rentalDto.setEndDate(LocalDateTime.now().plusDays(5));
+
+        List<Rental> overlappingRentals = Collections.emptyList();
+        when(rentalRepository.findOverlappingRentalsForCreation(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate())
+        )).thenReturn(overlappingRentals);
+
+        boolean result = rentalService.checkRentalOverlap(rentalDto);
+
+        assertFalse(result);
+        verify(rentalRepository).findOverlappingRentalsForCreation(
+            eq(1L), 
+            eq(rentalDto.getStartDate()), 
+            eq(rentalDto.getEndDate())
+        );
     }
 }
