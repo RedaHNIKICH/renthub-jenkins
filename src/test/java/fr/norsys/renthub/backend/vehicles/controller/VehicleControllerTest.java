@@ -1,6 +1,9 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.exceptions.VehicleInMaintenanceException;
+import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
 import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
@@ -12,6 +15,7 @@ import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehiclePlateNumberConflictException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,11 +36,13 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,6 +61,8 @@ class VehicleControllerTest {
     @Mock
     private VehicleRentalSyncService vehicleRentalSyncService;
 
+    @Mock
+    private MaintenanceService maintenanceService;
     @InjectMocks
     private VehicleController vehicleController;
 
@@ -890,5 +899,68 @@ void should_verify_update_vehicle_response_structure() throws Exception {
                 .andExpect(jsonPath("$.brand").value("Toyota"));
 
         verify(vehicleService).updateVehicle(vehicleId, updateDto);
+    }
+
+    @Test
+    @DisplayName("Should validate vehicle for rental successfully")
+    @WithMockUser(roles = "USER")
+    void shouldValidateVehicleForRentalSuccessfully() throws Exception {
+        Long vehicleId = 1L;
+
+        doNothing().when(maintenanceService).validateVehicleAvailableForRental(vehicleId);
+
+        mockMvc.perform(get("/v1/api/vehicle/{vehicleId}/validate-for-rental", vehicleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.blocked_by_maintenance").value(false));
+
+        verify(maintenanceService, times(1)).validateVehicleAvailableForRental(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should return blocked when vehicle in maintenance")
+    @WithMockUser(roles = "USER")
+    void shouldReturnBlockedWhenVehicleInMaintenance() throws Exception {
+        Long vehicleId = 1L;
+        List<MaintenanceDto> activeMaintenances = Arrays.asList(
+                MaintenanceDto.builder().id(1L).name("Active Maintenance").build()
+        );
+
+        doThrow(new VehicleInMaintenanceException("Vehicle in maintenance"))
+                .when(maintenanceService).validateVehicleAvailableForRental(vehicleId);
+        when(maintenanceService.getActiveMaintenancesForVehicle(vehicleId))
+                .thenReturn(activeMaintenances);
+
+        mockMvc.perform(get("/v1/api/vehicle/{vehicleId}/validate-for-rental", vehicleId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.blocked_by_maintenance").value(true))
+                .andExpect(jsonPath("$.maintenance_count").value(1));
+    }
+
+    @Test
+    @DisplayName("Should sync vehicle maintenance status successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldSyncVehicleMaintenanceStatusSuccessfully() throws Exception {
+        Long vehicleId = 1L;
+        VehicleDto vehicleBefore = VehicleDto.builder().id(vehicleId)
+                .status(VehicleStatus.AVAILABLE).build();
+        VehicleDto vehicleAfter = VehicleDto.builder().id(vehicleId)
+                .status(VehicleStatus.MAINTENANCE).build();
+
+        when(vehicleService.getVehicleById(vehicleId))
+                .thenReturn(vehicleBefore)
+                .thenReturn(vehicleAfter);
+        doNothing().when(vehicleService).recalculateVehicleStatus(vehicleId);
+
+        mockMvc.perform(post("/v1/api/vehicle/{vehicleId}/sync-maintenance-status", vehicleId)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.status_changed").value(true))
+                .andExpect(jsonPath("$.status_before").value("AVAILABLE"))
+                .andExpect(jsonPath("$.status_after").value("MAINTENANCE"));
+
+        verify(vehicleService, times(1)).recalculateVehicleStatus(vehicleId);
     }
 }

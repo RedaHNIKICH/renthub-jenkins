@@ -1,6 +1,7 @@
 package fr.norsys.renthub.backend.vehicles.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
 import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import fr.norsys.renthub.backend.vehicles.controller.VehicleController;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
@@ -14,7 +15,9 @@ import fr.norsys.renthub.backend.vehicles.model.Image;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.ImageRepository;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
-
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,7 +70,8 @@ class VehicleServiceTest {
     private VehicleRentalSyncService vehicleRentalSyncService;
     @InjectMocks
     private VehicleService vehicleService;
-
+    @Mock
+    private MaintenanceRepository maintenanceRepository;
     private MockMvc mockMvc;
 
     private VehicleDto vehicleDto;
@@ -82,9 +86,6 @@ class VehicleServiceTest {
     @BeforeEach
     void setUp() {
         testDate = new Date();
-        vehicleService = new VehicleService(vehicleRepository, modelMapper, imageRepository);
-        VehicleController vehicleController = new VehicleController(vehicleService, vehicleRentalSyncService);
-        mockMvc = MockMvcBuilders.standaloneSetup(vehicleController).build();
         objectMapper = new ObjectMapper();
 
         vehicle = new Vehicle(1L, "ABC-1234", "Toyota", 2023L, "SUV", 2000L, "Black", 5L, 4L,
@@ -113,24 +114,50 @@ class VehicleServiceTest {
     }
 
     @Test
-    void should_save_vehicle() throws Exception {
-        VehicleDto vehicleDto = new VehicleDto();
-        Vehicle vehicle = new Vehicle();
-        Vehicle savedVehicle = new Vehicle();
-        savedVehicle.setStatus(VehicleStatus.AVAILABLE);
-        VehicleDto expectedResponse = new VehicleDto();
-        expectedResponse.setStatus(VehicleStatus.AVAILABLE);
-        when(modelMapper.map(vehicleDto, Vehicle.class)).thenReturn(vehicle);
+    void should_save_vehicle() {
+        VehicleDto vehicleDto = VehicleDto.builder()
+                .plateNumber("A-123-BC")
+                .brand("Toyota")
+                .model(2023L)
+                .build();
+
+        Vehicle vehicleToSave = Vehicle.builder()
+                .plateNumber("A-123-BC")
+                .brand("Toyota")
+                .model(2023L)
+                .status(null)
+                .build();
+
+        Vehicle savedVehicle = Vehicle.builder()
+                .id(1L)
+                .plateNumber("A-123-BC")
+                .brand("Toyota")
+                .model(2023L)
+                .status(VehicleStatus.AVAILABLE)
+                .build();
+
+        VehicleDto expectedResponse = VehicleDto.builder()
+                .id(1L)
+                .plateNumber("A-123-BC")
+                .brand("Toyota")
+                .model(2023L)
+                .status(VehicleStatus.AVAILABLE)
+                .build();
+
+        when(modelMapper.map(vehicleDto, Vehicle.class)).thenReturn(vehicleToSave);
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(savedVehicle);
         when(modelMapper.map(savedVehicle, VehicleDto.class)).thenReturn(expectedResponse);
-        mockMvc.perform(post("/v1/api/vehicle/save")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(vehicleDto)))
-                .andDo(print())
-                .andExpect(status().isCreated())
-                .andExpect(content().json(objectMapper.writeValueAsString(expectedResponse)));
-    }
 
+        VehicleDto result = vehicleService.saveVehicle(vehicleDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(result.getPlateNumber()).isEqualTo("A-123-BC");
+
+        verify(vehicleRepository).save(argThat(vehicle ->
+                vehicle.getStatus() == VehicleStatus.AVAILABLE
+        ));
+    }
     @Test
     void getAllVehicles_shouldReturnEmptyListWhenNoVehicles() {
         when(vehicleRepository.findAll()).thenReturn(Collections.emptyList());

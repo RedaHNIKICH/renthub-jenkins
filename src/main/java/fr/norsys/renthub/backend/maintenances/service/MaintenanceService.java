@@ -3,10 +3,12 @@ package fr.norsys.renthub.backend.maintenances.service;
 import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
 import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
 import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
+import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
 import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
 import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceStatusException;
 import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceDateException;
+import fr.norsys.renthub.backend.maintenances.exceptions.VehicleInMaintenanceException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.model.PaymentDocument;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
@@ -16,10 +18,10 @@ import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
-import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.core.io.Resource;
@@ -32,11 +34,12 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -64,6 +67,15 @@ public class MaintenanceService {
                 if (vehicles.size() != vehicleIds.size()) {
                     throw new VehicleNotFoundException("One or more specified vehicles do not exist");
                 }
+
+                for (Vehicle vehicle : vehicles) {
+                    if (vehicle.getStatus() != VehicleStatus.MAINTENANCE &&
+                            (maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                                    maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)) {
+                        vehicle.setStatus(VehicleStatus.MAINTENANCE);
+                    }
+                }
+                vehicleRepository.saveAll(vehicles);
                 maintenance.setVehicles(vehicles);
             } else {
                 maintenance.setVehicles(Collections.emptyList());
@@ -95,9 +107,162 @@ public class MaintenanceService {
         return convertToDto(savedMaintenance);
     }
 
+    public MaintenanceDto updateMaintenance(Long id, MaintenanceDto maintenanceDto) {
+        Maintenance existingMaintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+
+        List<Vehicle> oldVehicles = new ArrayList<>(existingMaintenance.getVehicles());
+        MaintenanceStatus oldStatus = existingMaintenance.getStatus();
+
+        existingMaintenance.setName(maintenanceDto.getName());
+        existingMaintenance.setDescription(maintenanceDto.getDescription());
+        existingMaintenance.setTotalAmount(maintenanceDto.getTotalAmount());
+        handleStatusChange(existingMaintenance, maintenanceDto);
+
+        validateMaintenanceUpdate(existingMaintenance, maintenanceDto);
+
+        if (maintenanceDto.getVehicles() != null && !maintenanceDto.getVehicles().isEmpty()) {
+            List<Long> vehicleIds = maintenanceDto.getVehicles().stream()
+                    .map(VehicleDto::getId)
+                    .filter(vehicleId -> vehicleId != null)
+                    .collect(Collectors.toList());
+
+            if (!vehicleIds.isEmpty()) {
+                List<Vehicle> vehicles = vehicleRepository.findAllById(vehicleIds);
+                if (vehicles.size() != vehicleIds.size()) {
+                    throw new VehicleNotFoundException("One or more specified vehicles do not exist");
+                }
+
+                if (existingMaintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                        existingMaintenance.getStatus() == MaintenanceStatus.IN_PROGRESS) {
+                    for (Vehicle vehicle : vehicles) {
+                        if (vehicle.getStatus() != VehicleStatus.MAINTENANCE) {
+                            vehicle.setStatus(VehicleStatus.MAINTENANCE);
+                        }
+                    }
+                    vehicleRepository.saveAll(vehicles);
+                }
+
+                existingMaintenance.setVehicles(vehicles);
+            } else {
+                existingMaintenance.setVehicles(Collections.emptyList());
+            }
+        } else {
+            existingMaintenance.setVehicles(Collections.emptyList());
+        }
+
+        if (maintenanceDto.getProviders() != null && !maintenanceDto.getProviders().isEmpty()) {
+            List<Long> providerIds = maintenanceDto.getProviders().stream()
+                    .map(ProviderDto::getId)
+                    .filter(providerId -> providerId != null)
+                    .collect(Collectors.toList());
+
+            if (!providerIds.isEmpty()) {
+                List<Provider> providers = providerRepository.findAllById(providerIds);
+                if (providers.size() != providerIds.size()) {
+                    throw new ProviderNotFoundException("One or more specified providers do not exist");
+                }
+                existingMaintenance.setProviders(providers);
+            } else {
+                existingMaintenance.setProviders(Collections.emptyList());
+            }
+        } else {
+            existingMaintenance.setProviders(Collections.emptyList());
+        }
+
+        Maintenance updatedMaintenance = maintenanceRepository.save(existingMaintenance);
+
+        for (Vehicle oldVehicle : oldVehicles) {
+            recalculateVehicleStatus(oldVehicle.getId());
+        }
+
+        if (updatedMaintenance.getVehicles() != null && !updatedMaintenance.getVehicles().isEmpty()) {
+            for (Vehicle vehicle : updatedMaintenance.getVehicles()) {
+                recalculateVehicleStatus(vehicle.getId());
+            }
+        }
+
+        return convertToDto(updatedMaintenance);
+    }
+
+    public void deleteMaintenance(Long maintenanceId) {
+        Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        List<Vehicle> associatedVehicles = new ArrayList<>(maintenance.getVehicles());
+
+        maintenanceRepository.delete(maintenance);
+
+        for (Vehicle vehicle : associatedVehicles) {
+            recalculateVehicleStatus(vehicle.getId());
+        }
+    }
+
+    public void validateVehicleAvailableForRental(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
+
+        if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
+            List<Maintenance> activeMaintenances = getActiveMaintenancesForVehicleEntity(vehicleId);
+            if (!activeMaintenances.isEmpty()) {
+                throw new VehicleInMaintenanceException(
+                        "Cannot rent vehicle " + vehicle.getPlateNumber() +
+                                " - it has " + activeMaintenances.size() + " active maintenance(s)"
+                );
+            }
+        }
+    }
+
+    public List<MaintenanceDto> getActiveMaintenancesForVehicle(Long vehicleId) {
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+
+        return maintenances.stream()
+                .filter(maintenance ->
+                        maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                                maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    private List<Maintenance> getActiveMaintenancesForVehicleEntity(Long vehicleId) {
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+
+        return maintenances.stream()
+                .filter(maintenance ->
+                        maintenance.getStatus() == MaintenanceStatus.SCHEDULED ||
+                                maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS)
+                .collect(Collectors.toList());
+    }
+
+    private void recalculateVehicleStatus(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new VehicleNotFoundException("Vehicle with ID " + vehicleId + " not found"));
+
+        VehicleStatus newStatus = calculateOptimalVehicleStatus(vehicleId);
+
+        if (vehicle.getStatus() != newStatus) {
+            vehicle.setStatus(newStatus);
+            vehicleRepository.save(vehicle);
+        }
+    }
+
+    private VehicleStatus calculateOptimalVehicleStatus(Long vehicleId) {
+        List<Maintenance> activeMaintenances = getActiveMaintenancesForVehicleEntity(vehicleId);
+        if (!activeMaintenances.isEmpty()) {
+            return VehicleStatus.MAINTENANCE;
+        }
+
+        Vehicle vehicle = vehicleRepository.findById(vehicleId).orElse(null);
+        if (vehicle != null && vehicle.getIsArchived()) {
+            return VehicleStatus.ARCHIVED;
+        }
+
+        return VehicleStatus.AVAILABLE;
+    }
+
     public List<Vehicle> getVehiclesByMaintenanceId(Long maintenanceId) {
         Maintenance maintenance = maintenanceRepository.findById(maintenanceId)
-            .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
         return maintenance.getVehicles();
     }
 
@@ -180,69 +345,17 @@ public class MaintenanceService {
                 .collect(Collectors.toList());
     }
 
-    public MaintenanceDto updateMaintenance(Long id, MaintenanceDto maintenanceDto) {
-        Maintenance existingMaintenance = maintenanceRepository.findById(id)
-                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
-
-        existingMaintenance.setName(maintenanceDto.getName());
-        existingMaintenance.setDescription(maintenanceDto.getDescription());
-        existingMaintenance.setTotalAmount(maintenanceDto.getTotalAmount());
-        handleStatusChange(existingMaintenance, maintenanceDto);
-
-        validateMaintenanceUpdate(existingMaintenance, maintenanceDto);
-        if (maintenanceDto.getVehicles() != null && !maintenanceDto.getVehicles().isEmpty()) {
-            List<Long> vehicleIds = maintenanceDto.getVehicles().stream()
-                    .map(VehicleDto::getId)
-                    .filter(vehicleId -> vehicleId != null)
-                    .collect(Collectors.toList());
-
-            if (!vehicleIds.isEmpty()) {
-                List<Vehicle> vehicles = vehicleRepository.findAllById(vehicleIds);
-                if (vehicles.size() != vehicleIds.size()) {
-                    throw new VehicleNotFoundException("One or more specified vehicles do not exist");
-                }
-                existingMaintenance.setVehicles(vehicles);
-            } else {
-                existingMaintenance.setVehicles(Collections.emptyList());
-            }
-        } else {
-            existingMaintenance.setVehicles(Collections.emptyList());
-        }
-
-        if (maintenanceDto.getProviders() != null && !maintenanceDto.getProviders().isEmpty()) {
-            List<Long> providerIds = maintenanceDto.getProviders().stream()
-                    .map(ProviderDto::getId)
-                    .filter(providerId -> providerId != null)
-                    .collect(Collectors.toList());
-
-            if (!providerIds.isEmpty()) {
-                List<Provider> providers = providerRepository.findAllById(providerIds);
-                if (providers.size() != providerIds.size()) {
-                    throw new ProviderNotFoundException("One or more specified providers do not exist");
-                }
-                existingMaintenance.setProviders(providers);
-            } else {
-                existingMaintenance.setProviders(Collections.emptyList());
-            }
-        } else {
-            existingMaintenance.setProviders(Collections.emptyList());
-        }
-
-        Maintenance updatedMaintenance = maintenanceRepository.save(existingMaintenance);
-        return convertToDto(updatedMaintenance);
-    }
-
     private void validateMaintenanceUpdate(Maintenance existingMaintenance, MaintenanceDto maintenanceDto) {
-        if (existingMaintenance.getStatus() == fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus.SCHEDULED) {
+        if (existingMaintenance.getStatus() == MaintenanceStatus.SCHEDULED) {
             if (existingMaintenance.getScheduledDate() == null) {
                 throw new InvalidMaintenanceDateException("Scheduled date is required for SCHEDULED status");
             }
             if (existingMaintenance.getEstimatedEndDate() != null &&
-                existingMaintenance.getScheduledDate().isAfter(existingMaintenance.getEstimatedEndDate())) {
+                    existingMaintenance.getScheduledDate().isAfter(existingMaintenance.getEstimatedEndDate())) {
                 throw new InvalidMaintenanceDateException("Scheduled date cannot be after estimated end date");
             }
         }
-        if (existingMaintenance.getStatus() == fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus.IN_PROGRESS) {
+        if (existingMaintenance.getStatus() == MaintenanceStatus.IN_PROGRESS) {
             if (existingMaintenance.getScheduledDate() == null) {
                 throw new InvalidMaintenanceDateException("Scheduled date is required for IN_PROGRESS status");
             }
@@ -250,7 +363,7 @@ public class MaintenanceService {
                 throw new InvalidMaintenanceDateException("Scheduled date cannot be in the future for IN_PROGRESS status");
             }
         }
-        if (existingMaintenance.getStatus() == fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus.COMPLETED) {
+        if (existingMaintenance.getStatus() == MaintenanceStatus.COMPLETED) {
             if (existingMaintenance.getActualEndDate() == null) {
                 throw new InvalidMaintenanceDateException("Actual end date is required for COMPLETED status");
             }
@@ -258,22 +371,19 @@ public class MaintenanceService {
     }
 
     private void handleStatusChange(Maintenance existingMaintenance, MaintenanceDto maintenanceDto) {
-        fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus newStatus = maintenanceDto.getStatus();
-        fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus oldStatus = existingMaintenance.getStatus();
+        MaintenanceStatus newStatus = maintenanceDto.getStatus();
 
-        if (newStatus == fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus.CANCELLED) {
+        if (newStatus == MaintenanceStatus.CANCELLED) {
             existingMaintenance.setScheduledDate(null);
             existingMaintenance.setEstimatedEndDate(null);
             existingMaintenance.setActualEndDate(null);
-        }
-        else if (newStatus == fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus.COMPLETED) {
+        } else if (newStatus == MaintenanceStatus.COMPLETED) {
             if (maintenanceDto.getActualEndDate() == null) {
                 existingMaintenance.setActualEndDate(LocalDateTime.now());
             } else {
                 existingMaintenance.setActualEndDate(maintenanceDto.getActualEndDate());
             }
-        }
-        else {
+        } else {
             existingMaintenance.setScheduledDate(maintenanceDto.getScheduledDate());
             existingMaintenance.setEstimatedEndDate(maintenanceDto.getEstimatedEndDate());
             existingMaintenance.setActualEndDate(maintenanceDto.getActualEndDate());

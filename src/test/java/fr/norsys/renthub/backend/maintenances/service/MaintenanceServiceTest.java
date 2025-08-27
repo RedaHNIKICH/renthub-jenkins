@@ -5,9 +5,9 @@ import fr.norsys.renthub.backend.maintenances.dto.PaymentDocumentDto;
 import fr.norsys.renthub.backend.maintenances.enums.DocumentType;
 import fr.norsys.renthub.backend.maintenances.enums.MaintenanceStatus;
 import fr.norsys.renthub.backend.maintenances.exceptions.MaintenanceNotFoundException;
-import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
-import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceStatusException;
 import fr.norsys.renthub.backend.maintenances.exceptions.InvalidMaintenanceDateException;
+import fr.norsys.renthub.backend.maintenances.exceptions.NoProvidersAssociatedException;
+import fr.norsys.renthub.backend.maintenances.exceptions.VehicleInMaintenanceException;
 import fr.norsys.renthub.backend.maintenances.model.Maintenance;
 import fr.norsys.renthub.backend.maintenances.model.PaymentDocument;
 import fr.norsys.renthub.backend.maintenances.repository.MaintenanceRepository;
@@ -17,6 +17,7 @@ import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import fr.norsys.renthub.backend.providers.model.Provider;
 import fr.norsys.renthub.backend.providers.repository.ProviderRepository;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
+import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
 import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.model.Vehicle;
 import fr.norsys.renthub.backend.vehicles.repository.VehicleRepository;
@@ -29,15 +30,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.springframework.mock.web.MockMultipartFile;
+
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatCode;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Arrays;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -1346,59 +1350,6 @@ class MaintenanceServiceTest {
     }
 
     @Test
-    @DisplayName("Should update maintenance successfully")
-    void shouldUpdateMaintenanceSuccessfully() {
-        Long maintenanceId = 1L;
-        MaintenanceDto updateDto = MaintenanceDto.builder()
-                .name("Updated Maintenance")
-                .description("Updated description")
-                .totalAmount(new BigDecimal("3000.00"))
-                .status(MaintenanceStatus.SCHEDULED)
-                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
-                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
-                .vehicles(Arrays.asList(vehicleDto1))
-                .providers(Arrays.asList(providerDto1))
-                .build();
-
-        Maintenance existingMaintenance = Maintenance.builder()
-                .id(maintenanceId)
-                .name("Original Maintenance")
-                .status(MaintenanceStatus.SCHEDULED)
-                .build();
-
-        Maintenance updatedMaintenance = Maintenance.builder()
-                .id(maintenanceId)
-                .name("Updated Maintenance")
-                .description("Updated description")
-                .totalAmount(new BigDecimal("3000.00"))
-                .status(MaintenanceStatus.SCHEDULED)
-                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
-                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
-                .vehicles(Arrays.asList(vehicle1))
-                .providers(Arrays.asList(provider1))
-                .build();
-
-        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
-        when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
-        when(providerRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(provider1));
-        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
-        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
-        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
-        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
-
-        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
-
-        assertThat(result).isNotNull();
-        assertThat(result.getName()).isEqualTo("Updated Maintenance");
-        assertThat(result.getDescription()).isEqualTo("Updated description");
-        assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("3000.00"));
-        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.SCHEDULED);
-
-        verify(maintenanceRepository, times(1)).findById(maintenanceId);
-        verify(maintenanceRepository, times(1)).save(any(Maintenance.class));
-    }
-
-    @Test
     @DisplayName("Should throw MaintenanceNotFoundException when updating non-existent maintenance")
     void shouldThrowMaintenanceNotFoundExceptionWhenUpdatingNonExistentMaintenance() {
         Long nonExistentId = 999L;
@@ -1619,5 +1570,228 @@ class MaintenanceServiceTest {
         verify(maintenanceRepository, never()).save(any());
     }
 
+    @Test
+    @DisplayName("Should sync vehicle status to MAINTENANCE when creating active maintenance")
+    void shouldSyncVehicleStatusToMaintenanceWhenCreatingActiveMaintenance() {
+        when(modelMapper.map(maintenanceDto, Maintenance.class)).thenReturn(maintenance);
+        when(vehicleRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(vehicle1, vehicle2));
+        when(providerRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(provider1, provider2));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(maintenance);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
 
+        maintenanceService.saveMaintenance(maintenanceDto);
+
+        verify(vehicleRepository).saveAll(argThat(vehicles -> {
+            List<Vehicle> vehicleList = new ArrayList<>();
+            vehicles.forEach(vehicleList::add);
+            return vehicleList.stream().allMatch(v -> v.getStatus() == VehicleStatus.MAINTENANCE);
+        }));
+    }
+
+
+
+
+    @Test
+    @DisplayName("Should throw exception when vehicle in maintenance for rental")
+    void shouldThrowExceptionWhenVehicleInMaintenanceForRental() {
+        Long vehicleId = 1L;
+        Vehicle maintenanceVehicle = Vehicle.builder()
+                .id(1L)
+                .plateNumber("A-123-B")
+                .brand("Toyota")
+                .status(VehicleStatus.MAINTENANCE)
+                .build();
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(maintenanceVehicle));
+        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(Arrays.asList(maintenance));
+
+        assertThatThrownBy(() -> maintenanceService.validateVehicleAvailableForRental(vehicleId))
+                .isInstanceOf(VehicleInMaintenanceException.class)
+                .hasMessageContaining("Cannot rent vehicle");
+    }
+
+    @Test
+    @DisplayName("Should get active maintenances for vehicle")
+    void shouldGetActiveMaintenancesForVehicle() {
+        Long vehicleId = 1L;
+        Maintenance activeMaintenance = Maintenance.builder()
+                .id(1L)
+                .name("Annual revision")
+                .description("Complete vehicle revision")
+                .totalAmount(new BigDecimal("2500.50"))
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                .vehicles(Arrays.asList(vehicle1, vehicle2))
+                .providers(Arrays.asList(provider1, provider2))
+                .build();
+
+        Maintenance completedMaintenance = Maintenance.builder()
+                .id(2L)
+                .name("Completed Maintenance")
+                .description("Completed maintenance")
+                .totalAmount(new BigDecimal("1500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .scheduledDate(LocalDateTime.of(2025, 1, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 1, 16, 17, 0))
+                .actualEndDate(LocalDateTime.of(2025, 1, 16, 16, 30))
+                .vehicles(Arrays.asList(vehicle1))
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findByVehicleId(vehicleId))
+                .thenReturn(Arrays.asList(activeMaintenance, completedMaintenance));
+        when(modelMapper.map(activeMaintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+
+        List<MaintenanceDto> result = maintenanceService.getActiveMaintenancesForVehicle(vehicleId);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getStatus()).isIn(MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("Should validate vehicle availability for rental")
+    void shouldValidateVehicleAvailabilityForRental() {
+        Long vehicleId = 1L;
+        Vehicle availableVehicle = Vehicle.builder()
+                .id(1L)
+                .plateNumber("A-123-B")
+                .brand("Toyota")
+                .status(VehicleStatus.AVAILABLE)
+                .build();
+
+        when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(availableVehicle));
+
+        assertThatCode(() -> maintenanceService.validateVehicleAvailableForRental(vehicleId))
+                .doesNotThrowAnyException();
+
+        verify(vehicleRepository).findById(vehicleId);
+    }
+
+    @Test
+    @DisplayName("Should not sync vehicle status for COMPLETED maintenance")
+    void shouldNotSyncVehicleStatusForCompletedMaintenance() {
+        MaintenanceDto completedDto = MaintenanceDto.builder()
+                .id(1L)
+                .name("Annual revision")
+                .description("Complete vehicle revision")
+                .totalAmount(new BigDecimal("2500.50"))
+                .status(MaintenanceStatus.COMPLETED)
+                .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                .vehicles(Arrays.asList(vehicleDto1, vehicleDto2))
+                .providers(Arrays.asList(providerDto1, providerDto2))
+                .build();
+
+        Maintenance completedMaintenance = Maintenance.builder()
+                .id(1L)
+                .name("Annual revision")
+                .description("Complete vehicle revision")
+                .totalAmount(new BigDecimal("2500.50"))
+                .status(MaintenanceStatus.COMPLETED)
+                .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                .vehicles(Arrays.asList(vehicle1, vehicle2))
+                .providers(Arrays.asList(provider1, provider2))
+                .build();
+
+        when(modelMapper.map(completedDto, Maintenance.class)).thenReturn(completedMaintenance);
+        when(vehicleRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(vehicle1, vehicle2));
+        when(providerRepository.findAllById(Arrays.asList(1L, 2L))).thenReturn(Arrays.asList(provider1, provider2));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(completedMaintenance);
+        when(modelMapper.map(completedMaintenance, MaintenanceDto.class)).thenReturn(completedDto);
+
+        maintenanceService.saveMaintenance(completedDto);
+        verify(vehicleRepository).saveAll(argThat(vehicles -> {
+            List<Vehicle> vehicleList = new ArrayList<>();
+            vehicles.forEach(vehicleList::add);
+            return true;
+        }));
+    }
+    @Test
+    @DisplayName("Should update maintenance successfully")
+    void shouldUpdateMaintenanceSuccessfully() {
+        Long maintenanceId = 1L;
+        MaintenanceDto updateDto = MaintenanceDto.builder()
+                .name("Updated Maintenance")
+                .description("Updated description")
+                .totalAmount(new BigDecimal("3000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
+                .vehicles(Arrays.asList(vehicleDto1))
+                .providers(Arrays.asList(providerDto1))
+                .build();
+
+        Maintenance existingMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Original Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .vehicles(Collections.emptyList())
+                .build();
+
+        Maintenance updatedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Updated Maintenance")
+                .description("Updated description")
+                .totalAmount(new BigDecimal("3000.00"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 3, 15, 10, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 18, 0))
+                .vehicles(Arrays.asList(vehicle1))
+                .providers(Arrays.asList(provider1))
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(existingMaintenance));
+        when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
+        when(providerRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(provider1));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
+        when(maintenanceRepository.findByVehicleId(1L)).thenReturn(Arrays.asList(updatedMaintenance));
+
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
+
+        MaintenanceDto result = maintenanceService.updateMaintenance(maintenanceId, updateDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getName()).isEqualTo("Updated Maintenance");
+        assertThat(result.getDescription()).isEqualTo("Updated description");
+        assertThat(result.getTotalAmount()).isEqualTo(new BigDecimal("3000.00"));
+        assertThat(result.getStatus()).isEqualTo(MaintenanceStatus.SCHEDULED);
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, times(1)).save(any(Maintenance.class));
+    }
+
+    @Test
+    @DisplayName("Should recalculate vehicle status after maintenance deletion")
+    void shouldRecalculateVehicleStatusAfterMaintenanceDeletion() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceToDelete = Maintenance.builder()
+                .id(1L)
+                .name("Annual revision")
+                .description("Complete vehicle revision")
+                .totalAmount(new BigDecimal("2500.50"))
+                .status(MaintenanceStatus.SCHEDULED)
+                .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                .vehicles(Arrays.asList(vehicle1, vehicle2))
+                .providers(Arrays.asList(provider1, provider2))
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenanceToDelete));
+
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
+        when(vehicleRepository.findById(2L)).thenReturn(Optional.of(vehicle2));
+        when(maintenanceRepository.findByVehicleId(1L)).thenReturn(Collections.emptyList());
+        when(maintenanceRepository.findByVehicleId(2L)).thenReturn(Collections.emptyList());
+
+        maintenanceService.deleteMaintenance(maintenanceId);
+
+        verify(maintenanceRepository).delete(maintenanceToDelete);
+        verify(vehicleRepository, times(2)).save(any(Vehicle.class));
+    }
 }

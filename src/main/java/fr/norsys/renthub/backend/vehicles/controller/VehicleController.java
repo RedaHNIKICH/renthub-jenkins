@@ -1,15 +1,31 @@
 package fr.norsys.renthub.backend.vehicles.controller;
 
+import fr.norsys.renthub.backend.maintenances.dto.MaintenanceDto;
+import fr.norsys.renthub.backend.maintenances.exceptions.VehicleInMaintenanceException;
+import fr.norsys.renthub.backend.maintenances.service.MaintenanceService;
 import fr.norsys.renthub.backend.rentals.exceptions.VehicleNotAvailableException;
+import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import fr.norsys.renthub.backend.vehicles.dto.FleetStatisticsDto;
 import fr.norsys.renthub.backend.vehicles.dto.VehicleDto;
 import fr.norsys.renthub.backend.vehicles.enums.VehicleStatus;
+import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
 import fr.norsys.renthub.backend.vehicles.service.VehicleService;
-import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,24 +38,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
-import org.apache.poi.ss.usermodel.BorderStyle;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import org.apache.poi.ss.usermodel.FillPatternType;
-import org.apache.poi.ss.usermodel.IndexedColors;
-import fr.norsys.renthub.backend.vehicles.exceptions.VehicleNotFoundException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/v1/api/vehicle")
@@ -48,6 +52,8 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
     private final VehicleRentalSyncService vehicleRentalSyncService;
+    private final MaintenanceService maintenanceService;
+
     @PostMapping("/save")
     public ResponseEntity<VehicleDto> saveVehicle(@RequestBody VehicleDto vehicleDto) {
         VehicleDto savedVehicle = vehicleService.saveVehicle(vehicleDto);
@@ -420,6 +426,77 @@ public class VehicleController {
             response.put("success", false);
             response.put("message", "Error synchronizing vehicle statuses: " + e.getMessage());
             response.put("timestamp", System.currentTimeMillis());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @GetMapping("/{vehicleId}/validate-for-rental")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> validateVehicleForRental(@PathVariable Long vehicleId) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            maintenanceService.validateVehicleAvailableForRental(vehicleId);
+
+            response.put("available", true);
+            response.put("message", "Vehicle is available for rental");
+            response.put("blocked_by_maintenance", false);
+
+            return ResponseEntity.ok(response);
+
+        } catch (VehicleInMaintenanceException e) {
+            List<MaintenanceDto> activeMaintenances = maintenanceService.getActiveMaintenancesForVehicle(vehicleId);
+
+            response.put("available", false);
+            response.put("message", e.getMessage());
+            response.put("blocked_by_maintenance", true);
+            response.put("active_maintenances", activeMaintenances);
+            response.put("maintenance_count", activeMaintenances.size());
+
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+
+        } catch (VehicleNotFoundException e) {
+            response.put("available", false);
+            response.put("message", "Vehicle not found");
+            response.put("blocked_by_maintenance", false);
+
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+
+        } catch (Exception e) {
+            response.put("available", false);
+            response.put("message", "Error validating vehicle: " + e.getMessage());
+            response.put("blocked_by_maintenance", false);
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @PostMapping("/{vehicleId}/sync-maintenance-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> syncVehicleMaintenanceStatus(@PathVariable Long vehicleId) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            VehicleDto vehicleBefore = vehicleService.getVehicleById(vehicleId);
+
+            vehicleService.recalculateVehicleStatus(vehicleId);
+
+            VehicleDto vehicleAfter = vehicleService.getVehicleById(vehicleId);
+
+            response.put("success", true);
+            response.put("vehicle_id", vehicleId);
+            response.put("status_before", vehicleBefore.getStatus());
+            response.put("status_after", vehicleAfter.getStatus());
+            response.put("status_changed", !vehicleBefore.getStatus().equals(vehicleAfter.getStatus()));
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Error synchronizing vehicle status: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
