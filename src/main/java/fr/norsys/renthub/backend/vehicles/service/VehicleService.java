@@ -247,6 +247,11 @@ public class VehicleService {
     public Long getFleetVehicleCount() {
         return vehicleRepository.countByIsArchivedFalse();
     }
+
+    public Long getTotalVehiclesCount() {
+        return vehicleRepository.count();
+    }
+
     public Long getVehicleCountByStatus(VehicleStatus status) {
         return vehicleRepository.countByStatusAndIsArchivedFalse(status);
     }

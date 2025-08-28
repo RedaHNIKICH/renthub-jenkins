@@ -385,6 +385,13 @@ public class VehicleController {
         return ResponseEntity.ok(count);
     }
 
+    @GetMapping("/total")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Long> getTotalVehiclesCount() {
+        Long count = vehicleService.getTotalVehiclesCount();
+        return ResponseEntity.ok(count);
+    }
+
     @GetMapping("/fleet/count/status/{status}")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Long> getVehicleCountByStatus(@PathVariable VehicleStatus status) {
