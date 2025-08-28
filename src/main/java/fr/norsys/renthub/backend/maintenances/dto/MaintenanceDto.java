@@ -31,4 +31,5 @@ public class MaintenanceDto {
     private List<VehicleDto> vehicles;
     private List<ProviderDto> providers;
     private List<PaymentDocumentDto> paymentDocuments;
+    private Boolean isArchived;
 }

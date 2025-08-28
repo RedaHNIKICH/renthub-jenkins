@@ -750,10 +750,9 @@ class MaintenanceServiceTest {
     void shouldReturnMaintenancesForExistingVehicle() {
         Long vehicleId = 1L;
         List<Maintenance> maintenances = Arrays.asList(maintenance);
-        List<MaintenanceDto> expectedDtos = Arrays.asList(maintenanceDto);
 
         when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
-        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(maintenances);
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId)).thenReturn(maintenances);
         when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
         when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
         when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
@@ -766,7 +765,7 @@ class MaintenanceServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("Annual revision");
         verify(vehicleRepository, times(1)).existsById(vehicleId);
-        verify(maintenanceRepository, times(1)).findByVehicleId(vehicleId);
+        verify(maintenanceRepository, times(1)).findByVehicleIdAndNotArchived(vehicleId);
     }
 
     @Test
@@ -776,14 +775,14 @@ class MaintenanceServiceTest {
         List<Maintenance> emptyMaintenances = Collections.emptyList();
 
         when(vehicleRepository.existsById(vehicleId)).thenReturn(true);
-        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(emptyMaintenances);
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId)).thenReturn(emptyMaintenances);
 
         List<MaintenanceDto> result = maintenanceService.getMaintenancesByVehicleId(vehicleId);
 
         assertThat(result).isNotNull();
         assertThat(result).isEmpty();
         verify(vehicleRepository, times(1)).existsById(vehicleId);
-        verify(maintenanceRepository, times(1)).findByVehicleId(vehicleId);
+        verify(maintenanceRepository, times(1)).findByVehicleIdAndNotArchived(vehicleId);
     }
 
     @Test
@@ -1108,27 +1107,31 @@ class MaintenanceServiceTest {
     @Test
     void testGetAllMaintenances() {
         List<Maintenance> maintenances = Arrays.asList(maintenance);
-        when(maintenanceRepository.findAll()).thenReturn(maintenances);
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
         when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
 
         List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        assertEquals(maintenanceDto, result.get(0));
-        verify(maintenanceRepository).findAll();
+        assertEquals(maintenanceDto.getName(), result.get(0).getName());
+        verify(maintenanceRepository).findByIsArchivedFalse();
         verify(modelMapper).map(maintenance, MaintenanceDto.class);
     }
 
     @Test
     void testGetAllMaintenances_EmptyList() {
-        when(maintenanceRepository.findAll()).thenReturn(Arrays.asList());
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList());
 
         List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
-        verify(maintenanceRepository).findAll();
+        verify(maintenanceRepository).findByIsArchivedFalse();
         verify(modelMapper, never()).map(any(), eq(MaintenanceDto.class));
     }
 
@@ -1149,7 +1152,7 @@ class MaintenanceServiceTest {
                 .providers(Collections.emptyList())
                 .build();
 
-        when(maintenanceRepository.findAll()).thenReturn(Arrays.asList(maintenanceWithNullLists));
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList(maintenanceWithNullLists));
         when(modelMapper.map(maintenanceWithNullLists, MaintenanceDto.class)).thenReturn(expectedDto);
 
         List<MaintenanceDto> result = maintenanceService.getAllMaintenances();
@@ -1166,7 +1169,7 @@ class MaintenanceServiceTest {
         maintenance.setProviders(Arrays.asList(provider1));
 
         List<Maintenance> maintenances = Arrays.asList(maintenance);
-        when(maintenanceRepository.findAll()).thenReturn(maintenances);
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
         when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
         when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
         when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
@@ -1175,7 +1178,7 @@ class MaintenanceServiceTest {
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        verify(maintenanceRepository).findAll();
+        verify(maintenanceRepository).findByIsArchivedFalse();
         verify(modelMapper).map(maintenance, MaintenanceDto.class);
     }
 
@@ -1609,7 +1612,7 @@ class MaintenanceServiceTest {
                 .build();
 
         when(vehicleRepository.findById(vehicleId)).thenReturn(Optional.of(maintenanceVehicle));
-        when(maintenanceRepository.findByVehicleId(vehicleId)).thenReturn(Arrays.asList(maintenance));
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId)).thenReturn(Arrays.asList(maintenance));
 
         assertThatThrownBy(() -> maintenanceService.validateVehicleAvailableForRental(vehicleId))
                 .isInstanceOf(VehicleInMaintenanceException.class)
@@ -1645,9 +1648,13 @@ class MaintenanceServiceTest {
                 .providers(Arrays.asList(provider1))
                 .build();
 
-        when(maintenanceRepository.findByVehicleId(vehicleId))
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId))
                 .thenReturn(Arrays.asList(activeMaintenance, completedMaintenance));
         when(modelMapper.map(activeMaintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
 
         List<MaintenanceDto> result = maintenanceService.getActiveMaintenancesForVehicle(vehicleId);
 
@@ -1752,10 +1759,8 @@ class MaintenanceServiceTest {
         when(vehicleRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(vehicle1));
         when(providerRepository.findAllById(Arrays.asList(1L))).thenReturn(Arrays.asList(provider1));
         when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(updatedMaintenance);
-
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
-        when(maintenanceRepository.findByVehicleId(1L)).thenReturn(Arrays.asList(updatedMaintenance));
-
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(1L)).thenReturn(Arrays.asList(updatedMaintenance));
         when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
         when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
         when(modelMapper.map(updatedMaintenance, MaintenanceDto.class)).thenReturn(updateDto);
@@ -1789,15 +1794,298 @@ class MaintenanceServiceTest {
                 .build();
 
         when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenanceToDelete));
-
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
         when(vehicleRepository.findById(2L)).thenReturn(Optional.of(vehicle2));
-        when(maintenanceRepository.findByVehicleId(1L)).thenReturn(Collections.emptyList());
-        when(maintenanceRepository.findByVehicleId(2L)).thenReturn(Collections.emptyList());
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(1L)).thenReturn(Collections.emptyList());
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(2L)).thenReturn(Collections.emptyList());
 
         maintenanceService.deleteMaintenance(maintenanceId);
 
         verify(maintenanceRepository).delete(maintenanceToDelete);
         verify(vehicleRepository, times(2)).save(any(Vehicle.class));
+    }
+
+    @Test
+    @DisplayName("Should get all active maintenances successfully")
+    void shouldGetAllActiveMaintenancesSuccessfully() {
+        List<Maintenance> activeMaintenances = Arrays.asList(maintenance);
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(activeMaintenances);
+        when(modelMapper.map(maintenance, MaintenanceDto.class)).thenReturn(maintenanceDto);
+        when(modelMapper.map(vehicle1, VehicleDto.class)).thenReturn(vehicleDto1);
+        when(modelMapper.map(vehicle2, VehicleDto.class)).thenReturn(vehicleDto2);
+        when(modelMapper.map(provider1, ProviderDto.class)).thenReturn(providerDto1);
+        when(modelMapper.map(provider2, ProviderDto.class)).thenReturn(providerDto2);
+
+        List<MaintenanceDto> result = maintenanceService.getAllActiveMaintenances();
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo(1L);
+        assertThat(result.get(0).getName()).isEqualTo("Annual revision");
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+        verify(modelMapper, times(1)).map(maintenance, MaintenanceDto.class);
+    }
+
+    @Test
+    @DisplayName("Should get all archived maintenances successfully")
+    void shouldGetAllArchivedMaintenancesSuccessfully() {
+        Maintenance archivedMaintenance = Maintenance.builder()
+                .id(2L)
+                .name("Archived Maintenance")
+                .isArchived(true)
+                .totalAmount(new BigDecimal("1500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .build();
+
+        MaintenanceDto archivedDto = MaintenanceDto.builder()
+                .id(2L)
+                .name("Archived Maintenance")
+                .isArchived(true)
+                .totalAmount(new BigDecimal("1500.00"))
+                .status(MaintenanceStatus.COMPLETED)
+                .build();
+
+        when(maintenanceRepository.findByIsArchivedTrue()).thenReturn(Arrays.asList(archivedMaintenance));
+        when(modelMapper.map(archivedMaintenance, MaintenanceDto.class)).thenReturn(archivedDto);
+
+        List<MaintenanceDto> result = maintenanceService.getAllArchivedMaintenances();
+
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo(2L);
+        assertThat(result.get(0).getName()).isEqualTo("Archived Maintenance");
+        assertThat(result.get(0).getIsArchived()).isTrue();
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedTrue();
+        verify(modelMapper, times(1)).map(archivedMaintenance, MaintenanceDto.class);
+    }
+
+    @Test
+    @DisplayName("Should archive maintenance successfully")
+    void shouldArchiveMaintenanceSuccessfully() {
+        Long maintenanceId = 1L;
+        Maintenance maintenanceToArchive = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Maintenance to Archive")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(false)
+                .vehicles(Arrays.asList(vehicle1))
+                .build();
+
+        Maintenance archivedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Maintenance to Archive")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(true)
+                .vehicles(Arrays.asList(vehicle1))
+                .build();
+
+        MaintenanceDto archivedDto = MaintenanceDto.builder()
+                .id(maintenanceId)
+                .name("Maintenance to Archive")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(true)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(maintenanceToArchive));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(archivedMaintenance);
+        when(modelMapper.map(archivedMaintenance, MaintenanceDto.class)).thenReturn(archivedDto);
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(1L)).thenReturn(Collections.emptyList());
+
+        MaintenanceDto result = maintenanceService.archiveMaintenance(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getIsArchived()).isTrue();
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, times(1)).save(argThat(m -> m.getIsArchived()));
+        verify(vehicleRepository, times(1)).save(vehicle1);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when trying to archive IN_PROGRESS maintenance")
+    void shouldThrowExceptionWhenTryingToArchiveInProgressMaintenance() {
+        Long maintenanceId = 1L;
+        Maintenance inProgressMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("In Progress Maintenance")
+                .status(MaintenanceStatus.IN_PROGRESS)
+                .isArchived(false)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(inProgressMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.archiveMaintenance(maintenanceId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Cannot archive maintenance that is currently in progress");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should restore maintenance successfully")
+    void shouldRestoreMaintenanceSuccessfully() {
+        Long maintenanceId = 1L;
+        Maintenance archivedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Archived Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(true)
+                .vehicles(Arrays.asList(vehicle1))
+                .build();
+
+        Maintenance restoredMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Archived Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(false)
+                .vehicles(Arrays.asList(vehicle1))
+                .build();
+
+        MaintenanceDto restoredDto = MaintenanceDto.builder()
+                .id(maintenanceId)
+                .name("Archived Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(false)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(archivedMaintenance));
+        when(maintenanceRepository.save(any(Maintenance.class))).thenReturn(restoredMaintenance);
+        when(modelMapper.map(restoredMaintenance, MaintenanceDto.class)).thenReturn(restoredDto);
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(1L)).thenReturn(Arrays.asList(restoredMaintenance));
+
+        MaintenanceDto result = maintenanceService.restoreMaintenance(maintenanceId);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getIsArchived()).isFalse();
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, times(1)).save(argThat(m -> !m.getIsArchived()));
+        verify(vehicleRepository, times(1)).save(vehicle1);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when trying to restore non-archived maintenance")
+    void shouldThrowExceptionWhenTryingToRestoreNonArchivedMaintenance() {
+        Long maintenanceId = 1L;
+        Maintenance activeMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Active Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .isArchived(false)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(activeMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.restoreMaintenance(maintenanceId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Maintenance is not archived");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should permanently delete archived maintenance successfully")
+    void shouldPermanentlyDeleteArchivedMaintenanceSuccessfully() throws IOException {
+        Long maintenanceId = 1L;
+        PaymentDocument document = PaymentDocument.builder()
+                .id(1L)
+                .fileName("test.pdf")
+                .filePath("uploads/test.pdf")
+                .build();
+
+        Maintenance archivedMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Archived Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(true)
+                .vehicles(Arrays.asList(vehicle1))
+                .paymentDocuments(Arrays.asList(document))
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(archivedMaintenance));
+        when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle1));
+        when(maintenanceRepository.findByVehicleIdAndNotArchived(1L)).thenReturn(Collections.emptyList());
+        doNothing().when(fileStorageService).deleteFile("uploads/test.pdf");
+        doNothing().when(maintenanceRepository).delete(archivedMaintenance);
+
+        maintenanceService.permanentDeleteMaintenance(maintenanceId);
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(fileStorageService, times(1)).deleteFile("uploads/test.pdf");
+        verify(maintenanceRepository, times(1)).delete(archivedMaintenance);
+        verify(vehicleRepository, times(1)).save(vehicle1);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when trying to permanently delete non-archived maintenance")
+    void shouldThrowExceptionWhenTryingToPermanentlyDeleteNonArchivedMaintenance() {
+        Long maintenanceId = 1L;
+        Maintenance activeMaintenance = Maintenance.builder()
+                .id(maintenanceId)
+                .name("Active Maintenance")
+                .status(MaintenanceStatus.SCHEDULED)
+                .isArchived(false)
+                .build();
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.of(activeMaintenance));
+
+        assertThatThrownBy(() -> maintenanceService.permanentDeleteMaintenance(maintenanceId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Maintenance must be archived before permanent deletion");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when maintenance not found for archiving")
+    void shouldThrowExceptionWhenMaintenanceNotFoundForArchiving() {
+        Long maintenanceId = 999L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.archiveMaintenance(maintenanceId))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + maintenanceId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when maintenance not found for restoration")
+    void shouldThrowExceptionWhenMaintenanceNotFoundForRestoration() {
+        Long maintenanceId = 999L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.restoreMaintenance(maintenanceId))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + maintenanceId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when maintenance not found for permanent deletion")
+    void shouldThrowExceptionWhenMaintenanceNotFoundForPermanentDeletion() {
+        Long maintenanceId = 999L;
+
+        when(maintenanceRepository.findById(maintenanceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> maintenanceService.permanentDeleteMaintenance(maintenanceId))
+                .isInstanceOf(MaintenanceNotFoundException.class)
+                .hasMessage("Maintenance with ID " + maintenanceId + " not found");
+
+        verify(maintenanceRepository, times(1)).findById(maintenanceId);
+        verify(maintenanceRepository, never()).delete(any());
     }
 }

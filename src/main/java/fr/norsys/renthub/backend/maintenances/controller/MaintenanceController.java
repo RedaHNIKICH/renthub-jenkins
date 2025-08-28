@@ -278,4 +278,55 @@ public class MaintenanceController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+
+    @GetMapping("/active")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<List<MaintenanceDto>> getAllActiveMaintenances() {
+        List<MaintenanceDto> activeMaintenances = maintenanceService.getAllActiveMaintenances();
+        return ResponseEntity.ok(activeMaintenances);
+    }
+
+    @GetMapping("/archived")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<List<MaintenanceDto>> getAllArchivedMaintenances() {
+        List<MaintenanceDto> archivedMaintenances = maintenanceService.getAllArchivedMaintenances();
+        return ResponseEntity.ok(archivedMaintenances);
+    }
+
+    @PutMapping("/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MaintenanceDto> archiveMaintenance(@PathVariable Long id) {
+        MaintenanceDto archivedMaintenance = maintenanceService.archiveMaintenance(id);
+        return ResponseEntity.ok(archivedMaintenance);
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MaintenanceDto> restoreMaintenance(@PathVariable Long id) {
+        MaintenanceDto restoredMaintenance = maintenanceService.restoreMaintenance(id);
+        return ResponseEntity.ok(restoredMaintenance);
+    }
+
+    @DeleteMapping("/{id}/permanent")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> permanentDeleteMaintenance(@PathVariable Long id) {
+        try {
+            maintenanceService.permanentDeleteMaintenance(id);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Maintenance permanently deleted");
+            response.put("maintenanceId", id);
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "Error during permanent deletion: " + e.getMessage());
+            response.put("timestamp", System.currentTimeMillis());
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 }

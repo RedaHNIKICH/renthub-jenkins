@@ -26,4 +26,10 @@ public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> 
     List<Maintenance> findUpcomingMaintenances(@Param("startDate") LocalDateTime startDate,
                                               @Param("endDate") LocalDateTime endDate,
                                               @Param("status") MaintenanceStatus status);
+    List<Maintenance> findByIsArchivedFalse();
+
+    List<Maintenance> findByIsArchivedTrue();
+
+    @Query("SELECT m FROM Maintenance m JOIN m.vehicles v WHERE v.id = :vehicleId AND m.isArchived = false")
+    List<Maintenance> findByVehicleIdAndNotArchived(@Param("vehicleId") Long vehicleId);
 }

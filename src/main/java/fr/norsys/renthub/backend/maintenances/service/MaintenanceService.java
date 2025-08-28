@@ -312,7 +312,7 @@ public class MaintenanceService {
     }
 
     public List<MaintenanceDto> getActiveMaintenancesForVehicle(Long vehicleId) {
-        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId);
 
         return maintenances.stream()
                 .filter(maintenance ->
@@ -323,7 +323,7 @@ public class MaintenanceService {
     }
 
     private List<Maintenance> getActiveMaintenancesForVehicleEntity(Long vehicleId) {
-        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId);
 
         return maintenances.stream()
                 .filter(maintenance ->
@@ -429,7 +429,7 @@ public class MaintenanceService {
             throw new VehicleNotFoundException("Vehicle with id " + vehicleId + " not found");
         }
 
-        List<Maintenance> maintenances = maintenanceRepository.findByVehicleId(vehicleId);
+        List<Maintenance> maintenances = maintenanceRepository.findByVehicleIdAndNotArchived(vehicleId);
         return maintenances.stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
@@ -437,7 +437,7 @@ public class MaintenanceService {
 
     @Transactional(readOnly = true)
     public List<MaintenanceDto> getAllMaintenances() {
-        List<Maintenance> maintenances = maintenanceRepository.findAll();
+        List<Maintenance> maintenances = maintenanceRepository.findByIsArchivedFalse();
         return maintenances.stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
@@ -564,6 +564,89 @@ public class MaintenanceService {
             paymentDocumentRepository.delete(document);
         } catch (IOException e) {
             throw new RuntimeException("Error during file deletion: " + e.getMessage());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceDto> getAllActiveMaintenances() {
+        List<Maintenance> maintenances = maintenanceRepository.findByIsArchivedFalse();
+        return maintenances.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceDto> getAllArchivedMaintenances() {
+        List<Maintenance> maintenances = maintenanceRepository.findByIsArchivedTrue();
+        return maintenances.stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    public MaintenanceDto archiveMaintenance(Long id) {
+        Maintenance maintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+
+        if (maintenance.getStatus() == MaintenanceStatus.IN_PROGRESS) {
+            throw new IllegalStateException("Cannot archive maintenance that is currently in progress");
+        }
+
+        maintenance.setIsArchived(true);
+        List<Vehicle> associatedVehicles = new ArrayList<>(maintenance.getVehicles());
+
+        Maintenance archivedMaintenance = maintenanceRepository.save(maintenance);
+
+        for (Vehicle vehicle : associatedVehicles) {
+            recalculateVehicleStatus(vehicle.getId());
+        }
+
+        return convertToDto(archivedMaintenance);
+    }
+
+    public MaintenanceDto restoreMaintenance(Long id) {
+        Maintenance maintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+
+        if (!maintenance.getIsArchived()) {
+            throw new IllegalStateException("Maintenance is not archived");
+        }
+
+        maintenance.setIsArchived(false);
+        List<Vehicle> associatedVehicles = new ArrayList<>(maintenance.getVehicles());
+
+        Maintenance restoredMaintenance = maintenanceRepository.save(maintenance);
+
+        for (Vehicle vehicle : associatedVehicles) {
+            recalculateVehicleStatus(vehicle.getId());
+        }
+
+        return convertToDto(restoredMaintenance);
+    }
+
+    public void permanentDeleteMaintenance(Long id) {
+        Maintenance maintenance = maintenanceRepository.findById(id)
+                .orElseThrow(() -> new MaintenanceNotFoundException("Maintenance with ID " + id + " not found"));
+
+        if (!maintenance.getIsArchived()) {
+            throw new IllegalStateException("Maintenance must be archived before permanent deletion");
+        }
+
+        List<Vehicle> associatedVehicles = new ArrayList<>(maintenance.getVehicles());
+
+        if (maintenance.getPaymentDocuments() != null && !maintenance.getPaymentDocuments().isEmpty()) {
+            for (PaymentDocument document : maintenance.getPaymentDocuments()) {
+                try {
+                    fileStorageService.deleteFile(document.getFilePath());
+                } catch (IOException e) {
+                    throw new RuntimeException("Error deleting file: " + document.getFileName());
+                }
+            }
+        }
+
+        maintenanceRepository.delete(maintenance);
+
+        for (Vehicle vehicle : associatedVehicles) {
+            recalculateVehicleStatus(vehicle.getId());
         }
     }
 }
