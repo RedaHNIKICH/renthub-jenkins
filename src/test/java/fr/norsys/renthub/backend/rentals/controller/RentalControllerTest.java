@@ -1052,4 +1052,16 @@ class RentalControllerTest {
         assertEquals("Test exception", responseBody.get("message"));
         verify(rentalService).checkRentalOverlap(rentalDto);
     }
+
+    @Test
+    void getActiveRentalsCount_shouldReturnCount() {
+        when(rentalService.getActiveRentalsCount()).thenReturn(3L);
+
+        ResponseEntity<Long> response = rentalController.getActiveRentalsCount();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(3L, response.getBody());
+        verify(rentalService).getActiveRentalsCount();
+    }
 }

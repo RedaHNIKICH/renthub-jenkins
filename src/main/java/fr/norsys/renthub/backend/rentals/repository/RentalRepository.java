@@ -76,4 +76,9 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
             @Param("endDate") LocalDateTime endDate,
             @Param("excludeRentalId") Long excludeRentalId
     );
+    @Query("SELECT COUNT(r) FROM Rental r WHERE r.isArchived = false " +
+            "AND (r.rentalStatus = 'CONFIRMED' OR r.rentalStatus = 'IN_PROGRESS') " +
+            "AND r.endDate >= :currentDate")
+    Long countActiveRentals(@Param("currentDate") LocalDateTime currentDate);
+
 }
