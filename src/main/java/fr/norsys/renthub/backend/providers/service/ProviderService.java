@@ -13,6 +13,13 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 @Service
 @RequiredArgsConstructor
@@ -126,5 +133,44 @@ public class ProviderService {
         provider.setIsArchived(false);
         Provider savedProvider = providerRepository.save(provider);
         return modelMapper.map(savedProvider, ProviderDto.class);
+    }
+
+    public byte[] exportProvidersToExcel() throws IOException {
+        List<ProviderDto> providers = getAllProvidersWithArchived();
+        
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Providers");
+            
+            Row headerRow = sheet.createRow(0);
+            String[] headers = {"ID", "Name", "Email", "Phone", "Address", "Status", "Created At", "Updated At"};
+            
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+            }
+            
+            int rowNum = 1;
+            for (ProviderDto provider : providers) {
+                Row row = sheet.createRow(rowNum++);
+                
+                row.createCell(0).setCellValue(provider.getId() != null ? provider.getId() : 0L);
+                row.createCell(1).setCellValue(provider.getName() != null ? provider.getName() : "");
+                row.createCell(2).setCellValue(provider.getEmail() != null ? provider.getEmail() : "");
+                row.createCell(3).setCellValue(provider.getPhone() != null ? provider.getPhone() : "");
+                row.createCell(4).setCellValue(provider.getAddress() != null ? provider.getAddress() : "");
+                row.createCell(5).setCellValue(provider.getIsArchived() != null && provider.getIsArchived() ? "Archived" : "Active");
+                row.createCell(6).setCellValue(provider.getCreatedAt() != null ? provider.getCreatedAt().toString() : "");
+                row.createCell(7).setCellValue(provider.getUpdatedAt() != null ? provider.getUpdatedAt().toString() : "");
+            }
+            
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            
+            try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+                workbook.write(outputStream);
+                return outputStream.toByteArray();
+            }
+        }
     }
 }

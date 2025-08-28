@@ -33,6 +33,7 @@ import java.util.List;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Provider Controller Tests")
@@ -305,5 +306,31 @@ class ProviderControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(providerService, times(1)).restoreProvider(999L);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void exportProvidersToExcel_shouldReturnExcelFile() throws Exception {
+        byte[] excelBytes = "test excel content".getBytes();
+        when(providerService.exportProvidersToExcel()).thenReturn(excelBytes);
+
+        mockMvc.perform(get("/v1/api/provider/export/excel"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=providers.xlsx"));
+
+        verify(providerService, times(1)).exportProvidersToExcel();
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void exportProvidersToExcel_shouldAllowUserAccess() throws Exception {
+        byte[] excelBytes = "test excel content".getBytes();
+        when(providerService.exportProvidersToExcel()).thenReturn(excelBytes);
+
+        mockMvc.perform(get("/v1/api/provider/export/excel"))
+                .andExpect(status().isOk());
+
+        verify(providerService, times(1)).exportProvidersToExcel();
     }
 }
