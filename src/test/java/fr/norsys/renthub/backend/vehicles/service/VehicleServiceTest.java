@@ -940,6 +940,17 @@ class VehicleServiceTest {
     }
 
     @Test
+    void should_return_total_vehicles_count() {
+        Long expectedCount = 8L;
+        when(vehicleRepository.count()).thenReturn(expectedCount);
+
+        Long actualCount = vehicleService.getTotalVehiclesCount();
+
+        assertEquals(expectedCount, actualCount);
+        verify(vehicleRepository).count();
+    }
+
+    @Test
     void should_return_vehicle_count_by_status() {
         VehicleStatus status = VehicleStatus.AVAILABLE;
         Long expectedCount = 3L;

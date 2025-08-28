@@ -678,6 +678,21 @@ class VehicleControllerTest {
     }
 
     @Test
+    void should_return_total_vehicles_count() throws Exception {
+        Long expectedCount = 8L;
+        when(vehicleService.getTotalVehiclesCount()).thenReturn(expectedCount);
+
+        mockMvc.perform(get("/v1/api/vehicle/total")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("8"));
+
+        verify(vehicleService).getTotalVehiclesCount();
+    }
+
+    @Test
     void should_return_vehicle_count_by_status() throws Exception {
         VehicleStatus status = VehicleStatus.AVAILABLE;
         Long expectedCount = 3L;
