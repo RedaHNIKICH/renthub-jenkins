@@ -81,6 +81,9 @@ class RentalServiceTest {
     @Mock
     private VehicleRentalSyncService vehicleRentalSyncService;
 
+    @Mock
+    private ExcelExportService excelExportService;
+
     @InjectMocks
     private RentalService rentalService;
 
@@ -1086,5 +1089,19 @@ class RentalServiceTest {
 
         assertEquals(3L, result);
         verify(rentalRepository).countActiveRentals(now);
+    }
+
+    @Test
+    void exportRentalsToExcel_shouldReturnExcelBytes() {
+        List<RentalDto> rentals = Arrays.asList(rentalDto);
+        byte[] mockExcelBytes = "mock excel content".getBytes();
+        when(rentalRepository.findByIsArchivedFalse()).thenReturn(Arrays.asList(rental));
+        when(excelExportService.exportRentalsToExcel(any())).thenReturn(mockExcelBytes);
+
+        byte[] result = rentalService.exportRentalsToExcel();
+
+        assertNotNull(result);
+        assertEquals(mockExcelBytes, result);
+        verify(excelExportService).exportRentalsToExcel(any());
     }
 }
