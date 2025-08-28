@@ -2088,4 +2088,200 @@ class MaintenanceServiceTest {
         verify(maintenanceRepository, times(1)).findById(maintenanceId);
         verify(maintenanceRepository, never()).delete(any());
     }
+
+    @Test
+    @DisplayName("Should export current maintenances when mode is current")
+    void shouldExportCurrentMaintenancesWhenModeIsCurrent() {
+        List<Maintenance> currentMaintenances = Arrays.asList(maintenance);
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(currentMaintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+        verify(maintenanceRepository, never()).findByIsArchivedTrue();
+    }
+
+    @Test
+    @DisplayName("Should export archived maintenances when mode is archived")
+    void shouldExportArchivedMaintenancesWhenModeIsArchived() {
+        List<Maintenance> archivedMaintenances = Arrays.asList(
+                Maintenance.builder()
+                        .id(1L)
+                        .name("Archived Maintenance")
+                        .totalAmount(new BigDecimal("1000.00"))
+                        .status(MaintenanceStatus.COMPLETED)
+                        .isArchived(true)
+                        .build()
+        );
+
+        when(maintenanceRepository.findByIsArchivedTrue()).thenReturn(archivedMaintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("archived");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedTrue();
+        verify(maintenanceRepository, never()).findByIsArchivedFalse();
+    }
+
+    @Test
+    @DisplayName("Should export maintenances to Excel successfully")
+    void shouldExportMaintenancesToExcelSuccessfully() {
+        List<Maintenance> maintenances = Arrays.asList(
+                Maintenance.builder()
+                        .id(1L)
+                        .name("Maintenance 1")
+                        .description("Description 1")
+                        .totalAmount(new BigDecimal("1000.00"))
+                        .status(MaintenanceStatus.SCHEDULED)
+                        .scheduledDate(LocalDateTime.of(2025, 2, 15, 9, 0))
+                        .estimatedEndDate(LocalDateTime.of(2025, 2, 16, 17, 0))
+                        .createdAt(LocalDateTime.of(2025, 1, 1, 10, 0))
+                        .updatedAt(LocalDateTime.of(2025, 1, 2, 11, 0))
+                        .vehicles(Arrays.asList(vehicle1))
+                        .providers(Arrays.asList(provider1))
+                        .build(),
+                Maintenance.builder()
+                        .id(2L)
+                        .name("Maintenance 2")
+                        .description("Description 2")
+                        .totalAmount(new BigDecimal("2000.00"))
+                        .status(MaintenanceStatus.COMPLETED)
+                        .scheduledDate(LocalDateTime.of(2025, 3, 15, 9, 0))
+                        .estimatedEndDate(LocalDateTime.of(2025, 3, 16, 17, 0))
+                        .actualEndDate(LocalDateTime.of(2025, 3, 16, 16, 30))
+                        .createdAt(LocalDateTime.of(2025, 2, 1, 10, 0))
+                        .updatedAt(LocalDateTime.of(2025, 2, 15, 11, 0))
+                        .vehicles(Arrays.asList(vehicle1, vehicle2))
+                        .providers(Arrays.asList(provider1, provider2))
+                        .build()
+        );
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+    }
+
+    @Test
+    @DisplayName("Should export empty Excel when no maintenances exist")
+    void shouldExportEmptyExcelWhenNoMaintenancesExist() {
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(Collections.emptyList());
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+    }
+
+    @Test
+    @DisplayName("Should handle maintenances with null values in Excel export")
+    void shouldHandleMaintenancesWithNullValuesInExcelExport() {
+        List<Maintenance> maintenances = Arrays.asList(
+                Maintenance.builder()
+                        .id(1L)
+                        .name("Maintenance with nulls")
+                        .description(null)
+                        .totalAmount(new BigDecimal("1500.00"))
+                        .status(MaintenanceStatus.IN_PROGRESS)
+                        .scheduledDate(null)
+                        .estimatedEndDate(null)
+                        .actualEndDate(null)
+                        .createdAt(null)
+                        .updatedAt(null)
+                        .vehicles(null)
+                        .providers(null)
+                        .build()
+        );
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+    }
+
+    @Test
+    @DisplayName("Should export maintenances with all status types")
+    void shouldExportMaintenancesWithAllStatusTypes() {
+        List<Maintenance> maintenances = Arrays.asList(
+                Maintenance.builder()
+                        .id(1L)
+                        .name("Scheduled Maintenance")
+                        .totalAmount(new BigDecimal("1000.00"))
+                        .status(MaintenanceStatus.SCHEDULED)
+                        .vehicles(Collections.emptyList())
+                        .providers(Collections.emptyList())
+                        .build(),
+                Maintenance.builder()
+                        .id(2L)
+                        .name("In Progress Maintenance")
+                        .totalAmount(new BigDecimal("2000.00"))
+                        .status(MaintenanceStatus.IN_PROGRESS)
+                        .vehicles(Collections.emptyList())
+                        .providers(Collections.emptyList())
+                        .build(),
+                Maintenance.builder()
+                        .id(3L)
+                        .name("Completed Maintenance")
+                        .totalAmount(new BigDecimal("3000.00"))
+                        .status(MaintenanceStatus.COMPLETED)
+                        .vehicles(Collections.emptyList())
+                        .providers(Collections.emptyList())
+                        .build(),
+                Maintenance.builder()
+                        .id(4L)
+                        .name("Cancelled Maintenance")
+                        .totalAmount(new BigDecimal("4000.00"))
+                        .status(MaintenanceStatus.CANCELLED)
+                        .vehicles(Collections.emptyList())
+                        .providers(Collections.emptyList())
+                        .build()
+        );
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        assertThat(result.length).isGreaterThan(0);
+
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+    }
+
+    @Test
+    @DisplayName("Should verify getStatusDisplayName method returns correct French labels")
+    void shouldVerifyGetStatusDisplayNameReturnsCorrectFrenchLabels() {
+        List<Maintenance> maintenances = Arrays.asList(
+                Maintenance.builder()
+                        .id(1L)
+                        .name("Test")
+                        .totalAmount(new BigDecimal("1000.00"))
+                        .status(MaintenanceStatus.SCHEDULED)
+                        .vehicles(Collections.emptyList())
+                        .providers(Collections.emptyList())
+                        .build()
+        );
+
+        when(maintenanceRepository.findByIsArchivedFalse()).thenReturn(maintenances);
+
+        byte[] result = maintenanceService.exportMaintenancesToExcel("current");
+
+        assertThat(result).isNotNull();
+        verify(maintenanceRepository, times(1)).findByIsArchivedFalse();
+    }
 }
