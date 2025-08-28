@@ -50,17 +50,25 @@ public class ProviderService {
                 .collect(Collectors.toList());
     }
 
+    public List<ProviderDto> getAllProvidersWithArchived() {
+        List<Provider> providers = providerRepository.findAll();
+        return providers.stream()
+                .map(provider -> modelMapper.map(provider, ProviderDto.class))
+                .collect(Collectors.toList());
+    }
+
     public ProviderDto getProviderById(Long id) {
         Provider provider = providerRepository.findById(id)
                 .orElseThrow(() -> new ProviderNotFoundException("Provider with ID " + id + " not found"));
         return modelMapper.map(provider, ProviderDto.class);
     }
 
-    public void archiveProvider(Long providerId) {
+    public ProviderDto archiveProvider(Long providerId) {
         Provider provider = providerRepository.findById(providerId)
                 .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID " + providerId));
         provider.setIsArchived(true);
-        providerRepository.save(provider);
+        Provider savedProvider = providerRepository.save(provider);
+        return modelMapper.map(savedProvider, ProviderDto.class);
     }
 
     public ProviderDto updateProvider(Long id, ProviderDto providerDto) {
@@ -112,10 +120,11 @@ public class ProviderService {
         providerRepository.delete(provider);
     }
 
-    public void restoreProvider(Long providerId) {
+    public ProviderDto restoreProvider(Long providerId) {
         Provider provider = providerRepository.findById(providerId)
                 .orElseThrow(() -> new ProviderNotFoundException("Provider not found with ID " + providerId));
         provider.setIsArchived(false);
-        providerRepository.save(provider);
+        Provider savedProvider = providerRepository.save(provider);
+        return modelMapper.map(savedProvider, ProviderDto.class);
     }
 }
