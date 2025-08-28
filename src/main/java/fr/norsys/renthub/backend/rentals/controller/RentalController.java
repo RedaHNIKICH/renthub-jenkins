@@ -365,4 +365,10 @@ public class RentalController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorBody);
         }
     }
+
+    @GetMapping("/active/count")
+    public ResponseEntity<Long> getActiveRentalsCount() {
+        Long count = rentalService.getActiveRentalsCount();
+        return ResponseEntity.ok(count);
+    }
 }
