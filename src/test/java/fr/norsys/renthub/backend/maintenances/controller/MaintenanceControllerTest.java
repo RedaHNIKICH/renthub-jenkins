@@ -27,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -38,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -1227,5 +1229,198 @@ class MaintenanceControllerTest {
                 .andExpect(jsonPath("$.total_vehicles").value(1))
                 .andExpect(jsonPath("$.consistent_vehicles").value(1))
                 .andExpect(jsonPath("$.inconsistent_vehicles").value(0));
+    }
+
+    @Test
+    @DisplayName("Should get all active maintenances successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetAllActiveMaintenancesSuccessfully() throws Exception {
+        List<MaintenanceDto> activeMaintenances = Arrays.asList(maintenanceDto1, maintenanceDto2);
+
+        when(maintenanceService.getAllActiveMaintenances()).thenReturn(activeMaintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Maintenance 1"))
+                .andExpect(jsonPath("$[1].id").value(2L))
+                .andExpect(jsonPath("$[1].name").value("Maintenance 2"));
+
+        verify(maintenanceService, times(1)).getAllActiveMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should get all active maintenances successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetAllActiveMaintenancesSuccessfullyAsUser() throws Exception {
+        List<MaintenanceDto> activeMaintenances = Arrays.asList(maintenanceDto1);
+
+        when(maintenanceService.getAllActiveMaintenances()).thenReturn(activeMaintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].name").value("Maintenance 1"));
+
+        verify(maintenanceService, times(1)).getAllActiveMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should get all archived maintenances successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldGetAllArchivedMaintenancesSuccessfully() throws Exception {
+        MaintenanceDto archivedMaintenance = MaintenanceDto.builder()
+                .id(3L)
+                .name("Archived Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .totalAmount(new BigDecimal("1500.00"))
+                .isArchived(true)
+                .build();
+
+        List<MaintenanceDto> archivedMaintenances = Arrays.asList(archivedMaintenance);
+
+        when(maintenanceService.getAllArchivedMaintenances()).thenReturn(archivedMaintenances);
+
+        mockMvc.perform(get("/v1/api/maintenance/archived"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(3L))
+                .andExpect(jsonPath("$[0].name").value("Archived Maintenance"));
+
+        verify(maintenanceService, times(1)).getAllArchivedMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should get all archived maintenances successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldGetAllArchivedMaintenancesSuccessfullyAsUser() throws Exception {
+        when(maintenanceService.getAllArchivedMaintenances()).thenReturn(Arrays.asList());
+
+        mockMvc.perform(get("/v1/api/maintenance/archived"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(maintenanceService, times(1)).getAllArchivedMaintenances();
+    }
+
+    @Test
+    @DisplayName("Should archive maintenance successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldArchiveMaintenanceSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+        MaintenanceDto archivedMaintenance = MaintenanceDto.builder()
+                .id(maintenanceId)
+                .name("Test Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(true)
+                .build();
+
+        when(maintenanceService.archiveMaintenance(maintenanceId)).thenReturn(archivedMaintenance);
+
+        mockMvc.perform(put("/v1/api/maintenance/{id}/archive", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(maintenanceId))
+                .andExpect(jsonPath("$.name").value("Test Maintenance"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        verify(maintenanceService, times(1)).archiveMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when maintenance not found for archiving")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenMaintenanceNotFoundForArchiving() throws Exception {
+        Long maintenanceId = 999L;
+
+        when(maintenanceService.archiveMaintenance(maintenanceId))
+                .thenThrow(new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        mockMvc.perform(put("/v1/api/maintenance/{id}/archive", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).archiveMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should restore maintenance successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldRestoreMaintenanceSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+        MaintenanceDto restoredMaintenance = MaintenanceDto.builder()
+                .id(maintenanceId)
+                .name("Restored Maintenance")
+                .status(MaintenanceStatus.COMPLETED)
+                .isArchived(false)
+                .build();
+
+        when(maintenanceService.restoreMaintenance(maintenanceId)).thenReturn(restoredMaintenance);
+
+        mockMvc.perform(put("/v1/api/maintenance/{id}/restore", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(maintenanceId))
+                .andExpect(jsonPath("$.name").value("Restored Maintenance"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        verify(maintenanceService, times(1)).restoreMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 404 when maintenance not found for restoration")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn404WhenMaintenanceNotFoundForRestoration() throws Exception {
+        Long maintenanceId = 999L;
+
+        when(maintenanceService.restoreMaintenance(maintenanceId))
+                .thenThrow(new MaintenanceNotFoundException("Maintenance with ID " + maintenanceId + " not found"));
+
+        mockMvc.perform(put("/v1/api/maintenance/{id}/restore", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verify(maintenanceService, times(1)).restoreMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should permanently delete maintenance successfully - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldPermanentlyDeleteMaintenanceSuccessfully() throws Exception {
+        Long maintenanceId = 1L;
+
+        doNothing().when(maintenanceService).permanentDeleteMaintenance(maintenanceId);
+
+        mockMvc.perform(delete("/v1/api/maintenance/{id}/permanent", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Maintenance permanently deleted"))
+                .andExpect(jsonPath("$.maintenanceId").value(maintenanceId));
+
+        verify(maintenanceService, times(1)).permanentDeleteMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should return 400 when trying to permanently delete non-archived maintenance")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn400WhenTryingToPermanentlyDeleteNonArchivedMaintenance() throws Exception {
+        Long maintenanceId = 1L;
+
+        doThrow(new IllegalStateException("Maintenance must be archived before permanent deletion"))
+                .when(maintenanceService).permanentDeleteMaintenance(maintenanceId);
+
+        mockMvc.perform(delete("/v1/api/maintenance/{id}/permanent", maintenanceId)
+                        .with(csrf()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false));
+
+        verify(maintenanceService, times(1)).permanentDeleteMaintenance(maintenanceId);
     }
 }
