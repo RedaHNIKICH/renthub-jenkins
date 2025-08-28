@@ -1064,4 +1064,29 @@ class RentalControllerTest {
         assertEquals(3L, response.getBody());
         verify(rentalService).getActiveRentalsCount();
     }
+
+    @Test
+    void exportRentalsToExcel_shouldReturnExcelFile() {
+        byte[] mockExcelBytes = "mock excel content".getBytes();
+        when(rentalService.exportRentalsToExcel()).thenReturn(mockExcelBytes);
+
+        ResponseEntity<byte[]> response = rentalController.exportRentalsToExcel();
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(mockExcelBytes, response.getBody());
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                response.getHeaders().getContentType().toString());
+        verify(rentalService).exportRentalsToExcel();
+    }
+
+    @Test
+    void exportRentalsToExcel_shouldReturnInternalServerError_whenExceptionThrown() {
+        when(rentalService.exportRentalsToExcel()).thenThrow(new RuntimeException("Export failed"));
+
+        ResponseEntity<byte[]> response = rentalController.exportRentalsToExcel();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        verify(rentalService).exportRentalsToExcel();
+    }
 }

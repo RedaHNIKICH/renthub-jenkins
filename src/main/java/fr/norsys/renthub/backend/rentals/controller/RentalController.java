@@ -12,7 +12,9 @@ import fr.norsys.renthub.backend.contracts.service.ContractService;
 import fr.norsys.renthub.backend.contracts.dto.ContractDto;
 import fr.norsys.renthub.backend.rentals.service.VehicleRentalSyncService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
@@ -370,5 +372,21 @@ public class RentalController {
     public ResponseEntity<Long> getActiveRentalsCount() {
         Long count = rentalService.getActiveRentalsCount();
         return ResponseEntity.ok(count);
+    }
+
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> exportRentalsToExcel() {
+        try {
+            byte[] excelBytes = rentalService.exportRentalsToExcel();
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+            headers.setContentDispositionFormData("attachment", "rentals.xlsx");
+            headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+
+            return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }
