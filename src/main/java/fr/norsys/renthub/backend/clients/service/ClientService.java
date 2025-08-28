@@ -424,4 +424,24 @@ public class ClientService {
         }
         throw new ClientNotFoundException("Client not found with ID: " + id);
     }
+
+    public long getTotalActiveClientsCount() {
+        return clientRepository.countActiveClients();
+    }
+
+    public long getActiveIndividualsCount() {
+        return clientRepository.countActiveIndividuals();
+    }
+
+    public long getActiveLegalEntitiesCount() {
+        return clientRepository.countActiveLegalEntities();
+    }
+
+    public Map<String, Long> getClientsCountSummary() {
+        Map<String, Long> summary = new HashMap<>();
+        summary.put("totalClients", getTotalActiveClientsCount());
+        summary.put("individuals", getActiveIndividualsCount());
+        summary.put("legalEntities", getActiveLegalEntitiesCount());
+        return summary;
+    }
 }

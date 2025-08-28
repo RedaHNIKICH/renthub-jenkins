@@ -204,4 +204,39 @@ public class ClientController {
                 "message", "Client type retrieved successfully"
         ));
     }
+
+    @GetMapping("/count/total")
+    public ResponseEntity<Map<String, Object>> getTotalClientsCount() {
+        long count = clientService.getTotalActiveClientsCount();
+        return ResponseEntity.ok(Map.of(
+                "total", count,
+                "message", "Total active clients count retrieved successfully"
+        ));
+    }
+
+    @GetMapping("/count/individuals")
+    public ResponseEntity<Map<String, Object>> getIndividualsCount() {
+        long count = clientService.getActiveIndividualsCount();
+        return ResponseEntity.ok(Map.of(
+                "count", count,
+                "type", "INDIVIDUAL",
+                "message", "Active individuals count retrieved successfully"
+        ));
+    }
+
+    @GetMapping("/count/legal-entities")
+    public ResponseEntity<Map<String, Object>> getLegalEntitiesCount() {
+        long count = clientService.getActiveLegalEntitiesCount();
+        return ResponseEntity.ok(Map.of(
+                "count", count,
+                "type", "LEGAL_ENTITY",
+                "message", "Active legal entities count retrieved successfully"
+        ));
+    }
+
+    @GetMapping("/count/summary")
+    public ResponseEntity<Map<String, Long>> getClientsCountSummary() {
+        Map<String, Long> summary = clientService.getClientsCountSummary();
+        return ResponseEntity.ok(summary);
+    }
 }

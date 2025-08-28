@@ -693,4 +693,81 @@ class ClientControllerTest {
 
         verify(clientService).saveIndividual(any(IndividualDto.class));
     }
+
+    @Test
+    void should_get_total_clients_count_successfully() throws Exception {
+        when(clientService.getTotalActiveClientsCount()).thenReturn(25L);
+
+        mockMvc.perform(get("/v1/api/client/count/total"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.total").value(25L))
+                .andExpect(jsonPath("$.message").value("Total active clients count retrieved successfully"));
+
+        verify(clientService).getTotalActiveClientsCount();
+    }
+
+    @Test
+    void should_get_individuals_count_successfully() throws Exception {
+        when(clientService.getActiveIndividualsCount()).thenReturn(15L);
+
+        mockMvc.perform(get("/v1/api/client/count/individuals"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.count").value(15L))
+                .andExpect(jsonPath("$.type").value("INDIVIDUAL"))
+                .andExpect(jsonPath("$.message").value("Active individuals count retrieved successfully"));
+
+        verify(clientService).getActiveIndividualsCount();
+    }
+
+    @Test
+    void should_get_legal_entities_count_successfully() throws Exception {
+        when(clientService.getActiveLegalEntitiesCount()).thenReturn(10L);
+
+        mockMvc.perform(get("/v1/api/client/count/legal-entities"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.count").value(10L))
+                .andExpect(jsonPath("$.type").value("LEGAL_ENTITY"))
+                .andExpect(jsonPath("$.message").value("Active legal entities count retrieved successfully"));
+
+        verify(clientService).getActiveLegalEntitiesCount();
+    }
+
+    @Test
+    void should_get_clients_count_summary_successfully() throws Exception {
+        Map<String, Long> summary = new HashMap<>();
+        summary.put("totalClients", 50L);
+        summary.put("individuals", 30L);
+        summary.put("legalEntities", 20L);
+
+        when(clientService.getClientsCountSummary()).thenReturn(summary);
+
+        mockMvc.perform(get("/v1/api/client/count/summary"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.totalClients").value(50L))
+                .andExpect(jsonPath("$.individuals").value(30L))
+                .andExpect(jsonPath("$.legalEntities").value(20L));
+
+        verify(clientService).getClientsCountSummary();
+    }
+
+    @Test
+    void should_return_zero_count_when_no_active_clients() throws Exception {
+        when(clientService.getTotalActiveClientsCount()).thenReturn(0L);
+
+        mockMvc.perform(get("/v1/api/client/count/total"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.total").value(0L));
+
+        verify(clientService).getTotalActiveClientsCount();
+    }
 }

@@ -1095,4 +1095,61 @@ class ClientServiceTest {
         assertTrue(result);
         verify(legalEntityRepository).existsByTradeRegisterAndIdNot("RC12345", 2L);
     }
+
+    @Test
+    void getTotalActiveClientsCount_shouldReturnCorrectCount() {
+        when(clientRepository.countActiveClients()).thenReturn(10L);
+
+        long result = clientService.getTotalActiveClientsCount();
+
+        assertEquals(10L, result);
+        verify(clientRepository).countActiveClients();
+    }
+
+    @Test
+    void getActiveIndividualsCount_shouldReturnCorrectCount() {
+        when(clientRepository.countActiveIndividuals()).thenReturn(7L);
+
+        long result = clientService.getActiveIndividualsCount();
+
+        assertEquals(7L, result);
+        verify(clientRepository).countActiveIndividuals();
+    }
+
+    @Test
+    void getActiveLegalEntitiesCount_shouldReturnCorrectCount() {
+        when(clientRepository.countActiveLegalEntities()).thenReturn(3L);
+
+        long result = clientService.getActiveLegalEntitiesCount();
+
+        assertEquals(3L, result);
+        verify(clientRepository).countActiveLegalEntities();
+    }
+
+    @Test
+    void getClientsCountSummary_shouldReturnCompleteCountSummary() {
+        when(clientRepository.countActiveClients()).thenReturn(15L);
+        when(clientRepository.countActiveIndividuals()).thenReturn(9L);
+        when(clientRepository.countActiveLegalEntities()).thenReturn(6L);
+
+        Map<String, Long> result = clientService.getClientsCountSummary();
+
+        assertNotNull(result);
+        assertEquals(15L, result.get("totalClients"));
+        assertEquals(9L, result.get("individuals"));
+        assertEquals(6L, result.get("legalEntities"));
+        verify(clientRepository).countActiveClients();
+        verify(clientRepository).countActiveIndividuals();
+        verify(clientRepository).countActiveLegalEntities();
+    }
+
+    @Test
+    void getTotalActiveClientsCount_shouldReturnZero_whenNoActiveClients() {
+        when(clientRepository.countActiveClients()).thenReturn(0L);
+
+        long result = clientService.getTotalActiveClientsCount();
+
+        assertEquals(0L, result);
+        verify(clientRepository).countActiveClients();
+    }
 }
