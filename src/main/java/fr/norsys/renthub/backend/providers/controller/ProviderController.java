@@ -66,14 +66,19 @@ public class ProviderController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> archiveProvider(@PathVariable Long id) {
         try {
-            providerService.archiveProvider(id);
-            return ResponseEntity.ok().body(Map.of("message", "Provider archived successfully", "success", true));
+            ProviderDto archivedProvider = providerService.archiveProvider(id);
+            return ResponseEntity.ok().body(Map.of(
+                "message", "Provider archived successfully", 
+                "success", true,
+                "provider", archivedProvider
+            ));
         } catch (ProviderNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", "Error while archiving: " + e.getMessage(), "success", false));
         }
     }
+
     @PutMapping("/update/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProviderDto> updateProvider(@PathVariable Long id, @Valid @RequestBody ProviderDto providerDto) {
@@ -98,12 +103,23 @@ public class ProviderController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> restoreProvider(@PathVariable Long id) {
         try {
-            providerService.restoreProvider(id);
-            return ResponseEntity.ok().body(Map.of("message", "Provider restored successfully", "success", true));
+            ProviderDto restoredProvider = providerService.restoreProvider(id);
+            return ResponseEntity.ok().body(Map.of(
+                "message", "Provider restored successfully", 
+                "success", true,
+                "provider", restoredProvider
+            ));
         } catch (ProviderNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", "Error while restoring: " + e.getMessage(), "success", false));
         }
+    }
+
+    @GetMapping("/list-with-archived")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<List<ProviderDto>> getAllProvidersWithArchived() {
+        List<ProviderDto> providers = providerService.getAllProvidersWithArchived();
+        return ResponseEntity.ok(providers);
     }
 }
