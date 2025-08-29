@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import java.util.List;
 import java.util.Map;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/v1/api/provider")
@@ -121,5 +124,22 @@ public class ProviderController {
     public ResponseEntity<List<ProviderDto>> getAllProvidersWithArchived() {
         List<ProviderDto> providers = providerService.getAllProvidersWithArchived();
         return ResponseEntity.ok(providers);
+    }
+
+    @GetMapping("/export/excel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<byte[]> exportProvidersToExcel() {
+        try {
+            byte[] excelBytes = providerService.exportProvidersToExcel();
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDispositionFormData("attachment", "providers.xlsx");
+            headers.setContentLength(excelBytes.length);
+            
+            return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }
