@@ -32,7 +32,14 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.format.DateTimeFormatter;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Path;
@@ -647,6 +654,79 @@ public class MaintenanceService {
 
         for (Vehicle vehicle : associatedVehicles) {
             recalculateVehicleStatus(vehicle.getId());
+        }
+    }
+
+    public byte[] exportMaintenancesToExcel(String mode) {
+        List<Maintenance> maintenances = mode.equals("archived")
+                ? maintenanceRepository.findByIsArchivedTrue()
+                : maintenanceRepository.findByIsArchivedFalse();
+
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet(mode.equals("archived") ? "Entretiens Archivés" : "Entretiens");
+
+            Row headerRow = sheet.createRow(0);
+            String[] headers = {
+                    "ID", "Nom", "Description", "Statut", "Montant Total",
+                    "Date Programmée", "Date Fin Estimée", "Date Fin Réelle",
+                    "Nombre de Véhicules", "Nombre de Fournisseurs",
+                    "Créé le", "Modifié le"
+            };
+
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+            }
+
+            int rowIndex = 1;
+            for (Maintenance maintenance : maintenances) {
+                Row row = sheet.createRow(rowIndex++);
+
+                row.createCell(0).setCellValue(maintenance.getId());
+                row.createCell(1).setCellValue(maintenance.getName());
+                row.createCell(2).setCellValue(maintenance.getDescription() != null ? maintenance.getDescription() : "");
+                row.createCell(3).setCellValue(getStatusDisplayName(maintenance.getStatus()));
+                row.createCell(4).setCellValue(maintenance.getTotalAmount().doubleValue());
+
+                row.createCell(5).setCellValue(maintenance.getScheduledDate() != null ?
+                        maintenance.getScheduledDate().toString() : "");
+                row.createCell(6).setCellValue(maintenance.getEstimatedEndDate() != null ?
+                        maintenance.getEstimatedEndDate().toString() : "");
+                row.createCell(7).setCellValue(maintenance.getActualEndDate() != null ?
+                        maintenance.getActualEndDate().toString() : "");
+
+                row.createCell(8).setCellValue(maintenance.getVehicles() != null ?
+                        maintenance.getVehicles().size() : 0);
+                row.createCell(9).setCellValue(maintenance.getProviders() != null ?
+                        maintenance.getProviders().size() : 0);
+
+                row.createCell(10).setCellValue(maintenance.getCreatedAt() != null ?
+                        maintenance.getCreatedAt().toString() : "");
+                row.createCell(11).setCellValue(maintenance.getUpdatedAt() != null ?
+                        maintenance.getUpdatedAt().toString() : "");
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+                workbook.write(outputStream);
+                return outputStream.toByteArray();
+            }
+
+        } catch (IOException e) {
+            throw new RuntimeException("Error creating Excel file", e);
+        }
+    }
+
+    private String getStatusDisplayName(MaintenanceStatus status) {
+        switch (status) {
+            case SCHEDULED: return "Planifié";
+            case IN_PROGRESS: return "En cours";
+            case COMPLETED: return "Terminé";
+            case CANCELLED: return "Annulé";
+            default: return status.toString();
         }
     }
 }

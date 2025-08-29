@@ -59,7 +59,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import org.springframework.web.multipart.MultipartFile;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.allOf;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Maintenance Controller Tests")
@@ -1422,5 +1425,103 @@ class MaintenanceControllerTest {
                 .andExpect(jsonPath("$.success").value(false));
 
         verify(maintenanceService, times(1)).permanentDeleteMaintenance(maintenanceId);
+    }
+
+    @Test
+    @DisplayName("Should export maintenances to Excel successfully - USER")
+    @WithMockUser(roles = "USER")
+    void shouldExportMaintenancesToExcelSuccessfullyAsUser() throws Exception {
+        byte[] excelData = "Excel content".getBytes();
+
+        when(maintenanceService.exportMaintenancesToExcel("current")).thenReturn(excelData);
+
+        mockMvc.perform(get("/v1/api/maintenance/export"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"))
+                .andExpect(content().bytes(excelData));
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("current");
+    }
+
+    @Test
+    @DisplayName("Should return 500 when Excel export fails - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturn500WhenExcelExportFails() throws Exception {
+        when(maintenanceService.exportMaintenancesToExcel("current"))
+                .thenThrow(new RuntimeException("Error creating Excel file"));
+
+        mockMvc.perform(get("/v1/api/maintenance/export"))
+                .andExpect(status().isInternalServerError());
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("current");
+    }
+
+    @Test
+    @DisplayName("Should return correct headers for Excel export")
+    @WithMockUser(roles = "ADMIN")
+    void shouldReturnCorrectHeadersForExcelExport() throws Exception {
+        byte[] excelData = "Excel content".getBytes();
+
+        when(maintenanceService.exportMaintenancesToExcel("current")).thenReturn(excelData);
+
+        mockMvc.perform(get("/v1/api/maintenance/export"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"))
+                .andExpect(header().exists("Content-Disposition"))
+                .andExpect(header().string("Content-Disposition",
+                        allOf(containsString("attachment"),
+                                containsString("filename="),
+                                containsString("maintenances_"),
+                                containsString(".xlsx"))));
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("current");
+    }
+
+    @Test
+    @DisplayName("Should export current maintenances to Excel - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldExportCurrentMaintenancesToExcel() throws Exception {
+        byte[] excelData = "Excel content".getBytes();
+
+        when(maintenanceService.exportMaintenancesToExcel("current")).thenReturn(excelData);
+
+        mockMvc.perform(get("/v1/api/maintenance/export").param("mode", "current"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        containsString("maintenances_")))
+                .andExpect(content().bytes(excelData));
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("current");
+    }
+
+    @Test
+    @DisplayName("Should export archived maintenances to Excel - ADMIN")
+    @WithMockUser(roles = "ADMIN")
+    void shouldExportArchivedMaintenancesToExcel() throws Exception {
+        byte[] excelData = "Excel content".getBytes();
+
+        when(maintenanceService.exportMaintenancesToExcel("archived")).thenReturn(excelData);
+
+        mockMvc.perform(get("/v1/api/maintenance/export").param("mode", "archived"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        containsString("maintenances_archivees_")))
+                .andExpect(content().bytes(excelData));
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("archived");
+    }
+
+    @Test
+    @DisplayName("Should use current mode by default")
+    @WithMockUser(roles = "ADMIN")
+    void shouldUseCurrentModeByDefault() throws Exception {
+        byte[] excelData = "Excel content".getBytes();
+
+        when(maintenanceService.exportMaintenancesToExcel("current")).thenReturn(excelData);
+
+        mockMvc.perform(get("/v1/api/maintenance/export"))
+                .andExpect(status().isOk());
+
+        verify(maintenanceService, times(1)).exportMaintenancesToExcel("current");
     }
 }
