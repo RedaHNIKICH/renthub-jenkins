@@ -10,16 +10,20 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.times;
 
 
 class UserServiceTest {
@@ -98,15 +102,49 @@ class UserServiceTest {
         dto.setPhoneNumber(null);
 
         when(keycloakService.createKeycloakUser(anyString(), anyString(), anyList()))
-                .thenReturn("kc-id-456");
+                .thenReturn("kc-id-123");
         when(userRepository.save(any(User.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         UserDto result = userService.createUser(dto);
 
-        assertEquals("kc-id-456", result.getKeycloakId());
+        assertEquals("kc-id-123", result.getKeycloakId());
         assertNull(result.getAddress());
         assertNull(result.getBirthDate());
         assertNull(result.getPhoneNumber());
+    }
+
+    @Test
+    void should_export_users_to_excel() throws Exception {
+        User user1 = new User();
+        user1.setId(1L);
+        user1.setUsername("user1");
+        user1.setFirstName("Jean");
+        user1.setLastName("Dupont");
+        user1.setEmail("jean@example.com");
+        user1.setRoles(Set.of("USER", "ADMIN"));
+        user1.setPhoneNumber("0600000001");
+        user1.setBirthDate(LocalDate.of(1990, 1, 1));
+        user1.setAddress("123 Rue de la Paix");
+
+        User user2 = new User();
+        user2.setId(2L);
+        user2.setUsername("user2");
+        user2.setFirstName("Marie");
+        user2.setLastName("Martin");
+        user2.setEmail("marie@example.com");
+        user2.setRoles(Set.of("USER"));
+        user2.setPhoneNumber("0600000002");
+        user2.setBirthDate(LocalDate.of(1985, 5, 15));
+        user2.setAddress("456 Avenue des Champs");
+
+        List<User> users = List.of(user1, user2);
+        when(userRepository.findAll()).thenReturn(users);
+
+        byte[] result = userService.exportUsersToExcel();
+
+        assertNotNull(result);
+        assertTrue(result.length > 0);
+        verify(userRepository, times(1)).findAll();
     }
 }
