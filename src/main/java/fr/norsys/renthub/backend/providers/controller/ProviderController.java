@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import fr.norsys.renthub.backend.providers.exceptions.ProviderNotFoundException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.MediaType;
 import java.io.IOException;
 
@@ -134,7 +135,9 @@ public class ProviderController {
             
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setContentDispositionFormData("attachment", "providers.xlsx");
+            headers.setContentDisposition(ContentDisposition.attachment()
+                    .filename("providers.xlsx")
+                    .build());
             headers.setContentLength(excelBytes.length);
             
             return new ResponseEntity<>(excelBytes, headers, HttpStatus.OK);

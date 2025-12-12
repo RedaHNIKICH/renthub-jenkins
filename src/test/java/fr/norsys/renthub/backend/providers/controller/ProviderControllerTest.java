@@ -231,6 +231,8 @@ class ProviderControllerTest {
     @DisplayName("Should archive provider successfully")
     @WithMockUser(roles = "ADMIN")
     void shouldArchiveProviderSuccessfully() throws Exception {
+        when(providerService.archiveProvider(1L)).thenReturn(providerDto);
+
         mockMvc.perform(put("/v1/api/provider/1/archive")
                         .with(csrf()))
                 .andExpect(status().isOk())
@@ -285,6 +287,8 @@ class ProviderControllerTest {
     @DisplayName("Should restore provider successfully")
     @WithMockUser(roles = "ADMIN")
     void shouldRestoreProviderSuccessfully() throws Exception {
+        when(providerService.restoreProvider(1L)).thenReturn(providerDto);
+
         mockMvc.perform(put("/v1/api/provider/1/restore")
                         .with(csrf()))
                 .andExpect(status().isOk())
@@ -317,7 +321,7 @@ class ProviderControllerTest {
         mockMvc.perform(get("/v1/api/provider/export/excel"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/octet-stream"))
-                .andExpect(header().string("Content-Disposition", "attachment; filename=providers.xlsx"));
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"providers.xlsx\""));
 
         verify(providerService, times(1)).exportProvidersToExcel();
     }

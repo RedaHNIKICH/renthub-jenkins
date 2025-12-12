@@ -31,6 +31,7 @@ public class UserRepositoryTest {
     void shouldReturnTrueIfEmailExists() {
         User user = new User();
         user.setEmail("test@example.com");
+        user.setUsername("testuser");
         user.setKeycloakId(UUID.randomUUID().toString());
         user.setFirstName("Test");
         user.setLastName("User");
